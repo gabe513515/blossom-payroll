@@ -1,12 +1,11 @@
 import { requireOwner, viewerJson } from "@/lib/access";
+import { stripeClient } from "@/lib/billing";
 import {
-  companyHasPaidAccess,
-  saveSubscription,
-  stripeClient,
-  stripeId,
-  subscriptionPeriodEnd,
-} from "@/lib/billing";
-import { planByTier } from "@/lib/plans";
+  fulfillPaidCheckoutSession,
+  isStripeError,
+  logStripeError,
+  stripeConfirmUserMessage,
+} from "@/lib/checkout";
 import { HttpError, jsonError } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -21,32 +20,18 @@ export async function GET(request: Request) {
     if (!stripe) {
       throw new HttpError(503, "Billing is not configured. Contact support or add STRIPE_SECRET_KEY.");
     }
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
-    const companyId = Number(session.metadata?.companyId || session.client_reference_id);
-    if (companyId !== owner.companyId) throw new HttpError(403, "That checkout session does not belong to this company.");
-    if (session.status !== "complete" || (session.payment_status !== "paid" && session.payment_status !== "no_payment_required")) {
-      return viewerJson({
-        paid: false,
-        status: session.status,
-        paymentStatus: session.payment_status,
-      });
-    }
-    const subscriptionId = stripeId(session.subscription);
-    if (!subscriptionId) throw new HttpError(402, "Stripe has not created the subscription yet.");
-    const subscription = await stripe.subscriptions.retrieve(subscriptionId);
-    await saveSubscription({
+    const result = await fulfillPaidCheckoutSession({
+      stripe,
+      sessionId,
       companyId: owner.companyId,
-      customerId: stripeId(session.customer) ?? stripeId(subscription.customer),
-      subscriptionId: subscription.id,
-      planTier: session.metadata?.planTier && planByTier(session.metadata.planTier) ? session.metadata.planTier : subscription.metadata.planTier,
-      status: subscription.status,
-      periodEnd: subscriptionPeriodEnd(subscription),
     });
-    return viewerJson({
-      paid: await companyHasPaidAccess(owner.companyId),
-      status: subscription.status,
-    });
+    return viewerJson(result);
   } catch (error) {
+    if (error instanceof HttpError) return jsonError(error);
+    logStripeError("Stripe checkout confirm failed", error);
+    if (isStripeError(error)) {
+      return Response.json({ error: stripeConfirmUserMessage() }, { status: 502 });
+    }
     return jsonError(error);
   }
 }

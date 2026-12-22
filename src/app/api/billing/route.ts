@@ -15,12 +15,14 @@ export async function GET(request: Request) {
     if (owner instanceof Response) return owner;
     const billing = await readCompanyBilling(owner.companyId);
     const ready = stripeCheckoutReady();
+    const paidAccess =
+      billing.billingExempt || billing.subscriptionStatus === "active" || billing.subscriptionStatus === "trialing";
     return viewerJson({
       plans: publicPlans(),
       launchOffer: false,
       stripeConfigured: ready,
       publishableKeyConfigured: Boolean(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() || process.env.STRIPE_PUBLISHABLE_KEY?.trim()),
-      setupNote: ready
+      setupNote: ready || paidAccess
         ? null
         : "Billing is not configured. Contact support or add STRIPE_SECRET_KEY before this company can open payroll.",
       employeeCount: await employeeCount(owner.companyId),
@@ -32,7 +34,7 @@ export async function GET(request: Request) {
         status: billing.subscriptionStatus,
         currentPeriodEnd: billing.currentPeriodEnd,
         canManage: Boolean(billing.stripeCustomerId),
-        paidAccess: billing.billingExempt || billing.subscriptionStatus === "active" || billing.subscriptionStatus === "trialing",
+        paidAccess,
       },
     });
   } catch (error) {

@@ -173,7 +173,10 @@ export function PageHeader({
 export function ErrorBanner({ message }: { message: string }) {
   if (!message) return null;
   return (
-    <div className="mb-4 rounded-2xl border border-[#efc8c3] bg-[#fdf2f0] px-4 py-3 text-sm text-alert">
+    <div
+      role="alert"
+      className="mb-4 rounded-2xl border-2 border-red-500 bg-red-50 px-4 py-3 text-sm font-semibold leading-6 text-red-800"
+    >
       {message}
     </div>
   );

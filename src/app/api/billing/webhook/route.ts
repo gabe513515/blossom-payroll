@@ -60,9 +60,13 @@ export async function POST(request: Request) {
 
   try {
     if (event.type === "checkout.session.completed") {
-      const session = event.data.object as Stripe.Checkout.Session;
+      let session = event.data.object as Stripe.Checkout.Session;
       if (session.mode === "subscription") {
-        const subscriptionId = stripeId(session.subscription);
+        let subscriptionId = stripeId(session.subscription);
+        if (!subscriptionId) {
+          session = await stripe.checkout.sessions.retrieve(session.id);
+          subscriptionId = stripeId(session.subscription);
+        }
         const companyId = Number(session.metadata?.companyId || session.client_reference_id);
         if (subscriptionId) {
           await persistSubscription(
