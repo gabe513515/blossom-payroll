@@ -1,0 +1,166 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { api, money } from "@/lib/api";
+import { Button, ErrorBanner, PageHeader } from "@/components/ui";
+
+type Plan = {
+  tier: "starter" | "growth" | "scale";
+  name: string;
+  employeeLimit: number | null;
+  monthlyPrice: number;
+  launchPrice: number;
+  summary: string;
+};
+
+type BillingState = {
+  plans: Plan[];
+  launchOffer: boolean;
+  stripeConfigured: boolean;
+  setupNote: string | null;
+  employeeCount: number;
+  subscription: {
+    planTier: string | null;
+    status: string | null;
+    currentPeriodEnd: string | null;
+    canManage: boolean;
+  };
+};
+
+export function BillingDesk() {
+  const [billing, setBilling] = useState<BillingState | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState("");
+
+  async function load() {
+    try {
+      const result = await api<BillingState>("/api/billing");
+      setBilling(result);
+      setError("");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Could not load billing.";
+      if (message === "This page is not available." || message === "unauthorized") {
+        window.location.replace("/");
+        return;
+      }
+      setError(message);
+    }
+  }
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("checkout") === "success") setNotice("Checkout finished. The subscription updates after Stripe confirms payment.");
+    if (params.get("checkout") === "cancel") setNotice("Checkout was canceled. No payment was taken.");
+    void load();
+  }, []);
+
+  async function startCheckout(planTier: Plan["tier"]) {
+    setBusy(planTier);
+    setError("");
+    try {
+      const result = await api<{ url: string }>("/api/billing/checkout", {
+        method: "POST",
+        body: JSON.stringify({ planTier }),
+      });
+      window.location.href = result.url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start checkout.");
+      setBusy("");
+    }
+  }
+
+  async function openPortal() {
+    setBusy("portal");
+    setError("");
+    try {
+      const result = await api<{ url: string }>("/api/billing/portal", { method: "POST" });
+      window.location.href = result.url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not open the billing portal.");
+      setBusy("");
+    }
+  }
+
+  if (!billing && !error) {
+    return <p className="text-sm text-muted">Loading billing…</p>;
+  }
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Company owner"
+        title="Billing and subscription"
+        description="Company owners choose a Blossom Payroll plan and manage payment on Stripe. Card numbers are never entered in this app."
+      />
+      {error ? <ErrorBanner message={error} /> : null}
+      {notice ? <p className="mb-4 rounded-2xl border border-line bg-white px-4 py-3 text-sm text-pine-deep">{notice}</p> : null}
+      {billing?.setupNote ? (
+        <p className="mb-4 rounded-2xl border border-line bg-white px-4 py-3 text-sm leading-6 text-muted">{billing.setupNote}</p>
+      ) : null}
+      {billing?.launchOffer ? (
+        <section className="mb-5 overflow-hidden rounded-[2rem] border border-line bg-pine-deep text-white">
+          <div className="h-2 bg-[linear-gradient(90deg,#1a6fe0,#e2558a,#1a6fe0)]" />
+          <div className="p-5">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#ffd0e0]">Launch offer</p>
+            <h2 className="mt-2 font-display text-3xl">50% off the first month</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-white/80">
+              New employers who start Blossom Payroll from December 21 through December 26, 2026 pay half the monthly plan price on the first invoice.
+            </p>
+          </div>
+        </section>
+      ) : null}
+      {billing ? (
+        <section className="mb-5 rounded-3xl border border-line bg-white p-5">
+          <h2 className="font-display text-2xl text-pine-deep">Current subscription</h2>
+          <p className="mt-2 text-sm leading-6 text-muted">
+            {billing.subscription.planTier
+              ? `${billing.subscription.planTier} · ${billing.subscription.status || "pending"}`
+              : "No paid plan is on file yet."}
+            {billing.subscription.currentPeriodEnd
+              ? ` · renews ${new Date(billing.subscription.currentPeriodEnd).toLocaleDateString("en-US")}`
+              : ""}
+          </p>
+          <p className="mt-1 text-sm text-muted">{billing.employeeCount} active employees on this company.</p>
+          {billing.subscription.canManage && billing.stripeConfigured ? (
+            <div className="mt-4">
+              <Button onClick={() => void openPortal()} disabled={busy !== ""}>
+                {busy === "portal" ? "Opening Stripe…" : "Manage billing"}
+              </Button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+      <div className="grid gap-3 md:grid-cols-3">
+        {(billing?.plans ?? []).map((plan) => {
+          const current = billing?.subscription.planTier === plan.tier && billing.subscription.status === "active";
+          return (
+            <article key={plan.tier} className="rounded-3xl border border-line bg-white p-5">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">{plan.name}</p>
+              <p className="mt-2 font-display text-4xl text-pine-deep">
+                {money(billing?.launchOffer ? plan.launchPrice : plan.monthlyPrice)}
+                <span className="text-base text-muted"> / month</span>
+              </p>
+              {billing?.launchOffer ? (
+                <p className="mt-1 text-sm text-muted">
+                  Launch price. Regular price {money(plan.monthlyPrice)} / month.
+                </p>
+              ) : null}
+              <p className="mt-3 text-sm leading-6 text-muted">
+                {plan.employeeLimit == null ? "Unlimited employees." : `Up to ${plan.employeeLimit} employees.`} {plan.summary}
+              </p>
+              <div className="mt-4">
+                <Button
+                  onClick={() => void startCheckout(plan.tier)}
+                  disabled={!billing?.stripeConfigured || busy !== "" || current}
+                >
+                  {current ? "Current plan" : busy === plan.tier ? "Opening Stripe…" : `Choose ${plan.name}`}
+                </Button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

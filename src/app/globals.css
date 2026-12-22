@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f4f8ff;
+  --card: #ffffff;
+  --ink: #10233f;
+  --muted: #5b6d86;
+  --line: #d5e4f6;
+  --pine: #1a6fe0;
+  --pine-deep: #0d3f8f;
+  --copper: #e2558a;
+  --leaf: #1f8a5b;
+  --alert: #c23b45;
+  --gold: #c48a1a;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-pine: var(--pine);
+  --color-pine-deep: var(--pine-deep);
+  --color-copper: var(--copper);
+  --color-leaf: var(--leaf);
+  --color-alert: var(--alert);
+  --color-gold: var(--gold);
+  --font-sans: var(--font-outfit);
+  --font-display: var(--font-fraunces);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(900px 420px at 0% -10%, rgba(26, 111, 224, 0.16), transparent 55%),
+    radial-gradient(720px 380px at 100% 0%, rgba(226, 85, 138, 0.14), transparent 52%),
+    var(--paper);
+  color: var(--ink);
+  font-family: var(--font-outfit), sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--copper);
+  outline-offset: 2px;
+}

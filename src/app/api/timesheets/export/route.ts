@@ -1,0 +1,66 @@
+import { requireManager } from "@/lib/access";
+import { csvCell } from "@/lib/csv";
+import { DEMO_TODAY, isIsoDate, payPeriodFor } from "@/lib/dates";
+import { listTimesheets } from "@/lib/queries";
+import { HttpError, jsonError } from "@/lib/validate";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  try {
+    const manager = await requireManager(request);
+    if (manager instanceof Response) return manager;
+    const url = new URL(request.url);
+    const fallback = payPeriodFor(DEMO_TODAY);
+    const start = url.searchParams.get("start") ?? fallback.start;
+    const end = url.searchParams.get("end") ?? fallback.end;
+    if (!isIsoDate(start) || !isIsoDate(end) || end < start) {
+      throw new HttpError(400, "Pay period dates are invalid.");
+    }
+    const rows = await listTimesheets(manager.companyId, start, end);
+    const header = [
+      "Employee",
+      "Department",
+      "Role",
+      "Date",
+      "Clock in",
+      "Clock out",
+      "Break minutes",
+      "Paid hours",
+      "Pay rate",
+      "Labor cost",
+      "Status",
+      "Manager note",
+    ];
+    const lines = [
+      header.join(","),
+      ...rows.map((row) =>
+        [
+          row.employeeName,
+          row.departmentName,
+          row.role,
+          row.workDate,
+          row.clockIn,
+          row.clockOut,
+          row.breakMinutes,
+          row.paidHours,
+          row.payRate.toFixed(2),
+          row.laborCost.toFixed(2),
+          row.status,
+          row.managerNote,
+        ]
+          .map(csvCell)
+          .join(","),
+      ),
+    ];
+    return new Response(lines.join("\n"), {
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="timesheets-${start}-to-${end}.csv"`,
+        "cache-control": "no-store",
+      },
+    });
+  } catch (error) {
+    return jsonError(error);
+  }
+}

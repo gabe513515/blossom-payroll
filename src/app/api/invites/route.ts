@@ -1,0 +1,52 @@
+import { discardUnconfirmedPasswordAccounts } from "@/lib/accounts";
+import { requireCompany, viewerJson } from "@/lib/access";
+import { sql } from "@/lib/db";
+import { asRecord, emailAddress, HttpError, jsonError } from "@/lib/validate";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  try {
+    const viewer = await requireCompany(request);
+    if (viewer instanceof Response) return viewer;
+    if (viewer.role !== "admin" && viewer.role !== "specialist") {
+      throw new HttpError(403, "Company admins and payroll specialists only.");
+    }
+    const invites = await sql<{ id: number; email: string; role: string; accepted_at: string | null }>(
+      `select id, email, role, accepted_at::text as accepted_at
+       from company_invites
+       where company_id = $1
+       order by id desc`,
+      [viewer.companyId],
+    );
+    return viewerJson({ invites });
+  } catch (error) {
+    return jsonError(error);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const viewer = await requireCompany(request);
+    if (viewer instanceof Response) return viewer;
+    if (viewer.role !== "admin" && viewer.role !== "specialist") {
+      throw new HttpError(403, "Company admins and payroll specialists only.");
+    }
+    const body = asRecord(await request.json());
+    const email = emailAddress(body.email);
+    const role = body.role;
+    if (role !== "admin" && role !== "manager" && role !== "employee") {
+      throw new HttpError(400, "Invite role is invalid.");
+    }
+    await sql(
+      `insert into company_invites (company_id, email, role, invited_by)
+       values ($1, $2, $3, $4)
+       on conflict (company_id, email) do update set role = excluded.role, accepted_at = null`,
+      [viewer.companyId, email, role, viewer.sub],
+    );
+    await discardUnconfirmedPasswordAccounts(email);
+    return viewerJson({ ok: true }, 201);
+  } catch (error) {
+    return jsonError(error);
+  }
+}

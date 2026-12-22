@@ -1,0 +1,35 @@
+# Blossom Payroll Services
+
+Blossom Payroll Services covers scheduling, timesheets, biweekly and daily payroll, pay stubs, W-2s, the 401(k) with a 3% employer contribution, benefits, hiring and onboarding, the staff directory, HR policies, and labor statistics.
+
+Each client company has its own records. A company such as Popeyes sees only its own employees, payroll, and tax data. Another company is separate.
+
+People sign in with email and password, or with Google. A new email can create an account and set up a company. An email that is already on a company invite, staff record, or firm record stays closed until the company confirms the password account, or until that person signs in with Google using the same email. Passwords are stored as scrypt hashes, and the session stays in an HTTP-only cookie.
+
+- Company admin: owns the company, runs payroll, edits bank accounts, and views tax filings.
+- Manager: approves timesheets and PTO. Managers cannot see pay rates or bank details.
+- Employee: sees their own pay stubs and W-2, and can update their own direct deposit.
+- Payroll specialist: the Blossom firm stays linked to the client company and can run payroll. The client keeps ownership.
+
+The firm can add a client and record a branded invite for the company owner. Access opens when that person signs in with the invited email and the account is confirmed.
+
+The same web app installs on Android and on iPhone or iPad. Android can install it from the browser prompt. On iPhone or iPad, use Share, then Add to Home Screen.
+
+The Christmas special is 50% off the first month of Blossom Payroll from December 21 through December 26, 2026. It is shown on the public landing page and on the company owner's Billing page. Employees, managers, and payroll specialists do not see the offer after they sign in.
+
+Company owners can open Billing to choose Starter (up to 15 employees, $49/month), Growth (up to 50 employees, $99/month), or Scale (unlimited employees, $199/month). Checkout and the billing portal run on Stripe. Card numbers are not collected in this app. Live checkout starts after `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are added in App Secrets. Until then, the Billing page still shows the plans and a setup note.
+
+## Run locally
+
+```bash
+npm install
+env -u DATABASE_URL npm run dev
+```
+
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Local data is stored in `.pglite/` and is seeded on first start. The local viewer is simulated.
+
+## Data
+
+The app uses Postgres when `DATABASE_URL` is set. Without it, the server uses PGlite. Schema and sample data live in `migrations/`.
+
+Sample data covers one sample employer, staff across Management, Front of House, Kitchen, and Bar, several weeks of shifts, timesheets with pending approvals and an overtime alert, a closed pay period ready for payroll, one paid payroll run, benefits, open roles, and HR documents.

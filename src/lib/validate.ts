@@ -1,0 +1,114 @@
+import { isIsoDate, isTime, minutesFromTime } from "./dates";
+import type { AccessLevel, EmployeeStatus, PayFrequency, TimesheetStatus } from "./types";
+
+export class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export function asRecord(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new HttpError(400, "Expected a JSON object.");
+  }
+  return value as Record<string, unknown>;
+}
+
+export function requiredString(value: unknown, label: string, max = 200): string {
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new HttpError(400, `${label} is required.`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > max) throw new HttpError(400, `${label} is too long.`);
+  return trimmed;
+}
+
+export function optionalString(value: unknown, label: string, max = 2000): string {
+  if (value == null) return "";
+  if (typeof value !== "string") throw new HttpError(400, `${label} must be text.`);
+  if (value.length > max) throw new HttpError(400, `${label} is too long.`);
+  return value.trim();
+}
+
+export function requiredNumber(value: unknown, label: string): number {
+  const parsed = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  if (!Number.isFinite(parsed)) throw new HttpError(400, `${label} must be a number.`);
+  return parsed;
+}
+
+export function requiredId(value: unknown, label: string): number {
+  const parsed = requiredNumber(value, label);
+  if (!Number.isInteger(parsed) || parsed <= 0) throw new HttpError(400, `${label} is invalid.`);
+  return parsed;
+}
+
+export function requiredDate(value: unknown, label: string): string {
+  const text = requiredString(value, label, 10);
+  if (!isIsoDate(text)) throw new HttpError(400, `${label} must be a date.`);
+  return text;
+}
+
+export function requiredTime(value: unknown, label: string): string {
+  const text = requiredString(value, label, 5).slice(0, 5);
+  if (!isTime(text)) throw new HttpError(400, `${label} must be a time.`);
+  return text;
+}
+
+export function assertTimeOrder(start: string, end: string) {
+  if (minutesFromTime(end) <= minutesFromTime(start)) {
+    throw new HttpError(400, "End time must be after start time.");
+  }
+}
+
+export function accessLevel(value: unknown): AccessLevel {
+  if (value === "manager" || value === "staff") return value;
+  throw new HttpError(400, "Access level must be manager or staff.");
+}
+
+export function payFrequency(value: unknown): PayFrequency {
+  if (value === "biweekly" || value === "daily") return value;
+  throw new HttpError(400, "Pay frequency must be biweekly or daily.");
+}
+
+export function employeeStatus(value: unknown): EmployeeStatus {
+  if (value === "active" || value === "on_leave" || value === "inactive") return value;
+  throw new HttpError(400, "Status must be active, on leave, or inactive.");
+}
+
+export function timesheetStatus(value: unknown): TimesheetStatus {
+  if (value === "pending" || value === "approved" || value === "flagged") return value;
+  throw new HttpError(400, "Timesheet status is invalid.");
+}
+
+export function openingStatus(value: unknown): "open" | "closed" {
+  if (value === "open" || value === "closed") return value;
+  throw new HttpError(400, "Status must be open or closed.");
+}
+
+export function openingPay(payMinValue: unknown, payMaxValue: unknown): { payMin: number; payMax: number } {
+  const payMin = requiredNumber(payMinValue, "Pay min");
+  const payMax = requiredNumber(payMaxValue, "Pay max");
+  if (payMin < 0 || payMax < 0) throw new HttpError(400, "Pay range cannot be negative.");
+  if (payMax < payMin) throw new HttpError(400, "Pay max must be at least pay min.");
+  if (payMin > 999999.99 || payMax > 999999.99) throw new HttpError(400, "Pay range is too high.");
+  return {
+    payMin: Math.round(payMin * 100) / 100,
+    payMax: Math.round(payMax * 100) / 100,
+  };
+}
+
+export function emailAddress(value: unknown): string {
+  const email = requiredString(value, "Email", 120).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, "Email is invalid.");
+  return email;
+}
+
+export function jsonError(error: unknown): Response {
+  if (error instanceof HttpError) {
+    return Response.json({ error: error.message }, { status: error.status });
+  }
+  console.error(error);
+  return Response.json({ error: "Something went wrong." }, { status: 500 });
+}

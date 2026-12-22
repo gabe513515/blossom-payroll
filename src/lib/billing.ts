@@ -1,0 +1,169 @@
+import Stripe from "stripe";
+import { sql } from "./db";
+import {
+  LAUNCH_DISCOUNT_PERCENT,
+  launchOfferActive,
+  launchPrice,
+  planByTier,
+  PLANS,
+  type PlanTier,
+} from "./plans";
+
+export const LAUNCH_COUPON_ID = "blossom-launch-50";
+
+export type CompanyBilling = {
+  stripeCustomerId: string | null;
+  stripeSubscriptionId: string | null;
+  planTier: PlanTier | null;
+  subscriptionStatus: string | null;
+  currentPeriodEnd: string | null;
+};
+
+export function stripeSecretKey(): string {
+  return process.env.STRIPE_SECRET_KEY?.trim() ?? "";
+}
+
+export function stripeWebhookSecret(): string {
+  return process.env.STRIPE_WEBHOOK_SECRET?.trim() ?? "";
+}
+
+export function stripeCheckoutReady(): boolean {
+  return stripeSecretKey() !== "" && stripeWebhookSecret() !== "";
+}
+
+export function stripeClient(): Stripe | null {
+  const key = stripeSecretKey();
+  if (!key) return null;
+  return new Stripe(key);
+}
+
+export function publicPlans() {
+  const launch = launchOfferActive();
+  return PLANS.map((plan) => ({
+    tier: plan.tier,
+    name: plan.name,
+    employeeLimit: plan.employeeLimit,
+    monthlyPrice: plan.monthlyPrice,
+    launchPrice: launch ? launchPrice(plan.monthlyPrice) : plan.monthlyPrice,
+    summary: plan.summary,
+  }));
+}
+
+export async function readCompanyBilling(companyId: number): Promise<CompanyBilling> {
+  const rows = await sql<{
+    stripe_customer_id: string | null;
+    stripe_subscription_id: string | null;
+    plan_tier: string | null;
+    subscription_status: string | null;
+    current_period_end: Date | string | null;
+  }>(
+    `select stripe_customer_id, stripe_subscription_id, plan_tier, subscription_status, current_period_end
+     from companies
+     where id = $1`,
+    [companyId],
+  );
+  const row = rows[0];
+  const plan = row?.plan_tier ? planByTier(row.plan_tier) : null;
+  const period = row?.current_period_end ? new Date(row.current_period_end) : null;
+  return {
+    stripeCustomerId: row?.stripe_customer_id ?? null,
+    stripeSubscriptionId: row?.stripe_subscription_id ?? null,
+    planTier: plan?.tier ?? null,
+    subscriptionStatus: row?.subscription_status ?? null,
+    currentPeriodEnd: period && !Number.isNaN(period.getTime()) ? period.toISOString() : null,
+  };
+}
+
+export async function employeeCount(companyId: number): Promise<number> {
+  const rows = await sql<{ count: string | number }>(
+    "select count(*)::int as count from employees where company_id = $1 and status <> 'inactive'",
+    [companyId],
+  );
+  return Number(rows[0]?.count ?? 0);
+}
+
+export async function saveStripeCustomer(companyId: number, customerId: string): Promise<void> {
+  await sql("update companies set stripe_customer_id = $2 where id = $1", [companyId, customerId]);
+}
+
+export async function saveSubscription(input: {
+  companyId?: number | null;
+  customerId: string | null;
+  subscriptionId: string | null;
+  planTier: string | null;
+  status: string | null;
+  periodEnd: Date | null;
+}): Promise<void> {
+  const plan = input.planTier ? planByTier(input.planTier)?.tier ?? null : null;
+  if (input.companyId) {
+    await sql(
+      `update companies
+       set stripe_customer_id = coalesce($2, stripe_customer_id),
+           stripe_subscription_id = $3,
+           plan_tier = coalesce($4, plan_tier),
+           subscription_status = $5,
+           current_period_end = $6
+       where id = $1`,
+      [input.companyId, input.customerId, input.subscriptionId, plan, input.status, input.periodEnd],
+    );
+    return;
+  }
+  if (input.subscriptionId) {
+    const updated = await sql<{ id: number }>(
+      `update companies
+       set stripe_customer_id = coalesce($2, stripe_customer_id),
+           plan_tier = coalesce($3, plan_tier),
+           subscription_status = $4,
+           current_period_end = $5
+       where stripe_subscription_id = $1
+       returning id`,
+      [input.subscriptionId, input.customerId, plan, input.status, input.periodEnd],
+    );
+    if (updated[0]) return;
+  }
+  if (input.customerId) {
+    await sql(
+      `update companies
+       set stripe_subscription_id = coalesce($2, stripe_subscription_id),
+           plan_tier = coalesce($3, plan_tier),
+           subscription_status = $4,
+           current_period_end = $5
+       where stripe_customer_id = $1`,
+      [input.customerId, input.subscriptionId, plan, input.status, input.periodEnd],
+    );
+  }
+}
+
+export function stripeId(value: string | { id: string } | null | undefined): string | null {
+  if (!value) return null;
+  return typeof value === "string" ? value : value.id;
+}
+
+export function subscriptionPeriodEnd(subscription: Stripe.Subscription): Date | null {
+  const itemEnd = subscription.items.data[0]?.current_period_end;
+  const legacy = (subscription as Stripe.Subscription & { current_period_end?: number }).current_period_end;
+  const unix = itemEnd ?? legacy;
+  return typeof unix === "number" ? new Date(unix * 1000) : null;
+}
+
+export async function ensureLaunchCoupon(stripe: Stripe): Promise<string | null> {
+  if (!launchOfferActive()) return null;
+  try {
+    const existing = await stripe.coupons.retrieve(LAUNCH_COUPON_ID);
+    if (existing.valid) return existing.id;
+  } catch {
+    // Create the launch coupon the first time checkout runs.
+  }
+  const created = await stripe.coupons.create({
+    id: LAUNCH_COUPON_ID,
+    percent_off: LAUNCH_DISCOUNT_PERCENT,
+    duration: "once",
+    name: "Blossom Payroll launch offer",
+  });
+  return created.id;
+}
+
+export async function companyIdForCustomer(customerId: string): Promise<number | null> {
+  const rows = await sql<{ id: number }>("select id from companies where stripe_customer_id = $1", [customerId]);
+  return rows[0]?.id ?? null;
+}

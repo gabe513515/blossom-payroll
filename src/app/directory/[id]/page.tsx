@@ -1,0 +1,242 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import { api, hoursLabel, money } from "@/lib/api";
+import { formatRange } from "@/lib/dates";
+import type { Employee, OnboardingTask } from "@/lib/types";
+import { useAccess } from "@/components/AccessProvider";
+import { Badge, Button, ErrorBanner, Field, inputClass, PageHeader } from "@/components/ui";
+
+type RecordResponse = {
+  employee: Employee;
+  benefits: { benefitId: number; name: string; category: string; summary: string; status: string }[];
+  onboarding: OnboardingTask[];
+  stubs: {
+    start: string;
+    end: string;
+    status: string;
+    regularHours: number;
+    overtimeHours: number;
+    grossPay: number;
+    tips: number;
+    withholding: number;
+    retirementEmployee: number;
+    retirementEmployer: number;
+    netPay: number;
+  }[];
+  w2: {
+    year: number;
+    employerName: string;
+    employerAddress: string;
+    wages: number;
+    withheld: number;
+    tips: number;
+    deferrals: number;
+    employerRetirement: number;
+    periods: number;
+  };
+};
+
+export default function EmployeeRecordPage() {
+  const access = useAccess();
+  const params = useParams<{ id: string }>();
+  const [data, setData] = useState<RecordResponse | null>(null);
+  const [error, setError] = useState("");
+  const [stubIndex, setStubIndex] = useState(0);
+  const [routing, setRouting] = useState("");
+  const [account, setAccount] = useState("");
+  const [accountType, setAccountType] = useState<"checking" | "savings">("checking");
+  const [depositNote, setDepositNote] = useState("");
+  const payroll = access.role === "admin" || access.role === "specialist";
+
+  useEffect(() => {
+    api<RecordResponse>(`/api/employees/${params.id}/record`)
+      .then((result) => {
+        setData(result);
+        setRouting(result.employee.bankRouting ?? "");
+        setAccount(result.employee.bankAccount ?? "");
+        setAccountType(result.employee.bankAccountType ?? "checking");
+        setError("");
+      })
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load this record."));
+  }, [params.id]);
+
+  const stub = data?.stubs[stubIndex];
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Employee record"
+        title={data ? `${data.employee.firstName} ${data.employee.lastName}` : "Employee record"}
+        description="Benefits, 401(k), pay stubs, and the year-to-date W-2 for this person."
+        actions={
+          <Link href={payroll ? "/directory" : "/"} className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm">
+            {payroll ? "Back to directory" : "Back home"}
+          </Link>
+        }
+      />
+      <ErrorBanner message={error} />
+      {data ? (
+        <div className="grid gap-4">
+          <section className="rounded-3xl border border-line bg-card p-4">
+            <p className="text-sm text-muted">
+              {data.employee.role} · {data.employee.departmentName} · {money(data.employee.payRate)}/hr
+            </p>
+            <p className="mt-2 text-sm">
+              Pay schedule: {data.employee.payFrequency === "daily" ? "Daily, paid the next day" : "Biweekly"}
+            </p>
+            <p className="mt-2 text-sm">
+              Access: {data.employee.appRole === "manager" ? "Manager" : "Employee"}
+            </p>
+            <p className="mt-2 text-sm">
+              Direct deposit: {data.employee.bankAccountLast4 ? `Account ending ${data.employee.bankAccountLast4}` : "Not on file"}
+            </p>
+            <p className="mt-2 text-sm">
+              401(k):{" "}
+              {data.employee.retirementRate > 0
+                ? `${(data.employee.retirementRate * 100).toFixed(0)}% employee contribution, plus Blossom 3%`
+                : "No contribution, so Blossom adds 0%"}
+            </p>
+          </section>
+
+          {payroll || access.employeeId === data.employee.id ? (
+            <form
+              className="grid gap-3 rounded-3xl border border-line bg-card p-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void api("/api/deposit", {
+                  method: "PATCH",
+                  body: JSON.stringify({
+                    employeeId: data.employee.id,
+                    bankRouting: routing,
+                    bankAccount: account,
+                    bankAccountType: accountType,
+                  }),
+                })
+                  .then(() => {
+                    setDepositNote("Direct deposit saved.");
+                    setError("");
+                  })
+                  .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not save direct deposit."));
+              }}
+            >
+              <h2 className="font-medium">Direct deposit</h2>
+              <Field label="Routing number">
+                <input className={inputClass} inputMode="numeric" value={routing} onChange={(event) => setRouting(event.target.value)} />
+              </Field>
+              <Field label="Account number">
+                <input className={inputClass} inputMode="numeric" value={account} onChange={(event) => setAccount(event.target.value)} />
+              </Field>
+              <Field label="Account type">
+                <select
+                  className={inputClass}
+                  value={accountType}
+                  onChange={(event) => setAccountType(event.target.value === "savings" ? "savings" : "checking")}
+                >
+                  <option value="checking">Checking</option>
+                  <option value="savings">Savings</option>
+                </select>
+              </Field>
+              {depositNote ? <p className="text-sm text-muted">{depositNote}</p> : null}
+              <Button type="submit">Save direct deposit</Button>
+            </form>
+          ) : null}
+
+          <section className="rounded-3xl border border-line bg-card p-4">
+            <h2 className="mb-3 font-medium">Benefits</h2>
+            <div className="grid gap-2">
+              {data.benefits.map((benefit) => (
+                <div key={benefit.benefitId} className="flex items-start justify-between gap-3 rounded-2xl bg-paper px-3 py-3">
+                  <div>
+                    <p className="font-medium">{benefit.name}</p>
+                    <p className="text-xs text-muted">{benefit.summary}</p>
+                  </div>
+                  <Badge tone={benefit.status === "enrolled" ? "good" : "warn"}>{benefit.status}</Badge>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-line bg-card p-4">
+            <h2 className="mb-3 font-medium">Pay stubs</h2>
+            {data.stubs.length === 0 ? (
+              <p className="text-sm text-muted">No payroll has been issued for this person yet.</p>
+            ) : (
+              <>
+                <div className="mb-3 flex gap-2 overflow-x-auto">
+                  {data.stubs.map((item, index) => (
+                    <button
+                      key={`${item.start}-${item.end}`}
+                      type="button"
+                      onClick={() => setStubIndex(index)}
+                      className={`min-h-11 shrink-0 rounded-full px-4 text-sm ${stubIndex === index ? "bg-pine text-white" : "border border-line"}`}
+                    >
+                      {formatRange(item.start, item.end)}
+                    </button>
+                  ))}
+                </div>
+                {stub ? (
+                  <dl className="grid gap-2 text-sm">
+                    <Row label="Status" value={stub.status} />
+                    <Row label="Regular hours" value={hoursLabel(stub.regularHours)} />
+                    <Row label="Overtime hours" value={hoursLabel(stub.overtimeHours)} />
+                    <Row label="Tips" value={money(stub.tips)} />
+                    <Row label="Gross pay" value={money(stub.grossPay)} />
+                    <Row label="401(k) employee" value={money(stub.retirementEmployee)} />
+                    <Row label="401(k) Blossom 3%" value={money(stub.retirementEmployer)} />
+                    <Row label="Withholding" value={money(stub.withholding)} />
+                    <Row label="Net pay" value={money(stub.netPay)} />
+                  </dl>
+                ) : null}
+              </>
+            )}
+          </section>
+
+          <section className="rounded-3xl border border-line bg-card p-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="font-medium">Form W-2, {data.w2.year}</h2>
+              <Badge tone="pine">Year to date</Badge>
+            </div>
+            <p className="text-sm text-muted">
+              {data.w2.employerName} · {data.w2.employerAddress}
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              Built from {data.w2.periods} processed or paid payroll {data.w2.periods === 1 ? "period" : "periods"}.
+            </p>
+            <dl className="mt-3 grid gap-2 text-sm">
+              <Row label="Wages, tips, other compensation" value={money(data.w2.wages)} />
+              <Row label="Income tax withheld" value={money(data.w2.withheld)} />
+              <Row label="Social security tips" value={money(data.w2.tips)} />
+              <Row label="401(k) deferrals" value={money(data.w2.deferrals)} />
+              <Row label="Blossom 401(k) contribution" value={money(data.w2.employerRetirement)} />
+            </dl>
+          </section>
+
+          {data.onboarding.length > 0 ? (
+            <section className="rounded-3xl border border-line bg-card p-4">
+              <h2 className="mb-3 font-medium">Onboarding</h2>
+              <ul className="grid gap-2 text-sm">
+                {data.onboarding.map((task) => (
+                  <li key={task.id} className="rounded-2xl bg-paper px-3 py-2">
+                    {task.done ? "Done" : "Open"} · {task.title}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-line py-2">
+      <dt className="text-muted">{label}</dt>
+      <dd className="font-medium">{value}</dd>
+    </div>
+  );
+}

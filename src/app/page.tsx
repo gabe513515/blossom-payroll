@@ -1,0 +1,47 @@
+import type { Metadata } from "next";
+import { cookies, headers } from "next/headers";
+import { HomeDashboard } from "@/components/HomeDashboard";
+import { LandingPage } from "@/components/LandingPage";
+import { DEV_VIEWER } from "../../cursor/identity.dev";
+import { readSession } from "@/lib/session";
+import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/site";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  alternates: { canonical: SITE_URL },
+  openGraph: {
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
+    siteName: "Blossom Payroll",
+    type: "website",
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  robots: { index: true, follow: true },
+};
+
+async function signedIn(): Promise<boolean> {
+  if (!process.env.CURSOR_APP_ID && !process.env.VERCEL && DEV_VIEWER) return true;
+  const headerList = await headers();
+  if (headerList.get("x-cursor-identity") || headerList.get("x-cursor-identity-v2")) return true;
+  const cookieStore = await cookies();
+  const cookie = cookieStore
+    .getAll()
+    .map((item) => `${item.name}=${item.value}`)
+    .join("; ");
+  const session = await readSession(new Request(SITE_URL, { headers: { cookie } }));
+  return Boolean(session);
+}
+
+export default async function HomePage() {
+  if (await signedIn()) return <HomeDashboard />;
+  return <LandingPage />;
+}

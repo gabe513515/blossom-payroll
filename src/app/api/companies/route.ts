@@ -1,0 +1,55 @@
+import { discardUnconfirmedPasswordAccounts } from "@/lib/accounts";
+import { accessDenied, requireViewer, viewerJson } from "@/lib/access";
+import { createCompany } from "@/lib/companies";
+import { sql } from "@/lib/db";
+import { asRecord, emailAddress, jsonError, requiredString } from "@/lib/validate";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  try {
+    const viewer = await requireViewer(request);
+    if (viewer instanceof Response) return viewer;
+    if (!viewer.emailVerified) return accessDenied("Confirm this email before opening payroll.");
+
+    const body = asRecord(await request.json());
+    const name = requiredString(body.name, "Company name", 80);
+
+    if (viewer.firm) {
+      const ownerEmail = emailAddress(body.ownerEmail);
+      const company = await createCompany(name, viewer.sub, viewer.email, "invite");
+      await sql(
+        `insert into company_invites (company_id, email, role, invited_by)
+         values ($1, $2, 'admin', $3)`,
+        [company.id, ownerEmail, viewer.sub],
+      );
+      await discardUnconfirmedPasswordAccounts(ownerEmail);
+      return viewerJson({ company, ownerEmail }, 201);
+    }
+
+    if (viewer.companyId != null) return accessDenied("This sign-in already belongs to a company.");
+    const company = await createCompany(name, viewer.sub, viewer.email, "self");
+    return viewerJson({ company }, 201);
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+      return Response.json({ error: "That company invite or sign-in is already in use." }, { status: 409 });
+    }
+    return jsonError(error);
+  }
+}
+
+export async function GET(request: Request) {
+  try {
+    const viewer = await requireViewer(request);
+    if (viewer instanceof Response) return viewer;
+    if (!viewer.emailVerified) return accessDenied("Confirm this email before opening payroll.");
+    if (!viewer.firm) {
+      if (viewer.companyId == null) return viewerJson({ companies: [] });
+      return viewerJson({ companies: [{ id: viewer.companyId, name: viewer.companyName }] });
+    }
+    const companies = await sql<{ id: number; name: string }>("select id, name from companies order by name");
+    return viewerJson({ companies, activeCompanyId: viewer.companyId });
+  } catch (error) {
+    return jsonError(error);
+  }
+}

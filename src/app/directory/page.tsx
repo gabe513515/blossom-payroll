@@ -1,0 +1,373 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { Plus, Search } from "lucide-react";
+import { api, money } from "@/lib/api";
+import type { AccessLevel, Department, Employee, EmployeeStatus, PayFrequency } from "@/lib/types";
+import { canRunPayroll, useAccess } from "@/components/AccessProvider";
+import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
+
+type Draft = {
+  id?: number;
+  firstName: string;
+  lastName: string;
+  role: string;
+  departmentId: number;
+  payRate: string;
+  withholdingPercent: string;
+  payFrequency: PayFrequency;
+  accessLevel: AccessLevel;
+  appRole: "manager" | "employee";
+  phone: string;
+  email: string;
+  hireDate: string;
+  status: EmployeeStatus;
+};
+
+const blank = (departmentId: number): Draft => ({
+  firstName: "",
+  lastName: "",
+  role: "",
+  departmentId,
+  payRate: "16.00",
+  withholdingPercent: "18",
+  payFrequency: "biweekly",
+  accessLevel: "staff",
+  appRole: "employee",
+  phone: "",
+  email: "",
+  hireDate: "2026-12-21",
+  status: "active",
+});
+
+export default function DirectoryPage() {
+  const access = useAccess();
+  if (access.role === "manager") return <ManagerRoster />;
+  if (!canRunPayroll(access)) {
+    return (
+      <section className="rounded-3xl border border-line bg-card p-5">
+        <h1 className="font-display text-3xl text-pine-deep">Your record</h1>
+        <p className="mt-2 text-sm leading-6 text-muted">Open Pay to see your own stubs, W-2, and direct deposit.</p>
+      </section>
+    );
+  }
+  return <DirectoryDesk />;
+}
+
+function ManagerRoster() {
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api<{ employees: Employee[] }>("/api/employees")
+      .then((result) => {
+        setEmployees(result.employees);
+        setError("");
+      })
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load the roster."));
+  }, []);
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Directory"
+        title="People on the floor"
+        description="Managers can see names, roles, and schedules. Pay rates and bank details stay with the company admin."
+      />
+      <ErrorBanner message={error} />
+      <div className="grid gap-3 md:grid-cols-2">
+        {employees.map((employee) => (
+          <article key={employee.id} className="rounded-3xl border border-line bg-card p-4">
+            <p className="font-medium">
+              {employee.firstName} {employee.lastName}
+            </p>
+            <p className="text-sm text-muted">
+              {employee.role} · {employee.departmentName}
+            </p>
+            <p className="mt-2 text-sm">{employee.appRole === "manager" ? "Manager" : "Employee"}</p>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DirectoryDesk() {
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [departments, setDepartments] = useState<Department[]>([]);
+  const [query, setQuery] = useState("");
+  const [departmentId, setDepartmentId] = useState("all");
+  const [status, setStatus] = useState("all");
+  const [error, setError] = useState("");
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function load() {
+    try {
+      const result = await api<{ employees: Employee[]; departments: Department[] }>("/api/employees");
+      setEmployees(result.employees);
+      setDepartments(result.departments);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load the directory.");
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return employees.filter((employee) => {
+      const haystack = `${employee.firstName} ${employee.lastName} ${employee.role} ${employee.email} ${employee.phone}`.toLowerCase();
+      const matchesQuery = needle === "" || haystack.includes(needle);
+      const matchesDepartment = departmentId === "all" || String(employee.departmentId) === departmentId;
+      const matchesStatus = status === "all" || employee.status === status;
+      return matchesQuery && matchesDepartment && matchesStatus;
+    });
+  }, [employees, query, departmentId, status]);
+
+  async function save() {
+    if (!draft) return;
+    setSaving(true);
+    try {
+      const payload = {
+        ...draft,
+        payRate: Number(draft.payRate),
+        withholdingRate: Number(draft.withholdingPercent) / 100,
+      };
+      if (draft.id) {
+        await api(`/api/employees/${draft.id}`, { method: "PATCH", body: JSON.stringify(payload) });
+      } else {
+        await api("/api/employees", { method: "POST", body: JSON.stringify(payload) });
+      }
+      setDraft(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the employee.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Directory"
+        title="People on the floor"
+        description="Search the roster, filter by department or status, and keep pay rate and contact details current."
+        actions={
+          <Button onClick={() => setDraft(blank(departments[0]?.id ?? 1))}>
+            <Plus size={16} />
+            Add employee
+          </Button>
+        }
+      />
+      <ErrorBanner message={error} />
+
+      <div className="mb-4 grid gap-3 rounded-3xl border border-line bg-card p-3 sm:grid-cols-[1fr_180px_160px]">
+        <label className="relative">
+          <Search size={16} className="pointer-events-none absolute left-3 top-3.5 text-muted" />
+          <input
+            className={`${inputClass} pl-9`}
+            placeholder="Search name, role, email, or phone"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+        <select className={inputClass} value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}>
+          <option value="all">All departments</option>
+          {departments.map((department) => (
+            <option key={department.id} value={department.id}>
+              {department.name}
+            </option>
+          ))}
+        </select>
+        <select className={inputClass} value={status} onChange={(event) => setStatus(event.target.value)}>
+          <option value="all">All statuses</option>
+          <option value="active">Active</option>
+          <option value="on_leave">On leave</option>
+          <option value="inactive">Inactive</option>
+        </select>
+      </div>
+
+      <p className="mb-3 text-sm text-muted">{visible.length} people</p>
+
+      <div className="grid gap-3 md:grid-cols-2">
+        {visible.map((employee) => (
+          <article
+            key={employee.id}
+            className="rounded-3xl border border-line bg-card p-4 text-left"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-medium">
+                  {employee.firstName} {employee.lastName}
+                </p>
+                <p className="text-sm text-muted">
+                  {employee.role} · {employee.departmentName}
+                </p>
+              </div>
+              <StatusBadge status={employee.status} />
+            </div>
+            <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+              <div>
+                <dt className="text-xs text-muted">Pay rate</dt>
+                <dd>{money(employee.payRate)}/hr</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">Withholding</dt>
+                <dd>{(employee.withholdingRate * 100).toFixed(1)}%</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">Pay schedule</dt>
+                <dd>{employee.payFrequency === "daily" ? "Daily" : "Biweekly"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">Access</dt>
+                <dd>{employee.appRole === "manager" ? "Manager" : "Employee"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">Hired</dt>
+                <dd>{employee.hireDate}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">Phone</dt>
+                <dd>{employee.phone}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted">Email</dt>
+                <dd className="break-all">{employee.email}</dd>
+              </div>
+            </dl>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Link href={`/directory/${employee.id}`} className="inline-flex min-h-11 items-center rounded-full bg-pine px-4 text-sm text-white">
+                View record
+              </Link>
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm"
+                onClick={() =>
+                  setDraft({
+                    id: employee.id,
+                    firstName: employee.firstName,
+                    lastName: employee.lastName,
+                    role: employee.role,
+                    departmentId: employee.departmentId,
+                    payRate: employee.payRate.toFixed(2),
+                    withholdingPercent: (employee.withholdingRate * 100).toFixed(1),
+                    payFrequency: employee.payFrequency,
+                    accessLevel: employee.accessLevel,
+                    appRole: employee.appRole,
+                    phone: employee.phone,
+                    email: employee.email,
+                    hireDate: employee.hireDate,
+                    status: employee.status,
+                  })
+                }
+              >
+                Edit
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      {draft ? (
+        <Modal title={draft.id ? "Edit employee" : "Add employee"} onClose={() => setDraft(null)}>
+          <form
+            className="grid gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save();
+            }}
+          >
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="First name">
+                <input className={inputClass} value={draft.firstName} onChange={(event) => setDraft({ ...draft, firstName: event.target.value })} />
+              </Field>
+              <Field label="Last name">
+                <input className={inputClass} value={draft.lastName} onChange={(event) => setDraft({ ...draft, lastName: event.target.value })} />
+              </Field>
+            </div>
+            <Field label="Role">
+              <input className={inputClass} value={draft.role} onChange={(event) => setDraft({ ...draft, role: event.target.value })} />
+            </Field>
+            <Field label="Department">
+              <select
+                className={inputClass}
+                value={draft.departmentId}
+                onChange={(event) => setDraft({ ...draft, departmentId: Number(event.target.value) })}
+              >
+                {departments.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Pay rate">
+                <input className={inputClass} value={draft.payRate} onChange={(event) => setDraft({ ...draft, payRate: event.target.value })} />
+              </Field>
+              <Field label="Withholding %">
+                <input className={inputClass} value={draft.withholdingPercent} onChange={(event) => setDraft({ ...draft, withholdingPercent: event.target.value })} />
+              </Field>
+              <Field label="Pay schedule">
+                <select
+                  className={inputClass}
+                  value={draft.payFrequency}
+                  onChange={(event) => setDraft({ ...draft, payFrequency: event.target.value as PayFrequency })}
+                >
+                  <option value="biweekly">Biweekly</option>
+                  <option value="daily">Daily</option>
+                </select>
+              </Field>
+              <Field label="Hire date">
+                <input className={inputClass} type="date" value={draft.hireDate} onChange={(event) => setDraft({ ...draft, hireDate: event.target.value })} />
+              </Field>
+            </div>
+            <Field label="Phone">
+              <input className={inputClass} value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} />
+            </Field>
+            <Field label="Email">
+              <input className={inputClass} type="email" value={draft.email} onChange={(event) => setDraft({ ...draft, email: event.target.value })} />
+            </Field>
+            <Field label="App access">
+              <select
+                className={inputClass}
+                value={draft.appRole}
+                onChange={(event) => setDraft({ ...draft, appRole: event.target.value === "manager" ? "manager" : "employee" })}
+              >
+                <option value="employee">Employee</option>
+                <option value="manager">Manager</option>
+              </select>
+            </Field>
+            <Field label="Status">
+              <select
+                className={inputClass}
+                value={draft.status}
+                onChange={(event) => setDraft({ ...draft, status: event.target.value as EmployeeStatus })}
+              >
+                <option value="active">Active</option>
+                <option value="on_leave">On leave</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </Field>
+            <Button type="submit" disabled={saving}>
+              Save employee
+            </Button>
+          </form>
+        </Modal>
+      ) : null}
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: EmployeeStatus }) {
+  if (status === "active") return <Badge tone="good">Active</Badge>;
+  if (status === "on_leave") return <Badge tone="warn">On leave</Badge>;
+  return <Badge>Inactive</Badge>;
+}

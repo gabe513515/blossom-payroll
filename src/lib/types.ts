@@ -1,0 +1,189 @@
+export type EmployeeStatus = "active" | "on_leave" | "inactive";
+export type TimesheetStatus = "pending" | "approved" | "flagged";
+export type PayFrequency = "biweekly" | "daily";
+export type AccessLevel = "manager" | "staff";
+
+export type Promotion = {
+  id: number;
+  title: string;
+  summary: string;
+  details: string;
+  discountPercent: number;
+  startsOn: string;
+  endsOn: string;
+  active: boolean;
+  live: boolean;
+};
+
+export type Department = {
+  id: number;
+  name: string;
+  color: string;
+  sortOrder: number;
+};
+
+export type Employee = {
+  id: number;
+  firstName: string;
+  lastName: string;
+  role: string;
+  departmentId: number;
+  departmentName: string;
+  departmentColor: string;
+  payRate: number;
+  withholdingRate: number;
+  retirementRate: number;
+  payFrequency: PayFrequency;
+  accessLevel: AccessLevel;
+  appRole: "manager" | "employee";
+  phone: string;
+  email: string;
+  hireDate: string;
+  status: EmployeeStatus;
+  bankRouting?: string;
+  bankAccount?: string;
+  bankAccountType?: "checking" | "savings";
+  bankAccountLast4?: string;
+};
+
+export type Shift = {
+  id: number;
+  employeeId: number;
+  departmentId: number;
+  date: string;
+  startTime: string;
+  endTime: string;
+  notes: string;
+  employeeName: string;
+  role: string;
+  departmentName: string;
+  departmentColor: string;
+};
+
+export type Timesheet = {
+  id: number;
+  employeeId: number;
+  employeeName: string;
+  role: string;
+  departmentName: string;
+  payRate: number;
+  workDate: string;
+  clockIn: string;
+  clockOut: string;
+  breakMinutes: number;
+  paidHours: number;
+  laborCost: number;
+  tips: number;
+  status: TimesheetStatus;
+  managerNote: string;
+  shiftId: number | null;
+};
+
+export type PayRunStatus = "preview" | "processed" | "paid";
+
+export type PayStub = {
+  employeeId: number;
+  employeeName: string;
+  role: string;
+  departmentName: string;
+  regularHours: number;
+  overtimeHours: number;
+  payRate: number;
+  regularPay: number;
+  overtimePay: number;
+  tips: number;
+  grossPay: number;
+  withholdingRate: number;
+  withholding: number;
+  eligibleWages: number;
+  retirementRate: number;
+  retirementEmployee: number;
+  retirementEmployer: number;
+  netPay: number;
+};
+
+export type Benefit = {
+  id: number;
+  name: string;
+  category: string;
+  summary: string;
+  details: string;
+  employerPaid: string;
+};
+
+export type BenefitEnrollment = {
+  employeeId: number;
+  employeeName: string;
+  benefitId: number;
+  benefitName: string;
+  status: "enrolled" | "eligible" | "waived";
+  retirementRate: number;
+};
+
+export type JobOpening = {
+  id: number;
+  title: string;
+  departmentId: number;
+  departmentName: string;
+  payMin: number;
+  payMax: number;
+  status: "open" | "closed";
+  summary: string;
+};
+
+export type Candidate = {
+  id: number;
+  openingId: number;
+  openingTitle: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  stage: "applied" | "interview" | "offer" | "hired" | "declined";
+  notes: string;
+  employeeId: number | null;
+};
+
+export type OnboardingTask = {
+  id: number;
+  employeeId: number;
+  employeeName: string;
+  title: string;
+  detail: string;
+  done: boolean;
+  sortOrder: number;
+};
+
+export type PayrollException = {
+  timesheetId: number;
+  employeeName: string;
+  workDate: string;
+  status: TimesheetStatus;
+  reason: string;
+};
+
+export type Policy = {
+  id: number;
+  title: string;
+  category: string;
+  summary: string;
+  body: string;
+  updatedAt: string;
+};
+
+export type CoverageGap = {
+  date: string;
+  department: string;
+  startTime: string;
+  endTime: string;
+  scheduled: number;
+  required: number;
+};
+
+export type OvertimeRisk = {
+  employeeId: number;
+  employeeName: string;
+  departmentName: string;
+  hours: number;
+  kind: "scheduled" | "actual";
+};

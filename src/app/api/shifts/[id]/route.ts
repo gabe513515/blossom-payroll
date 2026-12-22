@@ -1,0 +1,59 @@
+import { requireManager } from "@/lib/access";
+import { sql } from "@/lib/db";
+import { getEmployee, getShift } from "@/lib/queries";
+import {
+  asRecord,
+  assertTimeOrder,
+  HttpError,
+  jsonError,
+  optionalString,
+  requiredDate,
+  requiredId,
+  requiredTime,
+} from "@/lib/validate";
+
+export const dynamic = "force-dynamic";
+
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    const manager = await requireManager(request);
+    if (manager instanceof Response) return manager;
+    const id = requiredId((await context.params).id, "Shift");
+    const existing = await getShift(manager.companyId, id);
+    if (!existing) throw new HttpError(404, "Shift was not found.");
+    const body = asRecord(await request.json());
+    const employeeId = requiredId(body.employeeId, "Employee");
+    const employee = await getEmployee(manager.companyId, employeeId);
+    if (!employee) throw new HttpError(400, "Employee was not found.");
+    const date = requiredDate(body.date, "Date");
+    const startTime = requiredTime(body.startTime, "Start time");
+    const endTime = requiredTime(body.endTime, "End time");
+    assertTimeOrder(startTime, endTime);
+    const notes = optionalString(body.notes, "Notes", 400);
+
+    await sql(
+      `update shifts
+       set employee_id = $1, department_id = $2, shift_date = $3, start_time = $4, end_time = $5,
+           notes = $6, updated_at = now()
+       where id = $7`,
+      [employeeId, employee.departmentId, date, startTime, endTime, notes, id],
+    );
+    return Response.json({ shift: await getShift(manager.companyId, id) });
+  } catch (error) {
+    return jsonError(error);
+  }
+}
+
+export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    const manager = await requireManager(request);
+    if (manager instanceof Response) return manager;
+    const id = requiredId((await context.params).id, "Shift");
+    const existing = await getShift(manager.companyId, id);
+    if (!existing) throw new HttpError(404, "Shift was not found.");
+    await sql("delete from shifts where id = $1", [id]);
+    return Response.json({ ok: true });
+  } catch (error) {
+    return jsonError(error);
+  }
+}

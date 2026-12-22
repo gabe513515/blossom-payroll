@@ -1,0 +1,372 @@
+import { getIdentity } from "../../cursor/identity";
+import { passwordAccountForSub } from "./accounts";
+import { sql } from "./db";
+import { readSession } from "./session";
+import type { Employee } from "./types";
+
+export type AccessLevel = "manager" | "staff";
+export type AppRole = "admin" | "specialist" | "manager" | "employee";
+
+export type Viewer = {
+  sub: string;
+  role: AppRole;
+  level: AccessLevel;
+  firm: boolean;
+  employeeId: number | null;
+  companyId: number | null;
+  companyName: string;
+  name: string;
+  email: string;
+  linked: boolean;
+  emailVerified: boolean;
+};
+
+type SignedIn = {
+  sub: string;
+  email: string;
+  emailVerified: boolean;
+  companyConfirmed: boolean;
+  name: string;
+  teamAdmin: boolean;
+};
+
+function recordEmail(identity: SignedIn): string {
+  if (!identity.emailVerified) return "";
+  if (identity.sub.startsWith("password:") && !identity.companyConfirmed) return "";
+  return identity.email.trim().toLowerCase();
+}
+
+export type CompanyViewer = Viewer & { companyId: number };
+
+const privateHeaders = { "cache-control": "private, no-store" };
+
+export function accessDenied(message: string, status = 403): Response {
+  return Response.json({ error: message }, { status, headers: privateHeaders });
+}
+
+export function runsPayroll(role: AppRole): boolean {
+  return role === "admin" || role === "specialist";
+}
+
+export function seesTeam(role: AppRole): boolean {
+  return role !== "employee";
+}
+
+export function canManageHiring(role: AppRole): boolean {
+  return role === "admin" || role === "specialist" || role === "manager";
+}
+
+async function isFirmMember(identity: SignedIn): Promise<boolean> {
+  if (identity.teamAdmin) {
+    await sql(
+      `insert into firm_members (sub, email) values ($1, $2)
+       on conflict (sub) do update set email = excluded.email`,
+      [identity.sub, identity.email.trim().toLowerCase()],
+    );
+    return true;
+  }
+  const email = recordEmail(identity);
+  const rows = await sql<{ sub: string }>(
+    `select sub from firm_members
+     where sub = $1 or ($2 <> '' and lower(email) = $2)
+     limit 1`,
+    [identity.sub, email],
+  );
+  return Boolean(rows[0]);
+}
+
+async function acceptInvite(companyEmail: string, sub: string) {
+  const invite = (
+    await sql<{ id: number; company_id: number; role: string }>(
+      `select id, company_id, role
+       from company_invites
+       where lower(email) = $1 and accepted_at is null
+       order by id
+       limit 1`,
+      [companyEmail],
+    )
+  )[0];
+  if (!invite) return;
+
+  if (invite.role === "admin") {
+    const existing = await sql<{ company_id: number }>("select company_id from company_admins where sub = $1", [sub]);
+    if (existing[0] && existing[0].company_id !== invite.company_id) return;
+    await sql(
+      `insert into company_admins (company_id, sub, email)
+       values ($1, $2, $3)
+       on conflict (sub) do nothing`,
+      [invite.company_id, sub, companyEmail],
+    );
+    const granted = await sql<{ company_id: number }>(
+      "select company_id from company_admins where sub = $1 and company_id = $2",
+      [sub, invite.company_id],
+    );
+    if (!granted[0]) return;
+  } else {
+    const updated = await sql<{ id: number }>(
+      `update employees
+       set app_role = $1, updated_at = now()
+       where company_id = $2 and lower(email) = $3
+       returning id`,
+      [invite.role, invite.company_id, companyEmail],
+    );
+    if (!updated[0]) return;
+  }
+
+  await sql("update company_invites set accepted_at = now() where id = $1", [invite.id]);
+}
+
+async function firmCompany(identity: SignedIn): Promise<{ company_id: number; company_name: string } | undefined> {
+  const email = recordEmail(identity);
+  const active = (
+    await sql<{ company_id: number; company_name: string }>(
+      `select c.id as company_id, c.name as company_name
+       from firm_active_company a
+       join companies c on c.id = a.company_id
+       where a.sub = $1
+          or a.sub in (select sub from firm_members where $2 <> '' and lower(email) = $2)
+       order by case when a.sub = $1 then 0 else 1 end
+       limit 1`,
+      [identity.sub, email],
+    )
+  )[0];
+  if (active) return active;
+  return (
+    await sql<{ company_id: number; company_name: string }>(
+      `select id as company_id, name as company_name from companies order by id limit 1`,
+    )
+  )[0];
+}
+
+async function signedInPerson(request: Request): Promise<SignedIn | Response> {
+  const identity = await getIdentity(request);
+  if (identity.verified) {
+    if (identity.kind !== "person") return accessDenied("This app is for signed-in people.");
+    return {
+      sub: identity.sub,
+      email: identity.email,
+      emailVerified: identity.emailVerified,
+      companyConfirmed: identity.emailVerified,
+      name: identity.name,
+      teamAdmin: identity.appVisibility === "team" && identity.teamRole === "admin",
+    };
+  }
+  const session = await readSession(request);
+  if (!session) {
+    return Response.json({ error: "unauthorized" }, { status: 401, headers: privateHeaders });
+  }
+  if (session.sub.startsWith("password:")) {
+    const account = await passwordAccountForSub(session.sub);
+    if (!account || account.email !== session.email.trim().toLowerCase()) {
+      return Response.json({ error: "unauthorized" }, { status: 401, headers: privateHeaders });
+    }
+    return {
+      sub: session.sub,
+      email: account.email,
+      emailVerified: account.emailVerified || account.companyConfirmed,
+      companyConfirmed: account.companyConfirmed,
+      name: account.name,
+      teamAdmin: false,
+    };
+  }
+  return {
+    sub: session.sub,
+    email: session.email,
+    emailVerified: session.emailVerified,
+    companyConfirmed: session.emailVerified,
+    name: session.name,
+    teamAdmin: false,
+  };
+}
+
+export async function requireViewer(request: Request): Promise<Viewer | Response> {
+  const identity = await signedInPerson(request);
+  if (identity instanceof Response) return identity;
+
+  const email = identity.email.trim().toLowerCase();
+  const matchedEmail = recordEmail(identity);
+  if (matchedEmail) await acceptInvite(matchedEmail, identity.sub);
+
+  const firm = await isFirmMember(identity);
+  if (firm) {
+    const company = await firmCompany(identity);
+    if (company) {
+      await sql(
+        `insert into company_specialists (company_id, sub) values ($1, $2)
+         on conflict do nothing`,
+        [company.company_id, identity.sub],
+      );
+    }
+    return {
+      sub: identity.sub,
+      role: "specialist",
+      level: "manager",
+      firm: true,
+      employeeId: null,
+      companyId: company?.company_id ?? null,
+      companyName: company?.company_name ?? "",
+      name: identity.name || email || "Payroll specialist",
+      email,
+      linked: false,
+      emailVerified: identity.emailVerified,
+    };
+  }
+
+  const admin = (
+    await sql<{ company_id: number; company_name: string }>(
+      `select a.company_id, c.name as company_name
+       from company_admins a
+       join companies c on c.id = a.company_id
+       where a.sub = $1 or ($2 <> '' and lower(a.email) = $2)
+       order by case when a.sub = $1 then 0 else 1 end
+       limit 1`,
+      [identity.sub, matchedEmail],
+    )
+  )[0];
+
+  const matches = matchedEmail
+    ? await sql<{ id: number; company_id: number; company_name: string; app_role: string }>(
+        `select e.id, e.company_id, c.name as company_name, e.app_role
+         from employees e
+         join companies c on c.id = e.company_id
+         where lower(e.email) = $1`,
+        [matchedEmail],
+      )
+    : [];
+
+  if (admin) {
+    const linked = matches.find((row) => row.company_id === admin.company_id);
+    return {
+      sub: identity.sub,
+      role: "admin",
+      level: "manager",
+      firm: false,
+      employeeId: linked?.id ?? null,
+      companyId: admin.company_id,
+      companyName: admin.company_name,
+      name: identity.name || email || "Admin",
+      email,
+      linked: Boolean(linked),
+      emailVerified: identity.emailVerified,
+    };
+  }
+
+  if (matches.length === 1) {
+    const manager = matches[0].app_role === "manager";
+    return {
+      sub: identity.sub,
+      role: manager ? "manager" : "employee",
+      level: "staff",
+      firm: false,
+      employeeId: matches[0].id,
+      companyId: matches[0].company_id,
+      companyName: matches[0].company_name,
+      name: identity.name || email || "Staff",
+      email,
+      linked: true,
+      emailVerified: true,
+    };
+  }
+
+  return {
+    sub: identity.sub,
+    role: "employee",
+    level: "staff",
+    firm: false,
+    employeeId: null,
+    companyId: null,
+    companyName: "",
+    name: identity.name || email || "Staff",
+    email,
+    linked: false,
+    emailVerified: identity.emailVerified,
+  };
+}
+
+export function publicViewer(viewer: Viewer): Omit<Viewer, "sub"> {
+  return {
+    role: viewer.role,
+    level: viewer.level,
+    firm: viewer.firm,
+    employeeId: viewer.employeeId,
+    companyId: viewer.companyId,
+    companyName: viewer.companyName,
+    name: viewer.name,
+    email: viewer.email,
+    linked: viewer.linked,
+    emailVerified: viewer.emailVerified,
+  };
+}
+
+export async function requireCompany(request: Request): Promise<CompanyViewer | Response> {
+  const viewer = await requireViewer(request);
+  if (viewer instanceof Response) return viewer;
+  if (!viewer.emailVerified) {
+    return accessDenied("Confirm this email before opening payroll.");
+  }
+  if (viewer.companyId == null) {
+    return accessDenied(viewer.firm ? "Add a client company to open payroll." : "Create your company to open payroll.");
+  }
+  return viewer as CompanyViewer;
+}
+
+export async function requireManager(request: Request): Promise<CompanyViewer | Response> {
+  const viewer = await requireCompany(request);
+  if (viewer instanceof Response) return viewer;
+  if (!runsPayroll(viewer.role)) {
+    return accessDenied("Company admins and payroll specialists only.");
+  }
+  return viewer;
+}
+
+export async function requireOwner(request: Request): Promise<CompanyViewer | Response> {
+  const viewer = await requireCompany(request);
+  if (viewer instanceof Response) return viewer;
+  if (viewer.role !== "admin") {
+    return accessDenied("This page is not available.");
+  }
+  return viewer;
+}
+
+export async function requireApprover(request: Request): Promise<CompanyViewer | Response> {
+  const viewer = await requireCompany(request);
+  if (viewer instanceof Response) return viewer;
+  if (!runsPayroll(viewer.role) && viewer.role !== "manager") {
+    return accessDenied("Managers and company admins only.");
+  }
+  return viewer;
+}
+
+export async function requireHiring(request: Request): Promise<CompanyViewer | Response> {
+  const viewer = await requireCompany(request);
+  if (viewer instanceof Response) return viewer;
+  if (!canManageHiring(viewer.role)) {
+    return accessDenied("Company admins, managers, and payroll specialists only.");
+  }
+  return viewer;
+}
+
+export function viewerJson(data: unknown, status = 200): Response {
+  return Response.json(data, { status, headers: privateHeaders });
+}
+
+export function hidePay<T extends { payRate?: number; laborCost?: number; withholdingRate?: number; tips?: number }>(row: T): T {
+  const next = { ...row };
+  if ("payRate" in next) next.payRate = 0;
+  if ("laborCost" in next) next.laborCost = 0;
+  if ("withholdingRate" in next) next.withholdingRate = 0;
+  return next;
+}
+
+export function hideEmployeePay(employee: Employee): Employee {
+  return {
+    ...employee,
+    payRate: 0,
+    withholdingRate: 0,
+    retirementRate: 0,
+    bankAccountLast4: "",
+    bankRouting: undefined,
+    bankAccount: undefined,
+    bankAccountType: undefined,
+  };
+}

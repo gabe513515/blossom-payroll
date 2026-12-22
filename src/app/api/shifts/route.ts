@@ -1,0 +1,42 @@
+import { requireManager } from "@/lib/access";
+import { sql } from "@/lib/db";
+import { getEmployee, getShift } from "@/lib/queries";
+import {
+  asRecord,
+  assertTimeOrder,
+  HttpError,
+  jsonError,
+  optionalString,
+  requiredDate,
+  requiredId,
+  requiredTime,
+} from "@/lib/validate";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: Request) {
+  try {
+    const manager = await requireManager(request);
+    if (manager instanceof Response) return manager;
+    const body = asRecord(await request.json());
+    const employeeId = requiredId(body.employeeId, "Employee");
+    const employee = await getEmployee(manager.companyId, employeeId);
+    if (!employee) throw new HttpError(400, "Employee was not found.");
+    if (employee.status !== "active") throw new HttpError(400, "Only active employees can be scheduled.");
+    const date = requiredDate(body.date, "Date");
+    const startTime = requiredTime(body.startTime, "Start time");
+    const endTime = requiredTime(body.endTime, "End time");
+    assertTimeOrder(startTime, endTime);
+    const notes = optionalString(body.notes, "Notes", 400);
+
+    const inserted = await sql<{ id: number }>(
+      `insert into shifts (employee_id, department_id, shift_date, start_time, end_time, notes)
+       values ($1, $2, $3, $4, $5, $6)
+       returning id`,
+      [employeeId, employee.departmentId, date, startTime, endTime, notes],
+    );
+    return Response.json({ shift: await getShift(manager.companyId, inserted[0].id) }, { status: 201 });
+  } catch (error) {
+    return jsonError(error);
+  }
+}

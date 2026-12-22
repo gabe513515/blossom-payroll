@@ -1,0 +1,177 @@
+import { createHash } from "node:crypto";
+import { sql } from "./db";
+import { hashPassword, passwordProblem, verifyPassword } from "./password";
+import { randomToken } from "./session";
+import { HttpError, emailAddress, requiredString } from "./validate";
+
+export type PasswordAccount = {
+  id: number;
+  email: string;
+  name: string;
+  emailVerified: boolean;
+  companyConfirmed: boolean;
+};
+
+const dummyHash = hashPassword("blossom-dummy-password");
+
+function tokenHash(token: string): string {
+  return createHash("sha256").update(token).digest("base64url");
+}
+
+async function emailOpensExistingAccess(email: string): Promise<boolean> {
+  const rows = await sql<{ found: number }>(
+    `select 1 as found
+     where exists (select 1 from employees where lower(email) = $1)
+        or exists (select 1 from company_admins where lower(email) = $1)
+        or exists (select 1 from company_invites where lower(email) = $1)
+        or exists (select 1 from firm_members where lower(email) = $1)
+     limit 1`,
+    [email],
+  );
+  return Boolean(rows[0]);
+}
+
+export async function createPasswordAccount(input: Record<string, unknown>): Promise<{ account: PasswordAccount; verifyToken: string | null }> {
+  const name = requiredString(input.name, "Name", 80);
+  const email = emailAddress(input.email);
+  if (typeof input.password !== "string") throw new HttpError(400, "Password is required.");
+  const problem = passwordProblem(input.password);
+  if (problem) throw new HttpError(400, problem);
+  const existing = await sql<{ id: number }>("select id from password_accounts where email = $1", [email]);
+  if (existing[0]) throw new HttpError(409, "An account already exists for that email.");
+  const reserved = await emailOpensExistingAccess(email);
+  const verifyToken = reserved ? randomToken() : null;
+  const inserted = await sql<{ id: number; email: string; name: string; email_verified: boolean; company_confirmed: boolean }>(
+    `insert into password_accounts (email, name, password_hash, email_verified, company_confirmed, verify_token_hash, verify_expires_at)
+     values ($1, $2, $3, $4, false, $5, case when $4 then null else now() + interval '2 days' end)
+     returning id, email, name, email_verified, company_confirmed`,
+    [email, name, await hashPassword(input.password), !reserved, verifyToken ? tokenHash(verifyToken) : null],
+  );
+  return {
+    account: {
+      id: inserted[0].id,
+      email: inserted[0].email,
+      name: inserted[0].name,
+      emailVerified: Boolean(inserted[0].email_verified),
+      companyConfirmed: Boolean(inserted[0].company_confirmed),
+    },
+    verifyToken,
+  };
+}
+
+export async function signInPasswordAccount(input: Record<string, unknown>): Promise<PasswordAccount> {
+  const email = emailAddress(input.email);
+  if (typeof input.password !== "string" || input.password === "") {
+    throw new HttpError(400, "Email or password is incorrect.");
+  }
+  const rows = await sql<{
+    id: number;
+    email: string;
+    name: string;
+    password_hash: string;
+    email_verified: boolean;
+    company_confirmed: boolean;
+  }>(
+    "select id, email, name, password_hash, email_verified, company_confirmed from password_accounts where email = $1",
+    [email],
+  );
+  const account = rows[0];
+  const stored = account?.password_hash ?? (await dummyHash);
+  const ok = await verifyPassword(input.password, stored);
+  if (!account || !ok) throw new HttpError(401, "Email or password is incorrect.");
+  return {
+    id: account.id,
+    email: account.email,
+    name: account.name,
+    emailVerified: Boolean(account.email_verified),
+    companyConfirmed: Boolean(account.company_confirmed),
+  };
+}
+
+export async function verifyPasswordAccount(token: string): Promise<PasswordAccount> {
+  if (!token) throw new HttpError(400, "That confirmation link is invalid.");
+  const rows = await sql<{ id: number; email: string; name: string }>(
+    `update password_accounts
+     set email_verified = true, company_confirmed = true, verify_token_hash = null, verify_expires_at = null
+     where verify_token_hash = $1 and verify_expires_at > now()
+     returning id, email, name`,
+    [tokenHash(token)],
+  );
+  if (!rows[0]) throw new HttpError(400, "That confirmation link is invalid or expired.");
+  return { id: rows[0].id, email: rows[0].email, name: rows[0].name, emailVerified: true, companyConfirmed: true };
+}
+
+export async function discardUnconfirmedPasswordAccounts(email: string): Promise<void> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return;
+  await sql(
+    `delete from password_accounts
+     where email = $1
+       and company_confirmed = false
+       and not exists (
+         select 1 from company_admins a
+         where a.sub = 'password:' || password_accounts.id::text
+       )`,
+    [normalized],
+  );
+}
+
+export async function passwordAccountForSub(sub: string): Promise<PasswordAccount | null> {
+  if (!sub.startsWith("password:")) return null;
+  const id = Number(sub.slice("password:".length));
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const rows = await sql<{ id: number; email: string; name: string; email_verified: boolean; company_confirmed: boolean }>(
+    "select id, email, name, email_verified, company_confirmed from password_accounts where id = $1",
+    [id],
+  );
+  if (!rows[0]) return null;
+  return {
+    id: rows[0].id,
+    email: rows[0].email,
+    name: rows[0].name,
+    emailVerified: Boolean(rows[0].email_verified),
+    companyConfirmed: Boolean(rows[0].company_confirmed),
+  };
+}
+
+export async function pendingPasswordAccounts(companyId: number, includeFirm: boolean): Promise<Array<{ email: string; name: string }>> {
+  return sql<{ email: string; name: string }>(
+    `select p.email, p.name
+     from password_accounts p
+     where p.company_confirmed = false
+       and (
+         exists (select 1 from employees e where e.company_id = $1 and lower(e.email) = p.email)
+         or exists (select 1 from company_admins a where a.company_id = $1 and lower(a.email) = p.email)
+         or exists (select 1 from company_invites i where i.company_id = $1 and lower(i.email) = p.email)
+         or ($2 and exists (select 1 from firm_members f where lower(f.email) = p.email))
+       )
+     order by p.email`,
+    [companyId, includeFirm],
+  );
+}
+
+export async function confirmCompanyPasswordAccount(companyId: number, email: string, includeFirm: boolean): Promise<void> {
+  const normalized = emailAddress(email);
+  const allowed = await sql<{ found: number }>(
+    `select 1 as found
+     where exists (select 1 from employees where company_id = $1 and lower(email) = $2)
+        or exists (select 1 from company_admins where company_id = $1 and lower(email) = $2)
+        or exists (select 1 from company_invites where company_id = $1 and lower(email) = $2)
+        or ($3 and exists (select 1 from firm_members where lower(email) = $2))
+     limit 1`,
+    [companyId, normalized, includeFirm],
+  );
+  if (!allowed[0]) throw new HttpError(404, "That email is not on this company's records.");
+  const updated = await sql<{ id: number }>(
+    `update password_accounts
+     set email_verified = true, company_confirmed = true, verify_token_hash = null, verify_expires_at = null
+     where email = $1
+     returning id`,
+    [normalized],
+  );
+  if (!updated[0]) throw new HttpError(404, "No password account is waiting for that email.");
+}
+
+export function accountSub(account: PasswordAccount): string {
+  return `password:${account.id}`;
+}
