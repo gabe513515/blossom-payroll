@@ -113,33 +113,22 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
       </main>
     );
   }
-  if (access.companyId == null) {
-    if (access.superAdmin) {
-      const onAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
-      return (
-        <AccessContext.Provider value={access}>
-          {onAdmin ? children : <SuperAdminHome />}
-        </AccessContext.Provider>
-      );
+  if (access.superAdmin) {
+    const onAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
+    if (!onAdmin) {
+      if (typeof window !== "undefined") window.location.replace("/admin");
+      return <p className="px-4 py-8 text-sm text-muted">Opening Super Admin…</p>;
     }
+    return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
+  }
+  if (access.companyId == null) {
     return <CompanySetup access={access} onReady={() => void load()} />;
   }
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    if (typeof window !== "undefined") window.location.replace("/");
+    return <p className="px-4 py-8 text-sm text-muted">This page is not available.</p>;
+  }
   return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
-}
-
-function SuperAdminHome() {
-  return (
-    <section className="mx-auto max-w-xl px-4 py-10">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll</p>
-      <h1 className="mt-2 font-display text-4xl text-pine-deep">Super Admin</h1>
-      <p className="mt-3 text-sm leading-6 text-muted">
-        This sign-in is the platform owner. Open the Super Admin dashboard to review every company. Company workspaces stay separate.
-      </p>
-      <a href="/admin" className="mt-5 inline-flex min-h-11 items-center rounded-full bg-pine px-4 text-sm text-white">
-        Open Super Admin
-      </a>
-    </section>
-  );
 }
 
 function CompanySetup({ access, onReady }: { access: Access; onReady: () => void }) {

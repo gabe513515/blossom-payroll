@@ -53,7 +53,9 @@ export async function POST(request: Request) {
       await saveStripeCustomer(owner.companyId, customerId);
     }
 
-    const coupon = await ensureLaunchCoupon(stripe);
+    const customPrice = billing.customMonthlyPriceCents != null;
+    const coupon = customPrice ? null : await ensureLaunchCoupon(stripe);
+    const unitAmount = billing.customMonthlyPriceCents ?? Math.round(plan.monthlyPrice * 100);
     const origin = appOrigin(request);
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
@@ -66,11 +68,13 @@ export async function POST(request: Request) {
           quantity: 1,
           price_data: {
             currency: "usd",
-            unit_amount: Math.round(plan.monthlyPrice * 100),
+            unit_amount: unitAmount,
             recurring: { interval: "month" },
             product_data: {
-              name: `Blossom Payroll ${plan.name}`,
-              description: plan.summary,
+              name: customPrice ? `Blossom Payroll ${plan.name} custom price` : `Blossom Payroll ${plan.name}`,
+              description: customPrice
+                ? billing.customPricingNote || "Custom monthly price set by Blossom Payroll."
+                : plan.summary,
             },
           },
         },

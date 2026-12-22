@@ -90,7 +90,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
         superAdmin?: boolean;
         companyId?: number | null;
       };
-      window.location.href = me.superAdmin && me.companyId == null ? "/admin" : "/";
+      window.location.href = me.superAdmin ? "/admin" : "/";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not sign in.");
     } finally {

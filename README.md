@@ -17,7 +17,7 @@ Company admins and managers can send a new-hire offer letter from Hiring, Direct
 
 The same web app installs on Android and on iPhone or iPad. Android can install it from the browser prompt. On iPhone or iPad, use Share, then Add to Home Screen.
 
-The platform owner can open `/admin` after signing in at `/signin` with the Super Admin email. That dashboard is locked to `SUPER_ADMIN_EMAIL` (default `gabeespinoza66@gmail.com`) and shows read-only company, user, payroll, and billing totals. Other signed-in users cannot open it.
+The platform owner signs in at `/signin` with the Super Admin email and lands on `/admin`. That dashboard is locked to `SUPER_ADMIN_EMAIL` (default `gabeespinoza66@gmail.com`) and shows company signups, subscriptions, billing, custom monthly prices, and company details. Super Admin can also remove a company from the service. Other signed-in users cannot open `/admin` or `/api/admin`.
 
 The Christmas special is 50% off the first month of Blossom Payroll from December 21 through December 26, 2026. It is shown on the public landing page and on the company owner's Billing page. Employees, managers, and payroll specialists do not see the offer after they sign in.
 

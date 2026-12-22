@@ -1,9 +1,15 @@
+import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AdminDashboard } from "@/components/AdminDashboard";
 import { requireSuperAdmin } from "@/lib/super-admin";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Super Admin",
+  robots: { index: false, follow: false },
+};
 
 async function incomingRequest(): Promise<Request> {
   const headerList = await headers();
