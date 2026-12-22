@@ -14,7 +14,7 @@
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "lucide-react": "^1.94.0",
-    "next": "15.5.9",
+    "next": "15.5.31",
     "pg": "^8.23.1",
     "react": "19.1.0",
     "react-dom": "19.1.0",
@@ -29,9 +29,13 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "15.5.9",
+    "eslint-config-next": "15.5.31",
     "tailwindcss": "^4",
     "tsx": "^4.23.16",
     "typescript": "^5"
+  },
+  "overrides": {
+    "postcss": "^8.5.35",
+    "sharp": "^0.35.6"
   }
 }
