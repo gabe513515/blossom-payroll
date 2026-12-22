@@ -1,4 +1,4 @@
-import { requireOwner, viewerJson } from "@/lib/access";
+import { requireCompanyAllowUnpaid, viewerJson } from "@/lib/access";
 import {
   employeeCount,
   publicPlans,
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const owner = await requireOwner(request);
+    const owner = await requireCompanyAllowUnpaid(request);
     if (owner instanceof Response) return owner;
     const billing = await readCompanyBilling(owner.companyId);
     const ready = stripeCheckoutReady();
@@ -20,9 +20,10 @@ export async function GET(request: Request) {
       plans: publicPlans(),
       launchOffer: launchOfferActive(),
       stripeConfigured: ready,
+      publishableKeyConfigured: Boolean(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() || process.env.STRIPE_PUBLISHABLE_KEY?.trim()),
       setupNote: ready
         ? null
-        : "Live checkout activates as soon as STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET are added in App Secrets.",
+        : "Billing is not configured. Contact support or add STRIPE_SECRET_KEY before this company can open payroll.",
       employeeCount: await employeeCount(owner.companyId),
       customMonthlyPrice:
         billing.customMonthlyPriceCents == null ? null : Math.round(billing.customMonthlyPriceCents) / 100,
@@ -32,6 +33,7 @@ export async function GET(request: Request) {
         status: billing.subscriptionStatus,
         currentPeriodEnd: billing.currentPeriodEnd,
         canManage: Boolean(billing.stripeCustomerId),
+        paidAccess: billing.billingExempt || billing.subscriptionStatus === "active" || billing.subscriptionStatus === "trialing",
       },
     });
   } catch (error) {

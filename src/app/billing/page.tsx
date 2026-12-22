@@ -1,7 +1,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { BillingDesk } from "@/components/BillingDesk";
-import { requireCompany } from "@/lib/access";
+import { requireCompanyAllowUnpaid } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ async function incomingRequest(): Promise<Request> {
 }
 
 export default async function BillingPage() {
-  const viewer = await requireCompany(await incomingRequest());
-  if (viewer instanceof Response || viewer.role !== "admin") redirect("/");
+  const viewer = await requireCompanyAllowUnpaid(await incomingRequest());
+  if (viewer instanceof Response) redirect("/signin");
   return <BillingDesk />;
 }

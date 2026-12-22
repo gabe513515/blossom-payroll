@@ -19,6 +19,7 @@ export type CompanyBilling = {
   currentPeriodEnd: string | null;
   customMonthlyPriceCents: number | null;
   customPricingNote: string;
+  billingExempt: boolean;
 };
 
 export function centsToDollars(cents: number): number {
@@ -48,8 +49,39 @@ export function stripeWebhookSecret(): string {
   return process.env.STRIPE_WEBHOOK_SECRET?.trim() ?? "";
 }
 
+export function stripePublishableKey(): string {
+  return (
+    process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() ||
+    process.env.STRIPE_PUBLISHABLE_KEY?.trim() ||
+    ""
+  );
+}
+
 export function stripeCheckoutReady(): boolean {
-  return stripeSecretKey() !== "" && stripeWebhookSecret() !== "";
+  return stripeSecretKey() !== "";
+}
+
+export function paidSubscriptionStatus(status: string | null | undefined): boolean {
+  const normalized = (status ?? "").trim().toLowerCase();
+  return normalized === "active" || normalized === "trialing";
+}
+
+export async function companyHasPaidAccess(companyId: number): Promise<boolean> {
+  const rows = await sql<{ billing_exempt: boolean | number; subscription_status: string | null }>(
+    "select billing_exempt, subscription_status from companies where id = $1 and deleted_at is null",
+    [companyId],
+  );
+  const row = rows[0];
+  if (!row) return false;
+  if (Boolean(row.billing_exempt)) return true;
+  return paidSubscriptionStatus(row.subscription_status);
+}
+
+export function billingRequiredMessage(): string {
+  if (!stripeCheckoutReady()) {
+    return "Billing is not configured. Contact support or add STRIPE_SECRET_KEY before this company can open payroll.";
+  }
+  return "Payment is required before this company can open payroll. Choose a plan and complete checkout.";
 }
 
 export function stripeClient(): Stripe | null {
@@ -79,9 +111,10 @@ export async function readCompanyBilling(companyId: number): Promise<CompanyBill
     current_period_end: Date | string | null;
     custom_monthly_price_cents: number | string | null;
     custom_pricing_note: string | null;
+    billing_exempt: boolean | number | null;
   }>(
     `select stripe_customer_id, stripe_subscription_id, plan_tier, subscription_status, current_period_end,
-            custom_monthly_price_cents, custom_pricing_note
+            custom_monthly_price_cents, custom_pricing_note, billing_exempt
      from companies
      where id = $1`,
     [companyId],
@@ -101,6 +134,7 @@ export async function readCompanyBilling(companyId: number): Promise<CompanyBill
     currentPeriodEnd: period && !Number.isNaN(period.getTime()) ? period.toISOString() : null,
     customMonthlyPriceCents: customCents != null && Number.isFinite(customCents) ? customCents : null,
     customPricingNote: (row?.custom_pricing_note ?? "").trim(),
+    billingExempt: Boolean(row?.billing_exempt),
   };
 }
 

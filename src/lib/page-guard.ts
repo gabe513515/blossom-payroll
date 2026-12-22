@@ -22,6 +22,7 @@ async function companyViewer(path: string): Promise<CompanyViewer> {
   const viewer = await requireCompany(await incomingPageRequest(path));
   if (viewer instanceof Response) {
     if (viewer.status === 401) redirect("/signin");
+    if (viewer.status === 402) redirect("/billing");
     redirect("/");
   }
   return viewer;

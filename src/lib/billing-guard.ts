@@ -1,12 +1,11 @@
-import { employeeCount, readCompanyBilling, stripeCheckoutReady } from "./billing";
+import { employeeCount, readCompanyBilling } from "./billing";
 import { planByTier } from "./plans";
 import { HttpError } from "./validate";
 
 export async function assertBillingAllowsStaff(companyId: number): Promise<void> {
-  if (!stripeCheckoutReady()) return;
   const billing = await readCompanyBilling(companyId);
   const status = (billing.subscriptionStatus ?? "").toLowerCase();
-  if (status !== "active" && status !== "trialing") {
+  if (!billing.billingExempt && status !== "active" && status !== "trialing") {
     throw new HttpError(402, "Choose an active Blossom Payroll plan on the Billing page before adding staff or running payroll.");
   }
   const plan = billing.planTier ? planByTier(billing.planTier) : planByTier("starter");
@@ -19,10 +18,9 @@ export async function assertBillingAllowsStaff(companyId: number): Promise<void>
 }
 
 export async function assertBillingAllowsPayroll(companyId: number): Promise<void> {
-  if (!stripeCheckoutReady()) return;
   const billing = await readCompanyBilling(companyId);
   const status = (billing.subscriptionStatus ?? "").toLowerCase();
-  if (status !== "active" && status !== "trialing") {
+  if (!billing.billingExempt && status !== "active" && status !== "trialing") {
     throw new HttpError(402, "Choose an active Blossom Payroll plan on the Billing page before running payroll.");
   }
 }

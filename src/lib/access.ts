@@ -351,7 +351,7 @@ export function publicViewer(viewer: Viewer): Omit<Viewer, "sub"> {
   };
 }
 
-export async function requireCompany(request: Request): Promise<CompanyViewer | Response> {
+export async function requireCompanyAllowUnpaid(request: Request): Promise<CompanyViewer | Response> {
   const viewer = await requireViewer(request);
   if (viewer instanceof Response) return viewer;
   if (!viewer.emailVerified) {
@@ -361,6 +361,19 @@ export async function requireCompany(request: Request): Promise<CompanyViewer | 
     return accessDenied(viewer.firm ? "Add a client company to open payroll." : "Create your company to open payroll.");
   }
   return viewer as CompanyViewer;
+}
+
+export async function requireCompany(request: Request): Promise<CompanyViewer | Response> {
+  const viewer = await requireCompanyAllowUnpaid(request);
+  if (viewer instanceof Response) return viewer;
+  const { billingRequiredMessage, companyHasPaidAccess } = await import("./billing");
+  if (!(await companyHasPaidAccess(viewer.companyId))) {
+    return Response.json(
+      { error: billingRequiredMessage(), code: "payment_required" },
+      { status: 402, headers: privateHeaders },
+    );
+  }
+  return viewer;
 }
 
 export async function requireManager(request: Request): Promise<CompanyViewer | Response> {
@@ -373,7 +386,7 @@ export async function requireManager(request: Request): Promise<CompanyViewer | 
 }
 
 export async function requireOwner(request: Request): Promise<CompanyViewer | Response> {
-  const viewer = await requireCompany(request);
+  const viewer = await requireCompanyAllowUnpaid(request);
   if (viewer instanceof Response) return viewer;
   if (viewer.role !== "admin") {
     return accessDenied("This page is not available.");

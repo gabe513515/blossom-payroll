@@ -22,6 +22,9 @@ export type Access = {
   linked: boolean;
   emailVerified: boolean;
   superAdmin: boolean;
+  billingActive: boolean;
+  billingConfigured: boolean;
+  billingMessage: string | null;
 };
 
 const AccessContext = createContext<Access | null>(null);
@@ -127,6 +130,13 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
   }
   if (access.companyId == null) {
     return <CompanySetup access={access} onReady={() => void load()} />;
+  }
+  if (!access.billingActive) {
+    if (pathname !== "/billing") {
+      if (typeof window !== "undefined") window.location.replace("/billing");
+      return <p className="px-4 py-8 text-sm text-muted">Payment is required before payroll opens…</p>;
+    }
+    return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
   }
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     if (typeof window !== "undefined") window.location.replace("/");
@@ -315,6 +325,9 @@ export function useAccess(): Access {
       linked: false,
       emailVerified: false,
       superAdmin: false,
+      billingActive: false,
+      billingConfigured: false,
+      billingMessage: null,
     };
   }
   return access;

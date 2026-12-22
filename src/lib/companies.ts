@@ -39,7 +39,7 @@ export async function createCompany(
   const setup = industryById(industry);
   const schedule = asPayFrequency(paySchedule);
   const inserted = await sql<{ id: number; name: string; industry: string; pay_schedule: string }>(
-    "insert into companies (name, industry, pay_schedule, timezone) values ($1, $2, $3, $4) returning id, name, industry, pay_schedule",
+    "insert into companies (name, industry, pay_schedule, timezone, subscription_status, billing_exempt) values ($1, $2, $3, $4, 'pending_payment', false) returning id, name, industry, pay_schedule",
     [name, setup.id, schedule, worksite?.timezone || "America/Chicago"],
   );
   const company = inserted[0];

@@ -5,6 +5,7 @@ import {
   saveStripeCustomer,
   stripeCheckoutReady,
   stripeClient,
+  stripePublishableKey,
 } from "@/lib/billing";
 import { planByTier } from "@/lib/plans";
 import { accountKey, rateLimit } from "@/lib/rate-limit";
@@ -23,14 +24,14 @@ export async function POST(request: Request) {
     if (!stripeCheckoutReady()) {
       throw new HttpError(
         503,
-        "Live checkout activates as soon as STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET are added in App Secrets.",
+        "Billing is not configured. Contact support or add STRIPE_SECRET_KEY before this company can open payroll.",
       );
     }
     const stripe = stripeClient();
     if (!stripe) {
       throw new HttpError(
         503,
-        "Live checkout activates as soon as STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET are added in App Secrets.",
+        "Billing is not configured. Contact support or add STRIPE_SECRET_KEY before this company can open payroll.",
       );
     }
     const body = asRecord(await request.json());
@@ -57,12 +58,20 @@ export async function POST(request: Request) {
     const coupon = customPrice ? null : await ensureLaunchCoupon(stripe);
     const unitAmount = billing.customMonthlyPriceCents ?? Math.round(plan.monthlyPrice * 100);
     const origin = appOrigin(request);
+    const embedded = body.uiMode === "embedded" && stripePublishableKey() !== "";
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",
       customer: customerId,
       client_reference_id: String(owner.companyId),
-      success_url: `${origin}/billing?checkout=success`,
-      cancel_url: `${origin}/billing?checkout=cancel`,
+      ...(embedded
+        ? {
+            ui_mode: "embedded" as const,
+            return_url: `${origin}/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+          }
+        : {
+            success_url: `${origin}/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+            cancel_url: `${origin}/billing?checkout=cancel`,
+          }),
       line_items: [
         {
           quantity: 1,
@@ -91,8 +100,16 @@ export async function POST(request: Request) {
       },
       ...(coupon ? { discounts: [{ coupon }] } : {}),
     });
+    if (embedded) {
+      if (!session.client_secret) throw new HttpError(502, "Stripe did not return an embedded checkout session.");
+      return viewerJson({
+        clientSecret: session.client_secret,
+        publishableKey: stripePublishableKey(),
+        sessionId: session.id,
+      });
+    }
     if (!session.url) throw new HttpError(502, "Stripe did not return a checkout page.");
-    return viewerJson({ url: session.url });
+    return viewerJson({ url: session.url, sessionId: session.id });
   } catch (error) {
     return jsonError(error);
   }

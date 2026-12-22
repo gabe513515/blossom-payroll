@@ -17,6 +17,7 @@ type BillingState = {
   plans: Plan[];
   launchOffer: boolean;
   stripeConfigured: boolean;
+  publishableKeyConfigured: boolean;
   setupNote: string | null;
   employeeCount: number;
   customMonthlyPrice: number | null;
@@ -28,6 +29,29 @@ type BillingState = {
     canManage: boolean;
   };
 };
+
+async function openEmbeddedCheckout(publishableKey: string, clientSecret: string) {
+  const stripeJs = await loadStripeJs();
+  const stripe = stripeJs(publishableKey);
+  const checkout = await stripe.initEmbeddedCheckout({ clientSecret });
+  checkout.mount("#blossom-embedded-checkout");
+}
+
+function loadStripeJs(): Promise<(key: string) => { initEmbeddedCheckout: (input: { clientSecret: string }) => Promise<{ mount: (selector: string) => void }> }> {
+  const existing = (window as unknown as { Stripe?: (key: string) => { initEmbeddedCheckout: (input: { clientSecret: string }) => Promise<{ mount: (selector: string) => void }> } }).Stripe;
+  if (existing) return Promise.resolve(existing);
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://js.stripe.com/v3/";
+    script.onload = () => {
+      const loaded = (window as unknown as { Stripe?: (key: string) => { initEmbeddedCheckout: (input: { clientSecret: string }) => Promise<{ mount: (selector: string) => void }> } }).Stripe;
+      if (!loaded) reject(new Error("Stripe.js did not load."));
+      else resolve(loaded);
+    };
+    script.onerror = () => reject(new Error("Stripe.js could not be loaded."));
+    document.body.appendChild(script);
+  });
+}
 
 export function BillingDesk() {
   const [billing, setBilling] = useState<BillingState | null>(null);
@@ -42,8 +66,8 @@ export function BillingDesk() {
       setError("");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Could not load billing.";
-      if (message === "This page is not available." || message === "unauthorized") {
-        window.location.replace("/");
+      if (message === "unauthorized") {
+        window.location.replace("/signin");
         return;
       }
       setError(message);
@@ -52,8 +76,22 @@ export function BillingDesk() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("checkout") === "success") setNotice("Checkout finished. The subscription updates after Stripe confirms payment.");
-    if (params.get("checkout") === "cancel") setNotice("Checkout was canceled. No payment was taken.");
+    if (params.get("checkout") === "cancel") setNotice("Checkout was canceled. No payment was taken. Payroll stays locked until payment succeeds.");
+    const sessionId = params.get("session_id");
+    if (params.get("checkout") === "success" && sessionId) {
+      void api<{ paid: boolean; status?: string }>(`/api/billing/checkout/confirm?session_id=${encodeURIComponent(sessionId)}`)
+        .then((result) => {
+          if (result.paid) {
+            setNotice("Payment succeeded. Opening payroll…");
+            window.location.replace("/");
+            return;
+          }
+          setNotice("Stripe has not confirmed payment yet. Payroll stays locked until the charge succeeds.");
+        })
+        .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not confirm checkout."));
+    } else if (params.get("checkout") === "success") {
+      setNotice("Checkout finished. Confirming payment…");
+    }
     void load();
   }, []);
 
@@ -61,10 +99,16 @@ export function BillingDesk() {
     setBusy(planTier);
     setError("");
     try {
-      const result = await api<{ url: string }>("/api/billing/checkout", {
+      const result = await api<{ url?: string; clientSecret?: string; publishableKey?: string }>("/api/billing/checkout", {
         method: "POST",
-        body: JSON.stringify({ planTier }),
+        body: JSON.stringify({ planTier, uiMode: billing?.publishableKeyConfigured ? "embedded" : "hosted" }),
       });
+      if (result.clientSecret && result.publishableKey) {
+        await openEmbeddedCheckout(result.publishableKey, result.clientSecret);
+        setBusy("");
+        return;
+      }
+      if (!result.url) throw new Error("Stripe did not return a checkout page.");
       window.location.href = result.url;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start checkout.");
@@ -93,13 +137,19 @@ export function BillingDesk() {
       <PageHeader
         eyebrow="Company owner"
         title="Billing and subscription"
-        description="Company owners choose a Blossom Payroll plan and manage payment on Stripe. Card numbers are never entered in this app."
+        description="Choose a plan and complete card payment before payroll opens. Enter card details in Stripe Checkout. Access stays locked until the charge succeeds."
       />
       {error ? <ErrorBanner message={error} /> : null}
       {notice ? <p className="mb-4 rounded-2xl border border-line bg-white px-4 py-3 text-sm text-pine-deep">{notice}</p> : null}
       {billing?.setupNote ? (
-        <p className="mb-4 rounded-2xl border border-line bg-white px-4 py-3 text-sm leading-6 text-muted">{billing.setupNote}</p>
+        <p className="mb-4 rounded-2xl border border-line bg-white px-4 py-3 text-sm leading-6 text-alert">{billing.setupNote}</p>
       ) : null}
+      {billing && billing.subscription.status !== "active" && billing.subscription.status !== "trialing" ? (
+        <p className="mb-4 rounded-2xl border border-line bg-white px-4 py-3 text-sm leading-6 text-muted">
+          This company is unpaid. Entering a company name does not open payroll. Complete checkout to unlock the workspace.
+        </p>
+      ) : null}
+      <div id="blossom-embedded-checkout" className="mb-4" />
       {billing?.customMonthlyPrice != null ? (
         <section className="mb-5 rounded-3xl border border-line bg-white p-5">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Custom pricing</p>

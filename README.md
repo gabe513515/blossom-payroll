@@ -43,7 +43,10 @@ The app uses Postgres when `DATABASE_URL` is set. Without it, local development 
 - `DATABASE_URL` — Postgres connection string. Required in production.
 - `SESSION_SECRET` — session signing secret. Required in production.
 - `BANK_ENCRYPTION_KEY` — AES-256-GCM key for employee bank numbers. Required in production.
-- `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` — Stripe billing. When both are set, subscription status and plan employee limits are enforced.
+- `STRIPE_SECRET_KEY` — required to create Checkout sessions and charge cards. New companies stay locked until payment succeeds.
+- `STRIPE_WEBHOOK_SECRET` — verifies Stripe webhook events that keep subscription status current.
+- `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` or `STRIPE_PUBLISHABLE_KEY` — enables embedded Stripe Checkout so the owner can enter card details in the billing flow.
+- Optional Stripe Price IDs are not required; Checkout uses the plan monthly amount or a Super Admin custom price.
 - `APP_BASE_URL` — public origin used for email logo and links. Defaults to `https://blossompayroll.com`.
 - `RESEND_API_KEY` or `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` — email for verification, password reset, 2FA codes, and offer letters. If unset, the app shows preview links and codes. Every HTML email includes the Blossom Payroll logo.
 - Optional S3/R2: `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION`, `S3_ENDPOINT`. Without these, uploaded documents are stored in Postgres.

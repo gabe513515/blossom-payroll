@@ -125,8 +125,9 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
       const me = await fetch("/api/me").then((response) => response.json().catch(() => ({}))) as {
         superAdmin?: boolean;
         companyId?: number | null;
+        billingActive?: boolean;
       };
-      window.location.href = me.superAdmin ? "/admin" : "/";
+      window.location.href = me.superAdmin ? "/admin" : me.companyId && !me.billingActive ? "/billing" : "/";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not sign in.");
     } finally {

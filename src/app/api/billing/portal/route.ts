@@ -16,14 +16,14 @@ export async function POST(request: Request) {
     if (!stripeCheckoutReady()) {
       throw new HttpError(
         503,
-        "Live checkout activates as soon as STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET are added in App Secrets.",
+        "Billing is not configured. Contact support or add STRIPE_SECRET_KEY before this company can open payroll.",
       );
     }
     const stripe = stripeClient();
     if (!stripe) {
       throw new HttpError(
         503,
-        "Live checkout activates as soon as STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET are added in App Secrets.",
+        "Billing is not configured. Contact support or add STRIPE_SECRET_KEY before this company can open payroll.",
       );
     }
     const billing = await readCompanyBilling(owner.companyId);
