@@ -62,8 +62,15 @@ textarea {
 }
 
 @media print {
+  @page {
+    size: letter landscape;
+    margin: 0.45in;
+  }
+  .app-shell {
+    display: block !important;
+  }
   aside,
-  header,
+  header:not(.ops-template-header),
   nav,
   .print-hidden {
     display: none !important;
@@ -71,13 +78,23 @@ textarea {
   body {
     background: white;
   }
-  #bin-kitchen-sheet {
+  main {
+    padding: 0 !important;
+  }
+  #bin-kitchen-sheet,
+  .ops-template-sheet {
     border: none;
     box-shadow: none;
     padding: 0;
+    border-radius: 0;
   }
-  #bin-kitchen-sheet table {
+  #bin-kitchen-sheet table,
+  .ops-template-sheet table {
     width: 100%;
     font-size: 11px;
+  }
+  .ops-template-sheet input {
+    border: none !important;
+    box-shadow: none !important;
   }
 }

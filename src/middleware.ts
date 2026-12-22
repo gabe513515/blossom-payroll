@@ -6,6 +6,7 @@ import { publicRedirectFor } from "@/lib/public-redirects";
 const PUBLIC_EXACT = new Set([
   "/",
   "/pos",
+  "/templates",
   "/signin",
   "/signup",
   "/verify",
@@ -32,6 +33,7 @@ const PUBLIC_PREFIXES = [
   "/onboarding",
   "/careers",
   "/apply",
+  "/templates",
   "/api/auth/",
   "/api/hire-onboarding/",
   "/api/careers",

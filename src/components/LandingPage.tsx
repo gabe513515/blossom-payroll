@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatPlanPrice, PLANS } from "@/lib/plans";
+import { OpsBonusCallout } from "@/components/OpsBonusCallout";
 import { PublicFooter } from "@/components/PublicFooter";
 import { LANDING_FAQS, LANDING_FEATURES } from "@/lib/landing-content";
 import { BIN_CHARTS_PROFIT_POINTS, BIN_CHARTS_SUMMARY, BIN_CHARTS_TITLE, planPosTotals } from "@/lib/pos-public";
@@ -52,6 +53,9 @@ export function LandingPage() {
           <Link href="/pos" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             POS add-on
           </Link>
+          <Link href="/templates" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+            Free templates
+          </Link>
           <Link href="/signin" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Sign in
           </Link>
@@ -80,6 +84,9 @@ export function LandingPage() {
                 <Link href="/pos" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
                   POS add-on
                 </Link>
+                <Link href="/templates" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
+                  Free templates bonus
+                </Link>
               </div>
             </div>
             <div className="grid place-items-center">
@@ -88,6 +95,8 @@ export function LandingPage() {
           </div>
         </div>
       </section>
+
+      <OpsBonusCallout />
 
       <section id="calculator" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">Savings calculator</h2>

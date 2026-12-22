@@ -25,6 +25,10 @@ export const LANDING_FAQS = [
     a: "Yes. Blossom POS is a $100/month add-on for companies on a Blossom Payroll plan. Cash sales can be recorded in the register. Card payments require Stripe setup for that merchant. Food shops can optionally turn on Bin Charts & Food Waste Control.",
   },
   {
+    q: "Is the Operations Templates Library included?",
+    a: "Yes. Every Blossom Payroll plan includes the Operations Templates Library at no extra cost: hourly bin charts, preventive maintenance charts, opening and closing checklists, temperature logs, waste sheets, and inventory reorder sheets. Managers can print the sheets or download CSV files.",
+  },
+  {
     q: "How do Bin Charts help restaurants cut food waste?",
     a: "Bin Charts & Food Waste Control is optional inside Blossom POS. It builds hourly prep pars from completed sales. If POS sales average 4 sandwiches at 5 AM, the 5 AM bin par is 4 instead of prepping 15 and throwing away 11. Managers can log prep and waste and review food cost variance against profit.",
   },

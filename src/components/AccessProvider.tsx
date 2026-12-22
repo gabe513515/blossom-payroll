@@ -34,6 +34,8 @@ function isPublicPath(pathname: string): boolean {
   return (
     pathname === "/" ||
     pathname === "/pos" ||
+    pathname === "/templates" ||
+    pathname.startsWith("/templates/") ||
     pathname === "/signin" ||
     pathname === "/signup" ||
     pathname === "/verify" ||

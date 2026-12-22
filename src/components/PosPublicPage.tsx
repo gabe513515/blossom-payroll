@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
+import { OpsBonusCallout } from "@/components/OpsBonusCallout";
 import { PosBillCalculator } from "@/components/PosBillCalculator";
 import { PublicFooter } from "@/components/PublicFooter";
 import {
@@ -40,6 +41,9 @@ export function PosPublicPage() {
           <Link href="/" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Payroll plans
           </Link>
+          <Link href="/templates" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+            Free templates
+          </Link>
           <Link href="/signin" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Sign in
           </Link>
@@ -78,6 +82,8 @@ export function PosPublicPage() {
           </div>
         </div>
       </section>
+
+      <OpsBonusCallout compact />
 
       <section id="bin-charts" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <div className="overflow-hidden rounded-[2rem] border border-line bg-white">
