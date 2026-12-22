@@ -100,7 +100,7 @@ export function mapEmployee(row: EmployeeRow): Employee {
     payRate: num(row.pay_rate),
     withholdingRate: num(row.withholding_rate),
     retirementRate: num(row.retirement_rate ?? 0),
-    payFrequency: row.pay_frequency === "daily" ? "daily" : "biweekly",
+    payFrequency: row.pay_frequency === "weekly" ? "weekly" : "biweekly",
     accessLevel: row.access_level === "manager" ? "manager" : "staff",
     appRole: row.app_role === "manager" ? "manager" : "employee",
     phone: row.phone,
@@ -224,9 +224,11 @@ export async function getEmployee(companyId: number, id: number): Promise<Employ
   return rows[0] ? mapEmployee(rows[0]) : null;
 }
 
-export async function getCompanyProfile(companyId: number): Promise<{ id: number; name: string; industry: string }> {
-  const rows = await sql<{ id: number; name: string; industry: string }>(
-    "select id, name, industry from companies where id = $1",
+export async function getCompanyProfile(
+  companyId: number,
+): Promise<{ id: number; name: string; industry: string; pay_schedule: string }> {
+  const rows = await sql<{ id: number; name: string; industry: string; pay_schedule: string }>(
+    "select id, name, industry, pay_schedule from companies where id = $1",
     [companyId],
   );
   if (!rows[0]) throw new Error("Company was not found.");

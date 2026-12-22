@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Plus } from "lucide-react";
 import { api, hoursLabel, money } from "@/lib/api";
 import { addDays, businessToday, formatDayLabel, formatRange, formatTime, payPeriodFor } from "@/lib/dates";
-import type { Employee, Timesheet, TimesheetStatus } from "@/lib/types";
+import { periodLength } from "@/lib/pay-schedule";
+import type { Employee, PayFrequency, Timesheet, TimesheetStatus } from "@/lib/types";
 import { useAccess } from "@/components/AccessProvider";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
@@ -16,6 +17,7 @@ export default function TimesheetsPage() {
   const approver = manager || access.role === "manager";
   const showPay = manager;
   const initial = payPeriodFor(businessToday());
+  const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
   const [rows, setRows] = useState<Timesheet[]>([]);
@@ -63,6 +65,18 @@ export default function TimesheetsPage() {
   }
 
   useEffect(() => {
+    api<{ company: { paySchedule: PayFrequency } }>("/api/company")
+      .then((result) => {
+        const schedule = result.company.paySchedule;
+        const period = payPeriodFor(businessToday(), schedule);
+        setPaySchedule(schedule);
+        setStart(period.start);
+        setEnd(period.end);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
     void load(start, end);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [start, end]);
@@ -76,9 +90,10 @@ export default function TimesheetsPage() {
   const flagged = rows.filter((row) => row.status === "flagged").length;
 
   function shiftPeriod(direction: number) {
-    const nextStart = addDays(start, direction * 14);
+    const step = periodLength(paySchedule);
+    const nextStart = addDays(start, direction * step);
     setStart(nextStart);
-    setEnd(addDays(nextStart, 13));
+    setEnd(addDays(nextStart, step - 1));
   }
 
   async function save(patch: Partial<Timesheet> & { status?: TimesheetStatus }) {
@@ -112,7 +127,7 @@ export default function TimesheetsPage() {
         title={approver ? "Pay period review" : "My hours"}
         description={
           manager
-            ? "Adjust punches, leave a manager note, then approve or flag the entry before biweekly payroll closes or daily pay is run."
+            ? "Adjust punches, leave a manager note, then approve or flag the entry before payroll closes."
             : approver
               ? "Approve or flag hours. Pay amounts stay with the company admin."
               : "Your clock-in, clock-out, breaks, and tips. The admin adjusts and approves timesheets."

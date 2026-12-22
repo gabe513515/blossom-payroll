@@ -3,7 +3,8 @@ import { hideEmployeePay, requireHiring, runsPayroll } from "@/lib/access";
 import { businessToday } from "@/lib/dates";
 import { sql } from "@/lib/db";
 import { startOnboarding } from "@/lib/people";
-import { getEmployee } from "@/lib/queries";
+import { asPayFrequency } from "@/lib/pay-schedule";
+import { getCompanyProfile, getEmployee } from "@/lib/queries";
 import { ensureRoleByName } from "@/lib/roles";
 import { asRecord, HttpError, jsonError, requiredId, requiredNumber } from "@/lib/validate";
 
@@ -45,11 +46,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       candidate.department_id,
       payRate,
     );
+    const company = await getCompanyProfile(manager.companyId);
+    const frequency = asPayFrequency(company.pay_schedule);
 
     const inserted = await sql<{ id: number }>(
       `insert into employees
-        (company_id, first_name, last_name, role, role_id, department_id, pay_rate, withholding_rate, retirement_rate, phone, email, hire_date, status)
-       values ($1, $2, $3, $4, $5, $6, $7, 0.18, 0, $8, $9, $10, 'active')
+        (company_id, first_name, last_name, role, role_id, department_id, pay_rate, withholding_rate, retirement_rate, pay_frequency, phone, email, hire_date, status)
+       values ($1, $2, $3, $4, $5, $6, $7, 0.18, 0, $8, $9, $10, $11, 'active')
        returning id`,
       [
         manager.companyId,
@@ -59,6 +62,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         assignedRole.id,
         candidate.department_id,
         payRate,
+        frequency,
         candidate.phone,
         candidate.email,
         businessToday(),

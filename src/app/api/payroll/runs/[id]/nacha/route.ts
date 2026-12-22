@@ -1,13 +1,13 @@
 import { requireManager } from "@/lib/access";
 import { sql } from "@/lib/db";
 import { buildNachaFile, isValidAbaRouting, NachaError, normalizeEin, type NachaEntry } from "@/lib/nacha";
+import { asPayFrequency } from "@/lib/pay-schedule";
 import { paydayFor } from "@/lib/payroll";
 import { HttpError, jsonError, requiredId } from "@/lib/validate";
-import type { PayFrequency } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-type RunRow = { id: number; period_end: string; pay_frequency: PayFrequency };
+type RunRow = { id: number; period_end: string; pay_frequency: string };
 type CompanyRow = { name: string; ein: string; ach_bank_routing: string; ach_bank_name: string };
 type StubRow = {
   employee_id: number;
@@ -68,7 +68,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const effectiveParam = url.searchParams.get("effectiveDate") ?? "";
     const effectiveDate = /^\d{4}-\d{2}-\d{2}$/.test(effectiveParam)
       ? effectiveParam
-      : paydayFor(run.period_end.slice(0, 10), run.pay_frequency);
+      : paydayFor(run.period_end.slice(0, 10), asPayFrequency(run.pay_frequency));
 
     const stubs = await sql<StubRow>(
       `select s.employee_id, e.first_name || ' ' || e.last_name as employee_name, s.net_pay,

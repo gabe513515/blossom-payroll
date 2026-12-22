@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Landmark } from "lucide-react";
 import { api, hoursLabel, money } from "@/lib/api";
-import { addDays, businessToday, formatDayLabel, formatRange, payPeriodFor } from "@/lib/dates";
+import { addDays, businessToday, formatDayLabel, formatRange, lastClosedPayPeriod } from "@/lib/dates";
+import { payFrequencyLabel, periodLength } from "@/lib/pay-schedule";
 import type { PayFrequency, PayStub, PayrollException } from "@/lib/types";
 import { ManagerOnly, useAccess } from "@/components/AccessProvider";
 import { Badge, Button, ErrorBanner, Modal, PageHeader } from "@/components/ui";
@@ -12,6 +13,7 @@ type PayrollResponse = {
   start: string;
   end: string;
   frequency: PayFrequency;
+  paySchedule: PayFrequency;
   payday: string;
   status: "preview" | "processed" | "paid";
   canRun: boolean;
@@ -45,11 +47,11 @@ export default function PayrollPage() {
 }
 
 function PayrollRegister() {
-  const closed = payPeriodFor(addDays(businessToday(), -14));
-  const yesterday = addDays(businessToday(), -1);
   const [frequency, setFrequency] = useState<PayFrequency>("biweekly");
-  const [start, setStart] = useState(closed.start);
-  const [end, setEnd] = useState(closed.end);
+  const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [ready, setReady] = useState(false);
   const [data, setData] = useState<PayrollResponse | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -65,6 +67,8 @@ function PayrollRegister() {
         `/api/payroll?start=${nextStart}&end=${nextEnd}&frequency=${nextFrequency}`,
       );
       setData(result);
+      setPaySchedule(result.paySchedule);
+      setFrequency(result.frequency);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load payroll.");
@@ -72,26 +76,30 @@ function PayrollRegister() {
   }
 
   useEffect(() => {
+    api<{ company: { paySchedule: PayFrequency } }>("/api/company")
+      .then((result) => {
+        const schedule = result.company.paySchedule;
+        const closed = lastClosedPayPeriod(businessToday(), schedule);
+        setPaySchedule(schedule);
+        setFrequency(schedule);
+        setStart(closed.start);
+        setEnd(closed.end);
+        setReady(true);
+      })
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load the payroll schedule."));
+  }, []);
+
+  useEffect(() => {
+    if (!ready || !start || !end) return;
     void load(start, end, frequency);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [start, end, frequency]);
-
-  function chooseFrequency(next: PayFrequency) {
-    setFrequency(next);
-    if (next === "daily") {
-      setStart(yesterday);
-      setEnd(yesterday);
-      return;
-    }
-    setStart(closed.start);
-    setEnd(closed.end);
-  }
+  }, [ready, start, end, frequency]);
 
   function shiftPeriod(direction: number) {
-    const step = frequency === "daily" ? 1 : 14;
+    const step = periodLength(frequency);
     const nextStart = addDays(start, direction * step);
     setStart(nextStart);
-    setEnd(frequency === "daily" ? nextStart : addDays(nextStart, 13));
+    setEnd(addDays(nextStart, step - 1));
   }
 
   async function runPayroll() {
@@ -162,7 +170,7 @@ function PayrollRegister() {
       <PageHeader
         eyebrow="Payroll"
         title="Pay register"
-        description="Pay biweekly or daily. Approved hours become gross pay, with overtime over 40 hours in a week at 1.5×, plus tips. Withholding and the 401(k) come off each stub."
+        description="Approved hours become gross pay, with overtime over 40 hours in a week at 1.5×, plus tips. Withholding and the 401(k) come off each stub."
         actions={
           <a href={`/api/payroll/export?start=${start}&end=${end}&frequency=${frequency}`}>
             <Button variant="secondary">
@@ -175,37 +183,31 @@ function PayrollRegister() {
       <ErrorBanner message={error} />
       <ErrorBanner message={achError} />
 
-      <div className="mb-4 flex gap-2">
-        <button
-          type="button"
-          onClick={() => chooseFrequency("biweekly")}
-          className={`min-h-11 rounded-full px-4 text-sm ${frequency === "biweekly" ? "bg-pine text-white" : "border border-line bg-card"}`}
-        >
-          Biweekly
-        </button>
-        <button
-          type="button"
-          onClick={() => chooseFrequency("daily")}
-          className={`min-h-11 rounded-full px-4 text-sm ${frequency === "daily" ? "bg-pine text-white" : "border border-line bg-card"}`}
-        >
-          Daily pay
-        </button>
+      <div className="mb-4 rounded-3xl border border-line bg-card p-4">
+        <p className="text-xs uppercase tracking-wide text-muted">Company payroll schedule</p>
+        <p className="mt-1 font-medium">{payFrequencyLabel(paySchedule)} payroll</p>
+        <p className="mt-1 text-sm text-muted">
+          {paySchedule === "weekly"
+            ? "This company pays every week. Pay periods run Monday through Sunday, and deposits land the following Friday."
+            : "This company pays every other week. Pay periods cover two weeks, Monday through Sunday, and deposits land the Friday after the period closes."}{" "}
+          Change the schedule anytime in Company settings.
+        </p>
+        {frequency !== paySchedule ? (
+          <p className="mt-2 text-sm text-muted">
+            This register is a {payFrequencyLabel(frequency).toLowerCase()} payroll run from history. New payroll uses the {payFrequencyLabel(paySchedule).toLowerCase()} schedule.
+          </p>
+        ) : null}
       </div>
-      <p className="mb-4 text-sm text-muted">
-        {frequency === "daily"
-          ? "Daily pay covers one closed day for staff on the daily schedule. Deposit lands the next day. Overtime still counts hours already worked that week."
-          : "Biweekly pay covers staff on the two-week schedule. Daily-pay staff are paid on the daily register, and a day already paid is not paid again."}
-      </p>
 
       <div className="mb-4 flex items-center justify-between gap-3 rounded-3xl border border-line bg-card px-3 py-3">
-        <Button variant="secondary" onClick={() => shiftPeriod(-1)} aria-label={frequency === "daily" ? "Previous day" : "Previous pay period"}>
+        <Button variant="secondary" onClick={() => shiftPeriod(-1)} aria-label="Previous pay period" disabled={!ready}>
           <ChevronLeft size={16} />
         </Button>
         <div className="text-center">
-          <p className="font-medium">{formatRange(start, end)}</p>
+          <p className="font-medium">{start && end ? formatRange(start, end) : "Loading pay period…"}</p>
           <p className="text-xs text-muted">Payday {data ? formatDayLabel(data.payday) : "—"}</p>
         </div>
-        <Button variant="secondary" onClick={() => shiftPeriod(1)} aria-label={frequency === "daily" ? "Next day" : "Next pay period"}>
+        <Button variant="secondary" onClick={() => shiftPeriod(1)} aria-label="Next pay period" disabled={!ready}>
           <ChevronRight size={16} />
         </Button>
       </div>
@@ -236,10 +238,10 @@ function PayrollRegister() {
             {!data.canRun && data.status === "preview" ? (
               <p className="text-sm text-muted">
                 {data.end >= businessToday()
-                  ? frequency === "daily"
-                    ? "This day is still open. Preview the register now and run daily pay after the day closes."
-                    : "This period is still open. Preview the register now and run payroll after it closes."
-                  : "Resolve every pending or flagged timesheet before running payroll."}
+                  ? "This period is still open. Preview the register now and run payroll after it closes."
+                  : frequency !== paySchedule
+                    ? "New payroll uses the company schedule. Open a current pay period to run payroll."
+                    : "Resolve every pending or flagged timesheet before running payroll."}
               </p>
             ) : null}
           </div>
@@ -335,7 +337,7 @@ function PayrollRegister() {
                       <span>
                         {formatRange(item.start, item.end)}
                         <span className="block text-xs text-muted">
-                          {item.frequency === "daily" ? "Daily" : "Biweekly"} · Net {money(item.netTotal)}
+                          {payFrequencyLabel(item.frequency)} · Net {money(item.netTotal)}
                         </span>
                       </span>
                       <Badge tone={item.status === "paid" ? "good" : "warn"}>{item.status}</Badge>

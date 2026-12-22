@@ -6,7 +6,6 @@ import { HttpError, jsonError, payFrequency } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
-
 export async function GET(request: Request) {
   try {
     const manager = await requireManager(request);
@@ -17,7 +16,8 @@ export async function GET(request: Request) {
     if (!isIsoDate(start) || !isIsoDate(end) || end < start) {
       throw new HttpError(400, "Pay period dates are invalid.");
     }
-    const frequency = payFrequency(url.searchParams.get("frequency") ?? (start === end ? "daily" : "biweekly"));
+    const frequencyParam = url.searchParams.get("frequency");
+    const frequency = frequencyParam ? payFrequency(frequencyParam) : undefined;
     const payroll = await loadPayroll(manager.companyId, start, end, frequency);
     const header = [
       "Employee",

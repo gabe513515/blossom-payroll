@@ -68,8 +68,8 @@ export function accessLevel(value: unknown): AccessLevel {
 }
 
 export function payFrequency(value: unknown): PayFrequency {
-  if (value === "biweekly" || value === "daily") return value;
-  throw new HttpError(400, "Pay frequency must be biweekly or daily.");
+  if (value === "weekly" || value === "biweekly") return value;
+  throw new HttpError(400, "Pay frequency must be weekly or biweekly.");
 }
 
 export function employeeStatus(value: unknown): EmployeeStatus {

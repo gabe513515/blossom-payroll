@@ -8,13 +8,14 @@ export function paidKey(employeeId: number, workDate: string): string {
 }
 
 export function assertPayWindow(start: string, end: string, frequency: PayFrequency) {
-  if (frequency === "daily") {
-    if (start !== end) throw new HttpError(400, "Daily pay covers one work day.");
-    return;
-  }
-  const period = payPeriodFor(start);
+  const period = payPeriodFor(start, frequency);
   if (period.start !== start || period.end !== end) {
-    throw new HttpError(400, "Biweekly payroll uses a two-week pay period.");
+    throw new HttpError(
+      400,
+      frequency === "weekly"
+        ? "Weekly payroll uses a Monday-to-Sunday pay period."
+        : "Biweekly payroll uses a two-week pay period.",
+    );
   }
 }
 
@@ -112,32 +113,7 @@ export function payrollExceptions(timesheets: Timesheet[]): PayrollException[] {
     }));
 }
 
-export function dailyWeekExceptions(
-  weekTimesheets: Timesheet[],
-  day: string,
-  employeeIds: Set<number>,
-): PayrollException[] {
-  const weekStart = startOfWeek(day);
-  const workingToday = new Set(
-    weekTimesheets.filter((row) => row.workDate === day && employeeIds.has(row.employeeId)).map((row) => row.employeeId),
-  );
-  return weekTimesheets
-    .filter(
-      (row) =>
-        workingToday.has(row.employeeId) &&
-        row.workDate >= weekStart &&
-        row.workDate < day &&
-        row.status !== "approved",
-    )
-    .map((row) => ({
-      timesheetId: row.id,
-      employeeName: row.employeeName,
-      workDate: row.workDate,
-      status: row.status,
-      reason: "An earlier timesheet this week must be approved before daily pay, so overtime stays accurate.",
-    }));
-}
-
 export function paydayFor(periodEnd: string, frequency: PayFrequency = "biweekly"): string {
-  return addDays(periodEnd, frequency === "daily" ? 1 : 5);
+  void frequency;
+  return addDays(periodEnd, 5);
 }

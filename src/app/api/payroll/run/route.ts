@@ -2,8 +2,10 @@ import { requireManager } from "@/lib/access";
 import { businessToday, isIsoDate } from "@/lib/dates";
 import { sql } from "@/lib/db";
 import { roundMoney } from "@/lib/labor";
+import { asPayFrequency } from "@/lib/pay-schedule";
 import { assertPayWindow } from "@/lib/payroll";
 import { previewPayroll } from "@/lib/payroll-data";
+import { getCompanyProfile } from "@/lib/queries";
 import { asRecord, HttpError, jsonError, payFrequency, requiredDate } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +17,12 @@ export async function POST(request: Request) {
     const body = asRecord(await request.json());
     const start = requiredDate(body.start, "Period start");
     const end = requiredDate(body.end, "Period end");
-    const frequency = payFrequency(body.frequency ?? (start === end ? "daily" : "biweekly"));
+    const company = await getCompanyProfile(manager.companyId);
+    const schedule = asPayFrequency(company.pay_schedule);
+    const frequency = body.frequency == null ? schedule : payFrequency(body.frequency);
+    if (frequency !== schedule) {
+      throw new HttpError(400, "Payroll uses this company's weekly or biweekly schedule.");
+    }
     if (!isIsoDate(start) || end < start) throw new HttpError(400, "Pay period dates are invalid.");
     assertPayWindow(start, end, frequency);
     if (end >= businessToday()) throw new HttpError(400, "Payroll can be run after the pay period closes.");

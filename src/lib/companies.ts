@@ -1,5 +1,7 @@
 import { sql } from "./db";
 import { industryById, type IndustryId } from "./industries";
+import { asPayFrequency } from "./pay-schedule";
+import type { PayFrequency } from "./types";
 
 const SHARED_BENEFITS = [
   ["Medical", "Health", "The company pays the employee premium for the medical plan.", "Coverage starts on the first of the month after 60 days.", "Employee premium paid by the company"],
@@ -31,11 +33,13 @@ export async function createCompany(
   email: string,
   owner: "self" | "invite",
   industry: IndustryId,
-): Promise<{ id: number; name: string; industry: IndustryId }> {
+  paySchedule: PayFrequency = "biweekly",
+): Promise<{ id: number; name: string; industry: IndustryId; paySchedule: PayFrequency }> {
   const setup = industryById(industry);
-  const inserted = await sql<{ id: number; name: string; industry: string }>(
-    "insert into companies (name, industry) values ($1, $2) returning id, name, industry",
-    [name, setup.id],
+  const schedule = asPayFrequency(paySchedule);
+  const inserted = await sql<{ id: number; name: string; industry: string; pay_schedule: string }>(
+    "insert into companies (name, industry, pay_schedule) values ($1, $2, $3) returning id, name, industry, pay_schedule",
+    [name, setup.id, schedule],
   );
   const company = inserted[0];
   if (owner === "self") {
@@ -105,5 +109,5 @@ export async function createCompany(
     ],
   );
 
-  return { id: company.id, name: company.name, industry: setup.id };
+  return { id: company.id, name: company.name, industry: setup.id, paySchedule: asPayFrequency(company.pay_schedule) };
 }

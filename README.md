@@ -1,10 +1,10 @@
 # Blossom Payroll Services
 
-Blossom Payroll Services covers scheduling, timesheets, biweekly and daily payroll, pay stubs, W-2s, the 401(k) with a 3% employer contribution, benefits, hiring and onboarding, the staff directory, HR policies, and labor statistics.
+Blossom Payroll Services covers scheduling, timesheets, weekly and biweekly payroll, pay stubs, W-2s, the 401(k) with a 3% employer contribution, benefits, hiring and onboarding, the staff directory, HR policies, and labor statistics. Employers choose weekly or biweekly payroll during company setup and can change it later on the Company page.
 
 Each client company has its own records. A company such as Popeyes sees only its own employees, payroll, and tax data. Another company is separate.
 
-People sign in with email and password, or with Google. A new email can create an account and set up a company. During setup the company chooses its industry, and Blossom seeds starter departments and job roles for that industry. Company admins can add, rename, and assign their own roles from the Company page. An email that is already on a company invite, staff record, or firm record stays closed until the company confirms the password account, or until that person signs in with Google using the same email. Passwords are stored as scrypt hashes, and the session stays in an HTTP-only cookie.
+People sign in with email and password, or with Google. A new email can create an account and set up a company. During setup the company chooses its industry and whether payroll runs weekly or biweekly, and Blossom seeds starter departments and job roles for that industry. Company admins can add, rename, and assign their own roles from the Company page. An email that is already on a company invite, staff record, or firm record stays closed until the company confirms the password account, or until that person signs in with Google using the same email. Passwords are stored as scrypt hashes, and the session stays in an HTTP-only cookie.
 
 - Company admin: owns the company, runs payroll, edits bank accounts, and views tax filings.
 - Manager: approves timesheets and PTO. Managers cannot see pay rates or bank details.
