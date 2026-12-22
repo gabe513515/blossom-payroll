@@ -1,4 +1,5 @@
 import { accountSub, createOnboardingPasswordAccount } from "@/lib/accounts";
+import { bindCompanyLogin } from "@/lib/access";
 import { markAccountCreated, offerByToken } from "@/lib/offers";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
 import { createSessionCookie } from "@/lib/session";
@@ -23,6 +24,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
       name: `${offer.firstName} ${offer.lastName}`,
       password: body.password,
     });
+    await bindCompanyLogin(account.email, accountSub(account));
     await markAccountCreated(token);
     const response = Response.json({ ok: true }, { headers: { "cache-control": "private, no-store" } });
     response.headers.append(

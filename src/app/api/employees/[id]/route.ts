@@ -1,5 +1,5 @@
 import { discardUnconfirmedPasswordAccounts } from "@/lib/accounts";
-import { requireManager } from "@/lib/access";
+import { grantedDirectoryRole, recordDirectoryGrant, requireManager } from "@/lib/access";
 import { sql } from "@/lib/db";
 import { getEmployee, listDepartments } from "@/lib/queries";
 import { resolveAssignedRole } from "@/lib/roles";
@@ -15,6 +15,7 @@ import {
   payFrequency,
   requiredNumber,
   requiredString,
+  isUniqueViolation,
 } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -45,8 +46,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       throw new HttpError(400, "Withholding rate must be between 0 and 50%.");
     }
     const frequency = body.payFrequency == null ? existing.payFrequency : payFrequency(body.payFrequency);
-    const level = body.accessLevel == null ? existing.accessLevel : accessLevel(body.accessLevel);
-    const appRole = body.appRole == null ? existing.appRole : body.appRole === "manager" ? "manager" : "employee";
+    const grantedRole =
+      body.appRole == null ? (existing.appRole === "manager" ? "manager" : "employee") : grantedDirectoryRole(body.appRole, manager.role);
+    const appRole = grantedRole === "manager" ? "manager" : "employee";
+    const level = appRole === "manager" ? "manager" : body.accessLevel == null ? existing.accessLevel : accessLevel(body.accessLevel);
 
     await sql(
       `update employees
@@ -73,9 +76,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       ],
     );
     await discardUnconfirmedPasswordAccounts(emailAddress(body.email));
+    await recordDirectoryGrant(manager.companyId, emailAddress(body.email), grantedRole, manager.sub);
     return Response.json({ employee: await getEmployee(manager.companyId, id) });
   } catch (error) {
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+    if (isUniqueViolation(error)) {
       return Response.json({ error: "That email is already in the directory." }, { status: 409 });
     }
     return jsonError(error);

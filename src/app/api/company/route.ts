@@ -1,4 +1,4 @@
-import { requireCompany, requireManager, viewerJson } from "@/lib/access";
+import { requireManager, viewerJson } from "@/lib/access";
 import { sql } from "@/lib/db";
 import { industryById, industryLabel, parseIndustry } from "@/lib/industries";
 import { asPayFrequency } from "@/lib/pay-schedule";
@@ -20,7 +20,7 @@ function companyPayload(company: { id: number; name: string; industry: string; p
 
 export async function GET(request: Request) {
   try {
-    const viewer = await requireCompany(request);
+    const viewer = await requireManager(request);
     if (viewer instanceof Response) return viewer;
     const company = await getCompanyProfile(viewer.companyId);
     return viewerJson({ company: companyPayload(company) });
