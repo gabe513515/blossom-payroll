@@ -89,6 +89,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
       delete next[field];
       return next;
     });
+    setError("");
   }
 
   function showFormError(message: string, field?: string) {

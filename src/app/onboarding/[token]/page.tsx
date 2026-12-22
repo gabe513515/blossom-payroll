@@ -253,6 +253,7 @@ export default function OnboardingPage() {
                       value={password}
                       onChange={(event) => {
                         setPassword(event.target.value);
+                        setError("");
                         setAccountFieldErrors((current) => {
                           if (!current.password) return current;
                           const next = { ...current };
@@ -280,6 +281,7 @@ export default function OnboardingPage() {
                       aria-invalid={Boolean(accountFieldErrors.termsAccepted)}
                       onChange={(event) => {
                         setTermsAccepted(event.target.checked);
+                        setError("");
                         setAccountFieldErrors((current) => {
                           if (!current.termsAccepted) return current;
                           const next = { ...current };

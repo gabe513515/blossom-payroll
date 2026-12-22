@@ -66,6 +66,7 @@ export default function ResetPasswordPage() {
                 value={password}
                 onChange={(event) => {
                   setPassword(event.target.value);
+                  setError("");
                   setFieldErrors((current) => {
                     if (!current.password) return current;
                     const next = { ...current };
