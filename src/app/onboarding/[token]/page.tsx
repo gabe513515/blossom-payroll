@@ -2,12 +2,13 @@
 
 import Image from "next/image";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Button, ErrorBanner, Field, inputClass } from "@/components/ui";
+import { AuthErrorAlert, Button, ErrorBanner, Field, FieldError, controlClass, inputClass } from "@/components/ui";
 import { I9LegalNotice } from "@/components/I9LegalNotice";
 import { I9OfficialUpload } from "@/components/I9OfficialUpload";
 import { PublicFooter } from "@/components/PublicFooter";
+import { firstFieldErrorKey, firstFieldErrorMessage, passwordLengthHint, validateNewPasswordForm } from "@/lib/auth-form";
 
 type OnboardingState = {
   companyName: string;
@@ -64,6 +65,9 @@ export default function OnboardingPage() {
   const [declineReason, setDeclineReason] = useState("");
   const [password, setPassword] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [accountFieldErrors, setAccountFieldErrors] = useState<Record<string, string>>({});
+  const accountFieldNodes = useRef<Record<string, HTMLElement | null>>({});
+  const accountBannerRef = useRef<HTMLDivElement | null>(null);
   const [details, setDetails] = useState({
     phone: "",
     addressLine1: "",
@@ -148,10 +152,38 @@ export default function OnboardingPage() {
       });
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save this step.");
+      const message = err instanceof Error ? err.message : "Could not save this step.";
+      setError(message);
+      if (path === "/account") {
+        window.requestAnimationFrame(() => {
+          accountBannerRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+      }
     } finally {
       setSaving(false);
     }
+  }
+
+  function submitAccount() {
+    setError("");
+    const nextErrors = validateNewPasswordForm({
+      password,
+      termsAccepted,
+      requireTerms: true,
+    });
+    setAccountFieldErrors(nextErrors);
+    const firstInvalid = firstFieldErrorKey(nextErrors, ["password", "termsAccepted"]);
+    if (firstInvalid) {
+      setError(firstFieldErrorMessage(nextErrors, ["password", "termsAccepted"]));
+      window.requestAnimationFrame(() => {
+        (accountFieldNodes.current[firstInvalid] ?? accountBannerRef.current)?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+      });
+      return;
+    }
+    void submit("/account", { password, termsAccepted });
   }
 
   return (
@@ -163,7 +195,7 @@ export default function OnboardingPage() {
           <h1 className="font-display text-3xl text-pine-deep">New hire onboarding</h1>
         </div>
       </div>
-      <ErrorBanner message={error} />
+      {step === 2 ? null : <ErrorBanner message={error} />}
       {state ? (
         <div className="grid gap-4">
           <p className="text-sm text-muted">
@@ -205,21 +237,75 @@ export default function OnboardingPage() {
               <p className="text-sm leading-6 text-muted">
                 Use {state.email} to sign in later at /signin. {state.accountExists ? "This email already has an account, so enter that password to continue." : "Choose a password with at least 10 characters."}
               </p>
-              <Field label="Password">
-                <input className={inputClass} type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
-              </Field>
-              <label className="flex items-start gap-3 text-sm leading-6">
-                <input type="checkbox" className="mt-1" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} />
-                <span>
-                  I agree to the{" "}
-                  <Link href="/terms" className="text-pine underline" target="_blank">Terms of Service</Link>
-                  {" "}and{" "}
-                  <Link href="/privacy" className="text-pine underline" target="_blank">Privacy Policy</Link>
-                </span>
-              </label>
-              <Button disabled={saving} onClick={() => void submit("/account", { password, termsAccepted })}>
-                Save password and continue
-              </Button>
+              <form
+                className="grid gap-3"
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  submitAccount();
+                }}
+              >
+                <div ref={(node) => { accountFieldNodes.current.password = node; }}>
+                  <Field label="Password">
+                    <input
+                      className={controlClass(Boolean(accountFieldErrors.password))}
+                      type="password"
+                      value={password}
+                      onChange={(event) => {
+                        setPassword(event.target.value);
+                        setError("");
+                        setAccountFieldErrors((current) => {
+                          if (!current.password) return current;
+                          const next = { ...current };
+                          delete next.password;
+                          return next;
+                        });
+                      }}
+                      required
+                      aria-invalid={Boolean(accountFieldErrors.password)}
+                    />
+                    <FieldError message={accountFieldErrors.password} />
+                  </Field>
+                  {!state.accountExists ? (
+                    <p className={`mt-1 text-xs font-medium ${passwordLengthHint(password).ok ? "text-green-600" : "text-red-600"}`}>
+                      {passwordLengthHint(password).text}
+                    </p>
+                  ) : null}
+                </div>
+                <div ref={(node) => { accountFieldNodes.current.termsAccepted = node; }}>
+                  <label className={`flex items-start gap-3 text-sm leading-6 ${accountFieldErrors.termsAccepted ? "rounded-xl border border-red-500 p-3 ring-1 ring-red-500" : ""}`}>
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={termsAccepted}
+                      aria-invalid={Boolean(accountFieldErrors.termsAccepted)}
+                      onChange={(event) => {
+                        setTermsAccepted(event.target.checked);
+                        setError("");
+                        setAccountFieldErrors((current) => {
+                          if (!current.termsAccepted) return current;
+                          const next = { ...current };
+                          delete next.termsAccepted;
+                          return next;
+                        });
+                      }}
+                    />
+                    <span>
+                      I agree to the{" "}
+                      <Link href="/terms" className="text-pine underline" target="_blank">Terms of Service</Link>
+                      {" "}and{" "}
+                      <Link href="/privacy" className="text-pine underline" target="_blank">Privacy Policy</Link>
+                    </span>
+                  </label>
+                  <FieldError message={accountFieldErrors.termsAccepted} />
+                </div>
+                <div ref={accountBannerRef}>
+                  {error ? <AuthErrorAlert message={error} /> : null}
+                </div>
+                <Button type="submit" disabled={saving}>
+                  Save password and continue
+                </Button>
+              </form>
             </section>
           ) : null}
           {step === 3 ? (

@@ -57,6 +57,30 @@ export function Field({
 export const inputClass =
   "min-h-11 w-full rounded-2xl border border-line bg-white px-3 text-base text-ink outline-none";
 
+export const invalidInputClass =
+  "min-h-11 w-full rounded-2xl border border-red-500 bg-white px-3 text-base text-ink outline-none ring-1 ring-red-500";
+
+export function controlClass(invalid?: boolean) {
+  return invalid ? invalidInputClass : inputClass;
+}
+
+export function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return <p className="text-xs font-medium text-red-600 mt-1">{message}</p>;
+}
+
+export function AuthErrorAlert({ message }: { message: string }) {
+  if (!message) return null;
+  return (
+    <div
+      role="alert"
+      className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+    >
+      {message}
+    </div>
+  );
+}
+
 export function Modal({
   title,
   onClose,
