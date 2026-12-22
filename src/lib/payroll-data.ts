@@ -1,22 +1,16 @@
 import { addDays, businessToday, startOfWeek } from "./dates";
 import { sql } from "./db";
 import { roundMoney } from "./labor";
-import {
-  assertPayWindow,
-  buildPayStubs,
-  dailyWeekExceptions,
-  paidKey,
-  paydayFor,
-  payrollExceptions,
-} from "./payroll";
-import { listEmployees, listTimesheets } from "./queries";
+import { asPayFrequency } from "./pay-schedule";
+import { assertPayWindow, buildPayStubs, paidKey, paydayFor, payrollExceptions } from "./payroll";
+import { getCompanyProfile, listEmployees, listTimesheets } from "./queries";
 import type { PayFrequency, PayStub } from "./types";
 
 type RunRow = {
   id: number;
   period_start: string;
   period_end: string;
-  pay_frequency: PayFrequency;
+  pay_frequency: string;
   status: "processed" | "paid";
   gross_total: string | number;
   net_total: string | number;
@@ -79,20 +73,18 @@ export async function previewPayroll(companyId: number, start: string, end: stri
     listTimesheets(companyId, startOfWeek(start), end),
     listPaidDates(companyId),
   ]);
-  const included = employees.filter((employee) => employee.payFrequency === frequency);
+  const included = employees.filter((employee) => employee.status !== "inactive");
   const includedIds = new Set(included.map((employee) => employee.id));
   const periodRows = timesheets.filter((row) => includedIds.has(row.employeeId));
   const unpaidRows = periodRows.filter((row) => !alreadyPaid.has(paidKey(row.employeeId, row.workDate)));
-  const exceptions = [
-    ...payrollExceptions(unpaidRows),
-    ...(frequency === "daily" ? dailyWeekExceptions(weekTimesheets, start, includedIds) : []),
-  ];
+  const exceptions = payrollExceptions(unpaidRows);
   const stubs = buildPayStubs(included, unpaidRows, weekTimesheets, alreadyPaid, end);
   return { employees: included, exceptions, stubs, alreadyPaid };
 }
 
-export async function loadPayroll(companyId: number, start: string, end: string, frequency: PayFrequency) {
-  assertPayWindow(start, end, frequency);
+export async function loadPayroll(companyId: number, start: string, end: string, frequency?: PayFrequency) {
+  const company = await getCompanyProfile(companyId);
+  const schedule = asPayFrequency(company.pay_schedule);
   const runs = await sql<RunRow>(
     `select id, period_start::text as period_start, period_end::text as period_end, pay_frequency, status,
             gross_total, net_total, processed_at::text as processed_at, paid_at::text as paid_at
@@ -101,12 +93,15 @@ export async function loadPayroll(companyId: number, start: string, end: string,
      order by period_start desc, id desc`,
     [companyId],
   );
-  const run = runs.find(
-    (item) =>
-      item.period_start.slice(0, 10) === start &&
-      item.period_end.slice(0, 10) === end &&
-      item.pay_frequency === frequency,
+  const matchingRuns = runs.filter(
+    (item) => item.period_start.slice(0, 10) === start && item.period_end.slice(0, 10) === end,
   );
+  const requested = frequency ?? schedule;
+  const run =
+    matchingRuns.find((item) => asPayFrequency(item.pay_frequency) === requested) ??
+    (frequency == null ? matchingRuns[0] : undefined);
+
+  const activeFrequency = run ? asPayFrequency(run.pay_frequency) : requested;
 
   let stubs: PayStub[];
   let exceptions: Awaited<ReturnType<typeof previewPayroll>>["exceptions"];
@@ -145,7 +140,7 @@ export async function loadPayroll(companyId: number, start: string, end: string,
     }));
     exceptions = [];
   } else {
-    const preview = await previewPayroll(companyId, start, end, frequency);
+    const preview = await previewPayroll(companyId, start, end, activeFrequency);
     stubs = preview.stubs;
     exceptions = preview.exceptions;
   }
@@ -153,10 +148,11 @@ export async function loadPayroll(companyId: number, start: string, end: string,
   return {
     start,
     end,
-    frequency,
-    payday: paydayFor(end, frequency),
+    frequency: activeFrequency,
+    paySchedule: schedule,
+    payday: paydayFor(end, activeFrequency),
     status: run?.status ?? "preview",
-    canRun: !run && exceptions.length === 0 && stubs.length > 0 && end < businessToday(),
+    canRun: !run && exceptions.length === 0 && stubs.length > 0 && end < businessToday() && activeFrequency === schedule,
     canMarkPaid: run?.status === "processed",
     exceptions,
     stubs,
@@ -175,7 +171,7 @@ export async function loadPayroll(companyId: number, start: string, end: string,
       id: item.id,
       start: item.period_start.slice(0, 10),
       end: item.period_end.slice(0, 10),
-      frequency: item.pay_frequency,
+      frequency: asPayFrequency(item.pay_frequency),
       status: item.status,
       grossTotal: num(item.gross_total),
       netTotal: num(item.net_total),

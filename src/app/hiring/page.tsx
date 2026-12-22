@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { api, money } from "@/lib/api";
-import type { Candidate, Department, JobOpening, JobRole, OnboardingTask } from "@/lib/types";
+import type { Candidate, Department, JobOpening, JobRole, OnboardingTask, PayFrequency } from "@/lib/types";
 import { canManageHiring, canRunPayroll, useAccess } from "@/components/AccessProvider";
 import {
   emptyOfferDraft,
@@ -76,6 +76,7 @@ function HiringDesk() {
   const [emailResult, setEmailResult] = useState<OfferEmailResult | null>(null);
   const [reviewId, setReviewId] = useState<number | null>(null);
   const [savingOffer, setSavingOffer] = useState(false);
+  const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
   const [draft, setDraft] = useState({
     openingId: 0,
     firstName: "",
@@ -95,6 +96,7 @@ function HiringDesk() {
         roles: JobRole[];
         offers: HireOffer[];
         records: VerificationRecord[];
+        paySchedule?: PayFrequency;
       }>("/api/hiring");
       setOpenings(result.openings);
       setDepartments(result.departments);
@@ -103,6 +105,7 @@ function HiringDesk() {
       setTasks(result.onboarding);
       setOffers(result.offers ?? []);
       setRecords(result.records ?? []);
+      setPaySchedule(result.paySchedule === "weekly" ? "weekly" : "biweekly");
       setError("");
       const firstOpen = result.openings.find((opening) => opening.status === "open");
       setDraft((current) => ({
@@ -213,7 +216,7 @@ function HiringDesk() {
     const opening = candidate ? openings.find((item) => item.id === candidate.openingId) : undefined;
     const role = roles.find((item) => item.name === opening?.title) ?? roles[0];
     setOfferDraft({
-      ...emptyOfferDraft(role, opening?.departmentId ?? departments[0]?.id ?? 0, new Date().toISOString().slice(0, 10)),
+      ...emptyOfferDraft(role, opening?.departmentId ?? departments[0]?.id ?? 0, new Date().toISOString().slice(0, 10), paySchedule),
       firstName: candidate?.firstName ?? "",
       lastName: candidate?.lastName ?? "",
       email: candidate?.email ?? "",

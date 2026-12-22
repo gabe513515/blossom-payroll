@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, hoursLabel, money } from "@/lib/api";
 import { formatRange } from "@/lib/dates";
+import { payFrequencyLabel } from "@/lib/pay-schedule";
 import type { Employee, OnboardingTask } from "@/lib/types";
 import { canManageHiring, useAccess } from "@/components/AccessProvider";
 import { VerificationPanel } from "@/components/VerificationPanel";
@@ -86,7 +87,7 @@ export default function EmployeeRecordPage() {
               {data.employee.role} · {data.employee.departmentName} · {money(data.employee.payRate)}/hr
             </p>
             <p className="mt-2 text-sm">
-              Pay schedule: {data.employee.payFrequency === "daily" ? "Daily, paid the next day" : "Biweekly"}
+              Pay schedule: {payFrequencyLabel(data.employee.payFrequency)}
             </p>
             <p className="mt-2 text-sm">
               Access: {data.employee.appRole === "manager" ? "Manager" : "Employee"}

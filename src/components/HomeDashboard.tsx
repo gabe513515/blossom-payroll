@@ -18,7 +18,7 @@ const SERVICES = [
   {
     href: "/payroll",
     title: "Payroll services",
-    detail: "Pay biweekly or daily. Preview the register, run payroll after the day or period closes, mark it paid, and export the CSV.",
+    detail: "Run weekly or biweekly payroll. Preview the register, run payroll after the period closes, mark it paid, and export the CSV.",
   },
   {
     href: "/directory",

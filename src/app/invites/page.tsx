@@ -15,7 +15,7 @@ import {
   type OfferDraft,
   type OfferEmailResult,
 } from "@/components/OfferDesk";
-import type { Department, JobRole } from "@/lib/types";
+import type { Department, JobRole, PayFrequency } from "@/lib/types";
 import { Badge, Button, ErrorBanner, Field, inputClass, PageHeader } from "@/components/ui";
 
 type Invite = { id: number; email: string; role: string; accepted_at: string | null };
@@ -41,17 +41,21 @@ function InvitesDesk() {
   const [offerDraft, setOfferDraft] = useState<OfferDraft | null>(null);
   const [emailResult, setEmailResult] = useState<OfferEmailResult | null>(null);
   const [savingOffer, setSavingOffer] = useState(false);
+  const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
 
   async function load() {
     try {
       const result = await api<{ invites: Invite[] }>("/api/invites");
       const waiting = await api<{ accounts: PendingAccount[] }>("/api/auth/accounts");
-      const hiring = await api<{ offers: HireOffer[]; roles: JobRole[]; departments: Department[] }>("/api/hiring");
+      const hiring = await api<{ offers: HireOffer[]; roles: JobRole[]; departments: Department[]; paySchedule?: PayFrequency }>(
+        "/api/hiring",
+      );
       setInvites(result.invites);
       setPending(waiting.accounts);
       setOffers(hiring.offers ?? []);
       setRoles(hiring.roles ?? []);
       setDepartments(hiring.departments ?? []);
+      setPaySchedule(hiring.paySchedule === "weekly" ? "weekly" : "biweekly");
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load invites.");
@@ -92,7 +96,9 @@ function InvitesDesk() {
             <p className="text-sm text-muted">Send an offer letter and onboarding link, then resend it if the first email was only a preview.</p>
           </div>
           <Button
-            onClick={() => setOfferDraft(emptyOfferDraft(roles[0], departments[0]?.id ?? 1, new Date().toISOString().slice(0, 10)))}
+            onClick={() =>
+              setOfferDraft(emptyOfferDraft(roles[0], departments[0]?.id ?? 1, new Date().toISOString().slice(0, 10), paySchedule))
+            }
             disabled={roles.length === 0}
           >
             Send offer

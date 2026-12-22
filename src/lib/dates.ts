@@ -46,7 +46,11 @@ export function weekDays(weekStart: string): string[] {
   return Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
 }
 
-export function payPeriodFor(iso: string): { start: string; end: string } {
+export function payPeriodFor(iso: string, frequency: "weekly" | "biweekly" = "biweekly"): { start: string; end: string } {
+  if (frequency === "weekly") {
+    const start = startOfWeek(iso);
+    return { start, end: addDays(start, 6) };
+  }
   const anchor = parseIsoDate(PAY_PERIOD_ANCHOR).getTime();
   const current = parseIsoDate(iso).getTime();
   const dayMs = 86_400_000;
@@ -54,6 +58,15 @@ export function payPeriodFor(iso: string): { start: string; end: string } {
   const periodIndex = Math.floor(diffDays / 14);
   const start = addDays(PAY_PERIOD_ANCHOR, periodIndex * 14);
   return { start, end: addDays(start, 13) };
+}
+
+export function lastClosedPayPeriod(
+  today: string,
+  frequency: "weekly" | "biweekly" = "biweekly",
+): { start: string; end: string } {
+  const current = payPeriodFor(today, frequency);
+  if (current.end < today) return current;
+  return payPeriodFor(addDays(current.start, -1), frequency);
 }
 
 export function formatDayLabel(iso: string): string {

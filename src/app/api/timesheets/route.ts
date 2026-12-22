@@ -1,7 +1,8 @@
 import { hidePay, requireApprover, requireCompany, runsPayroll, seesTeam, viewerJson } from "@/lib/access";
 import { businessToday, isIsoDate, payPeriodFor } from "@/lib/dates";
 import { sql } from "@/lib/db";
-import { getEmployee, getTimesheet, listTimesheets } from "@/lib/queries";
+import { asPayFrequency } from "@/lib/pay-schedule";
+import { getCompanyProfile, getEmployee, getTimesheet, listTimesheets } from "@/lib/queries";
 import {
   asRecord,
   assertTimeOrder,
@@ -22,7 +23,8 @@ export async function GET(request: Request) {
     const viewer = await requireCompany(request);
     if (viewer instanceof Response) return viewer;
     const url = new URL(request.url);
-    const fallback = payPeriodFor(businessToday());
+    const company = await getCompanyProfile(viewer.companyId);
+    const fallback = payPeriodFor(businessToday(), asPayFrequency(company.pay_schedule));
     const start = url.searchParams.get("start") ?? fallback.start;
     const end = url.searchParams.get("end") ?? fallback.end;
     if (!isIsoDate(start) || !isIsoDate(end) || end < start) {

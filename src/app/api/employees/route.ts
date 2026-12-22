@@ -1,8 +1,9 @@
 import { discardUnconfirmedPasswordAccounts } from "@/lib/accounts";
 import { hideEmployeePay, requireCompany, requireManager, runsPayroll, viewerJson } from "@/lib/access";
 import { sql } from "@/lib/db";
-import { getEmployee, listDepartments, listEmployees } from "@/lib/queries";
 import { statusesForCompany } from "@/lib/offers";
+import { asPayFrequency } from "@/lib/pay-schedule";
+import { getCompanyProfile, getEmployee, listDepartments, listEmployees } from "@/lib/queries";
 import { listJobRoles, resolveAssignedRole } from "@/lib/roles";
 import {
   accessLevel,
@@ -24,12 +25,14 @@ export async function GET(request: Request) {
   try {
     const viewer = await requireCompany(request);
     if (viewer instanceof Response) return viewer;
-    const [employees, departments, roles, statuses] = await Promise.all([
+    const [employees, departments, roles, statuses, company] = await Promise.all([
       listEmployees(viewer.companyId),
       listDepartments(viewer.companyId),
       listJobRoles(viewer.companyId),
       statusesForCompany(viewer.companyId),
+      getCompanyProfile(viewer.companyId),
     ]);
+    const paySchedule = asPayFrequency(company.pay_schedule);
     const withStatus = employees.map((employee) => {
       const status = statuses.get(employee.id);
       return {
@@ -39,18 +42,20 @@ export async function GET(request: Request) {
         offerId: status?.offerId ?? null,
       };
     });
-    if (runsPayroll(viewer.role)) return viewerJson({ employees: withStatus, departments, roles });
+    if (runsPayroll(viewer.role)) return viewerJson({ employees: withStatus, departments, roles, paySchedule });
     if (viewer.role === "manager") {
       return viewerJson({
         employees: withStatus.map(hideEmployeePay),
         departments,
         roles: roles.map((role) => ({ ...role, defaultPayRate: 0 })),
+        paySchedule,
       });
     }
     return viewerJson({
       employees: withStatus.filter((employee) => employee.id === viewer.employeeId),
       departments,
       roles: roles.map((role) => ({ ...role, defaultPayRate: 0 })),
+      paySchedule,
     });
   } catch (error) {
     return jsonError(error);
@@ -74,7 +79,8 @@ export async function POST(request: Request) {
     if (withholdingRate < 0 || withholdingRate > 0.5) {
       throw new HttpError(400, "Withholding rate must be between 0 and 50%.");
     }
-    const frequency = body.payFrequency == null ? "biweekly" : payFrequency(body.payFrequency);
+    const company = await getCompanyProfile(manager.companyId);
+    const frequency = body.payFrequency == null ? asPayFrequency(company.pay_schedule) : payFrequency(body.payFrequency);
     const level = body.accessLevel == null ? "staff" : accessLevel(body.accessLevel);
     const appRole = body.appRole === "manager" ? "manager" : "employee";
 

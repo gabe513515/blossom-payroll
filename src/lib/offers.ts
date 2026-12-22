@@ -3,7 +3,8 @@ import { discardUnconfirmedPasswordAccounts } from "./accounts";
 import { sql } from "./db";
 import { canonicalOnboardingUrl, sendMail, type MailResult } from "./mail";
 import { startOnboarding } from "./people";
-import { listDepartments } from "./queries";
+import { asPayFrequency } from "./pay-schedule";
+import { getCompanyProfile, listDepartments } from "./queries";
 import { resolveAssignedRole } from "./roles";
 import { randomToken } from "./session";
 import type { PayFrequency } from "./types";
@@ -235,7 +236,7 @@ function mapOffer(row: OfferRow): HireOffer {
     departmentId: row.department_id,
     departmentName: row.department_name,
     payRate: num(row.pay_rate),
-    payFrequency: row.pay_frequency === "daily" ? "daily" : "biweekly",
+    payFrequency: asPayFrequency(row.pay_frequency),
     startDate: dateText(row.start_date),
     customMessage: row.custom_message,
     status: asOnboardingStatus(row.status),
@@ -279,7 +280,7 @@ export function offerLetterText(input: {
   startDate: string;
   customMessage: string;
 }): string {
-  const schedule = input.payFrequency === "daily" ? "daily, paid the next day" : "biweekly";
+  const schedule = input.payFrequency === "weekly" ? "weekly" : "biweekly";
   const extra = input.customMessage.trim() ? `\n\n${input.customMessage.trim()}` : "";
   return [
     `${input.companyName}`,
@@ -364,7 +365,8 @@ export async function createOffer(
   }
   const payRate = requiredNumber(input.payRate ?? assignedRole.defaultPayRate, "Pay rate");
   if (payRate <= 0 || payRate > 500) throw new HttpError(400, "Pay rate must be between 0 and 500.");
-  const frequency = input.payFrequency == null ? "biweekly" : payFrequency(input.payFrequency);
+  const company = await getCompanyProfile(companyId);
+  const frequency = input.payFrequency == null ? asPayFrequency(company.pay_schedule) : payFrequency(input.payFrequency);
   const startDate = requiredDate(input.startDate, "Start date");
   const customMessage = optionalString(input.customMessage, "Custom offer message", 2000);
   const candidateId = input.candidateId == null || input.candidateId === "" ? null : requiredId(input.candidateId, "Candidate");
@@ -774,7 +776,7 @@ function mapRecord(row: OnboardingRow): OnboardingRecord {
     role: text(row.role),
     departmentName: text(row.department_name),
     payRate: num(row.pay_rate as string | number),
-    payFrequency: row.pay_frequency === "daily" ? "daily" : "biweekly",
+    payFrequency: asPayFrequency(row.pay_frequency),
     startDate: dateText(row.hire_date),
     phone: text(row.phone),
     addressLine1: text(row.address_line1),

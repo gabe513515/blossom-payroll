@@ -1,7 +1,8 @@
 import { requireManager } from "@/lib/access";
 import { csvCell } from "@/lib/csv";
 import { businessToday, isIsoDate, payPeriodFor } from "@/lib/dates";
-import { listTimesheets } from "@/lib/queries";
+import { asPayFrequency } from "@/lib/pay-schedule";
+import { getCompanyProfile, listTimesheets } from "@/lib/queries";
 import { HttpError, jsonError } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,8 @@ export async function GET(request: Request) {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
     const url = new URL(request.url);
-    const fallback = payPeriodFor(businessToday());
+    const company = await getCompanyProfile(manager.companyId);
+    const fallback = payPeriodFor(businessToday(), asPayFrequency(company.pay_schedule));
     const start = url.searchParams.get("start") ?? fallback.start;
     const end = url.searchParams.get("end") ?? fallback.end;
     if (!isIsoDate(start) || !isIsoDate(end) || end < start) {

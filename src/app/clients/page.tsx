@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { ManagerOnly, useAccess } from "@/components/AccessProvider";
 import { IndustrySelect } from "@/components/IndustrySelect";
+import { PayScheduleSelect } from "@/components/PayScheduleSelect";
 import { Button, ErrorBanner, Field, inputClass, PageHeader } from "@/components/ui";
 import type { IndustryId } from "@/lib/industries";
+import type { PayFrequency } from "@/lib/types";
 
 export default function ClientsPage() {
   const access = useAccess();
@@ -18,6 +20,7 @@ function ClientsDesk() {
   const [companies, setCompanies] = useState<Array<{ id: number; name: string }>>([]);
   const [name, setName] = useState("");
   const [industry, setIndustry] = useState<IndustryId | "">("");
+  const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -54,13 +57,14 @@ function ClientsDesk() {
       if (!industry) throw new Error("Choose the company industry.");
       const result = await api<{ company: { name: string }; ownerEmail: string }>("/api/companies", {
         method: "POST",
-        body: JSON.stringify({ name, ownerEmail, industry }),
+        body: JSON.stringify({ name, ownerEmail, industry, paySchedule }),
       });
       setNotice(
         `Invite ready for ${result.ownerEmail}. ${result.company.name} keeps ownership. Blossom stays linked as the payroll specialist. They sign in with email and password, or with Google. Confirm the password account before that email opens the company.`,
       );
       setName("");
       setIndustry("");
+      setPaySchedule("biweekly");
       setOwnerEmail("");
       await load();
     } catch (err) {
@@ -107,6 +111,7 @@ function ClientsDesk() {
           <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} />
         </Field>
         <IndustrySelect value={industry} onChange={setIndustry} />
+        <PayScheduleSelect value={paySchedule} onChange={setPaySchedule} />
         <Field label="Company owner email">
           <input className={inputClass} type="email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} />
         </Field>

@@ -54,7 +54,12 @@ export type OfferDraft = {
   candidateId?: number;
 };
 
-export function emptyOfferDraft(role: JobRole | undefined, departmentId: number, startDate: string): OfferDraft {
+export function emptyOfferDraft(
+  role: JobRole | undefined,
+  departmentId: number,
+  startDate: string,
+  payFrequency: PayFrequency = "biweekly",
+): OfferDraft {
   return {
     firstName: "",
     lastName: "",
@@ -63,7 +68,7 @@ export function emptyOfferDraft(role: JobRole | undefined, departmentId: number,
     roleId: role?.id ?? 0,
     departmentId: role?.departmentId ?? departmentId,
     payRate: (role?.defaultPayRate || 16).toFixed(2),
-    payFrequency: "biweekly",
+    payFrequency,
     startDate,
     customMessage: "",
   };
@@ -180,10 +185,10 @@ export function OfferFormModal({
             <select
               className={inputClass}
               value={draft.payFrequency}
-              onChange={(event) => onChange({ ...draft, payFrequency: event.target.value === "daily" ? "daily" : "biweekly" })}
+              onChange={(event) => onChange({ ...draft, payFrequency: event.target.value === "weekly" ? "weekly" : "biweekly" })}
             >
+              <option value="weekly">Weekly</option>
               <option value="biweekly">Biweekly</option>
-              <option value="daily">Daily</option>
             </select>
           </Field>
           <Field label="Start date">

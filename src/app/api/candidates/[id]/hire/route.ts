@@ -2,8 +2,10 @@ import { requireHiring, runsPayroll, viewerJson } from "@/lib/access";
 import { businessToday } from "@/lib/dates";
 import { sql } from "@/lib/db";
 import { createOffer } from "@/lib/offers";
+import { asPayFrequency } from "@/lib/pay-schedule";
+import { getCompanyProfile } from "@/lib/queries";
 import { ensureRoleByName } from "@/lib/roles";
-import { asRecord, HttpError, jsonError, requiredId, requiredNumber } from "@/lib/validate";
+import { asRecord, HttpError, jsonError, payFrequency, requiredId, requiredNumber } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +39,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const payRate = body.payRate == null ? Number(candidate.pay_min) : requiredNumber(body.payRate, "Pay rate");
     if (payRate <= 0 || payRate > 500) throw new HttpError(400, "Pay rate must be between 0 and 500.");
     const assignedRole = await ensureRoleByName(manager.companyId, candidate.title, candidate.department_id, payRate);
+    const company = await getCompanyProfile(manager.companyId);
+    const frequency = body.payFrequency == null ? asPayFrequency(company.pay_schedule) : payFrequency(body.payFrequency);
     const result = await createOffer(manager.companyId, manager.companyName, manager.sub, {
       firstName: candidate.first_name,
       lastName: candidate.last_name,
@@ -45,7 +49,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       roleId: assignedRole.id,
       departmentId: candidate.department_id,
       payRate,
-      payFrequency: body.payFrequency ?? "biweekly",
+      payFrequency: frequency,
       startDate: typeof body.startDate === "string" && body.startDate ? body.startDate : businessToday(),
       customMessage: body.customMessage ?? "",
       candidateId: candidate.id,

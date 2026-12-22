@@ -3,7 +3,7 @@ import Link from "next/link";
 import { launchOfferActive, launchPrice, PLANS } from "@/lib/plans";
 
 const SERVICES = [
-  { title: "Payroll", detail: "Run biweekly or daily payroll, review the register, mark pay complete, and export the CSV." },
+  { title: "Payroll", detail: "Choose weekly or biweekly payroll, review the register, mark pay complete, and export the CSV." },
   { title: "Team scheduling", detail: "Build the weekly shift schedule, cover open shifts, and spot overtime risk before the week starts." },
   { title: "Timesheets", detail: "Collect clock-in, clock-out, breaks, and tips, then approve or flag hours." },
   { title: "Employee management", detail: "Keep every employee's record, pay stubs, year-to-date wages, and W-2 in one place, with their own staff login." },

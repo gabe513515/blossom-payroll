@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { api, money } from "@/lib/api";
+import { payFrequencyLabel } from "@/lib/pay-schedule";
 import type { AccessLevel, Department, Employee, EmployeeStatus, JobRole, PayFrequency } from "@/lib/types";
 import { canManageHiring, canRunPayroll, useAccess } from "@/components/AccessProvider";
 import {
@@ -38,7 +39,7 @@ type Draft = {
   status: EmployeeStatus;
 };
 
-const blank = (role: JobRole | undefined, departmentId: number): Draft => ({
+const blank = (role: JobRole | undefined, departmentId: number, payFrequency: PayFrequency): Draft => ({
   firstName: "",
   lastName: "",
   role: role?.name ?? "",
@@ -46,7 +47,7 @@ const blank = (role: JobRole | undefined, departmentId: number): Draft => ({
   departmentId: role?.departmentId ?? departmentId,
   payRate: (role?.defaultPayRate ?? 16).toFixed(2),
   withholdingPercent: "18",
-  payFrequency: "biweekly",
+  payFrequency,
   accessLevel: "staff",
   appRole: "employee",
   phone: "",
@@ -119,6 +120,7 @@ function DirectoryDesk() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [roles, setRoles] = useState<JobRole[]>([]);
+  const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
   const [query, setQuery] = useState("");
   const [departmentId, setDepartmentId] = useState("all");
   const [status, setStatus] = useState("all");
@@ -131,10 +133,13 @@ function DirectoryDesk() {
 
   async function load() {
     try {
-      const result = await api<{ employees: Employee[]; departments: Department[]; roles: JobRole[] }>("/api/employees");
+      const result = await api<{ employees: Employee[]; departments: Department[]; roles: JobRole[]; paySchedule?: PayFrequency }>(
+        "/api/employees",
+      );
       setEmployees(result.employees);
       setDepartments(result.departments);
       setRoles(result.roles ?? []);
+      setPaySchedule(result.paySchedule === "weekly" ? "weekly" : "biweekly");
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load the directory.");
@@ -193,12 +198,16 @@ function DirectoryDesk() {
             {canManageHiring(access) ? (
               <Button
                 variant="secondary"
-                onClick={() => setOfferDraft(emptyOfferDraft(roles[0], departments[0]?.id ?? 1, new Date().toISOString().slice(0, 10)))}
+                onClick={() =>
+                  setOfferDraft(
+                    emptyOfferDraft(roles[0], departments[0]?.id ?? 1, new Date().toISOString().slice(0, 10), paySchedule),
+                  )
+                }
               >
                 Send offer
               </Button>
             ) : null}
-            <Button onClick={() => setDraft(blank(roles[0], departments[0]?.id ?? 1))}>
+            <Button onClick={() => setDraft(blank(roles[0], departments[0]?.id ?? 1, paySchedule))}>
               <Plus size={16} />
               Add employee
             </Button>
@@ -267,7 +276,7 @@ function DirectoryDesk() {
               </div>
               <div>
                 <dt className="text-xs text-muted">Pay schedule</dt>
-                <dd>{employee.payFrequency === "daily" ? "Daily" : "Biweekly"}</dd>
+                <dd>{payFrequencyLabel(employee.payFrequency)}</dd>
               </div>
               <div>
                 <dt className="text-xs text-muted">Access</dt>
@@ -424,8 +433,8 @@ function DirectoryDesk() {
                   value={draft.payFrequency}
                   onChange={(event) => setDraft({ ...draft, payFrequency: event.target.value as PayFrequency })}
                 >
+                  <option value="weekly">Weekly</option>
                   <option value="biweekly">Biweekly</option>
-                  <option value="daily">Daily</option>
                 </select>
               </Field>
               <Field label="Hire date">

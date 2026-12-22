@@ -4,8 +4,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { IndustrySelect } from "@/components/IndustrySelect";
+import { PayScheduleSelect } from "@/components/PayScheduleSelect";
 import { Button, Field, inputClass } from "@/components/ui";
 import type { IndustryId } from "@/lib/industries";
+import type { PayFrequency } from "@/lib/types";
 import { PLANS, planByTier, type Plan } from "@/lib/plans";
 
 const ERRORS: Record<string, string> = {
@@ -19,12 +21,14 @@ const ERRORS: Record<string, string> = {
 const PLAN_KEY = "blossom-selected-plan";
 const COMPANY_KEY = "blossom-pending-company";
 const INDUSTRY_KEY = "blossom-pending-industry";
+const SCHEDULE_KEY = "blossom-pending-schedule";
 
 export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin" | "signup" }) {
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [mode, setMode] = useState<"signin" | "signup">(initialMode);
   const [companyName, setCompanyName] = useState("");
   const [industry, setIndustry] = useState<IndustryId | "">("");
+  const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
   const [plan, setPlan] = useState<Plan | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -69,13 +73,14 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
         const created = await fetch("/api/companies", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name: companyName.trim(), industry }),
+          body: JSON.stringify({ name: companyName.trim(), industry, paySchedule }),
         }).catch(() => null);
         if (!created || !created.ok) {
           // Fall back to the "Create your company" step, pre-filled with the name.
           try {
             window.sessionStorage.setItem(COMPANY_KEY, companyName.trim());
             window.sessionStorage.setItem(INDUSTRY_KEY, industry);
+            window.sessionStorage.setItem(SCHEDULE_KEY, paySchedule);
           } catch {
             /* ignore */
           }
@@ -112,7 +117,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
           <h1 className="mt-2 font-display text-4xl text-pine-deep">{signup ? "Add your company" : "Sign in"}</h1>
           <p className="mt-3 text-sm leading-6 text-muted">
             {signup
-              ? "Enter your company name, choose the industry, and create your login. Your company gets its own private workspace and starter roles for that type of business."
+              ? "Enter your company name, choose the industry and weekly or biweekly payroll, and create your login. Your company gets its own private workspace and starter roles for that type of business."
               : "Sign in with email and password, or with Google, to open your company's workspace."}
           </p>
           {signup && plan ? (
@@ -151,6 +156,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
               </Field>
             ) : null}
             {signup ? <IndustrySelect value={industry} onChange={setIndustry} required={companyName.trim() !== ""} /> : null}
+            {signup ? <PayScheduleSelect value={paySchedule} onChange={setPaySchedule} required={companyName.trim() !== ""} /> : null}
             {signup ? (
               <Field label="Your name">
                 <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" required />

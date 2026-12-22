@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { api, money } from "@/lib/api";
 import { INDUSTRIES, type IndustryId } from "@/lib/industries";
-import type { Department, JobRole } from "@/lib/types";
+import { payFrequencyLabel } from "@/lib/pay-schedule";
+import type { Department, JobRole, PayFrequency } from "@/lib/types";
 import { ManagerOnly } from "@/components/AccessProvider";
 import { IndustrySelect } from "@/components/IndustrySelect";
+import { PayScheduleSelect } from "@/components/PayScheduleSelect";
 import { Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
 type CompanyProfile = {
@@ -14,6 +16,7 @@ type CompanyProfile = {
   name: string;
   industry: IndustryId;
   industryLabel: string;
+  paySchedule: PayFrequency;
 };
 
 type RoleDraft = {
@@ -35,6 +38,7 @@ function CompanyDesk() {
   const [company, setCompany] = useState<CompanyProfile | null>(null);
   const [name, setName] = useState("");
   const [industry, setIndustry] = useState<IndustryId | "">("");
+  const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
   const [roles, setRoles] = useState<JobRole[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [draft, setDraft] = useState<RoleDraft | null>(null);
@@ -52,6 +56,7 @@ function CompanyDesk() {
       setCompany(profile.company);
       setName(profile.company.name);
       setIndustry(profile.company.industry);
+      setPaySchedule(profile.company.paySchedule === "weekly" ? "weekly" : "biweekly");
       setRoles(roleResult.roles);
       setDepartments(departmentResult.departments);
       setError("");
@@ -73,10 +78,10 @@ function CompanyDesk() {
     try {
       const result = await api<{ company: CompanyProfile }>("/api/company", {
         method: "PATCH",
-        body: JSON.stringify({ name, industry }),
+        body: JSON.stringify({ name, industry, paySchedule }),
       });
       setCompany(result.company);
-      setNotice("Company details saved. Starter roles for a newly chosen industry are added without removing roles you already use.");
+      setNotice("Company details saved. Starter roles for a newly chosen industry are added without removing roles you already use. Existing payroll history stays in place if you change the pay schedule.");
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save company details.");
@@ -125,7 +130,7 @@ function CompanyDesk() {
       <PageHeader
         eyebrow="Company"
         title="Company and roles"
-        description="Choose the industry for this company and keep the job roles you assign to employees, schedules, and payroll."
+        description="Choose the industry, weekly or biweekly payroll, and the job roles you assign to employees, schedules, and payroll."
       />
       <ErrorBanner message={error} />
       {notice ? <p className="mb-4 rounded-3xl border border-line bg-card p-4 text-sm leading-6">{notice}</p> : null}
@@ -142,9 +147,12 @@ function CompanyDesk() {
           <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} maxLength={80} />
         </Field>
         <IndustrySelect value={industry} onChange={setIndustry} />
+        <PayScheduleSelect value={paySchedule} onChange={setPaySchedule} />
         {company ? (
           <p className="text-sm text-muted">
             Current industry: {INDUSTRIES.find((item) => item.id === company.industry)?.label ?? company.industryLabel}
+            {" · "}
+            Current payroll: {payFrequencyLabel(company.paySchedule)}
           </p>
         ) : null}
         <Button type="submit" disabled={saving}>

@@ -11,6 +11,7 @@ import {
   scheduledHoursByEmployee,
   weeksInRange,
 } from "@/lib/labor";
+import { asPayFrequency } from "@/lib/pay-schedule";
 import { getCompanyProfile, listDepartments, listEmployees, listShifts, listTimesheets } from "@/lib/queries";
 import { HttpError, jsonError } from "@/lib/validate";
 
@@ -25,19 +26,19 @@ export async function GET(request: Request) {
     const anchor = url.searchParams.get("date") ?? businessToday();
     if (!isIsoDate(anchor)) throw new HttpError(400, "Date is invalid.");
 
+    const company = await getCompanyProfile(manager.companyId);
     let start: string;
     let end: string;
     if (range === "week") {
       start = startOfWeek(anchor);
       end = addDays(start, 6);
     } else if (range === "period") {
-      ({ start, end } = payPeriodFor(anchor));
+      ({ start, end } = payPeriodFor(anchor, asPayFrequency(company.pay_schedule)));
     } else {
       throw new HttpError(400, "Range must be week or period.");
     }
 
-    const [company, departments, employees, shifts, timesheets] = await Promise.all([
-      getCompanyProfile(manager.companyId),
+    const [departments, employees, shifts, timesheets] = await Promise.all([
       listDepartments(manager.companyId),
       listEmployees(manager.companyId),
       listShifts(manager.companyId, start, end),

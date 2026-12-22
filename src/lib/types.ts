@@ -1,6 +1,6 @@
 export type EmployeeStatus = "active" | "on_leave" | "inactive";
 export type TimesheetStatus = "pending" | "approved" | "flagged";
-export type PayFrequency = "biweekly" | "daily";
+export type PayFrequency = "weekly" | "biweekly";
 export type AccessLevel = "manager" | "staff";
 
 export type Promotion = {
