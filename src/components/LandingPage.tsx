@@ -5,30 +5,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatPlanPrice, PLANS } from "@/lib/plans";
 import { PublicFooter } from "@/components/PublicFooter";
-
-const FEATURES = [
-  { title: "Geofenced time clock", detail: "Clock-in, clock-out, meals, and breaks with worksite location checks." },
-  { title: "Scheduling", detail: "Weekly shifts, coverage, and optional shift swap and drop for the team." },
-  { title: "Offer letters", detail: "Send branded offers and collect onboarding details before the first day." },
-  { title: "Handbooks", detail: "Share policies and keep acknowledgments with the employee record." },
-  { title: "Pay stubs and W-2s", detail: "Printable stubs, year-to-date totals, and CPA export files." },
-  { title: "Same-day setup", detail: "Create the company, add staff, and run payroll without a sales call." },
-];
-
-const FAQS = [
-  {
-    q: "What does Blossom calculate?",
-    a: "Blossom calculates federal, state, Social Security, and Medicare withholding. The business remains responsible for filing and paying payroll taxes.",
-  },
-  {
-    q: "Are there setup fees or a long-term contract?",
-    a: "No. Plans are billed monthly, with no setup fee and no long-term contract.",
-  },
-  {
-    q: "Can employees clock in from a phone?",
-    a: "Yes. The same web app works in the browser and can be installed on Android, iPhone, or iPad.",
-  },
-];
+import { LANDING_FAQS, LANDING_FEATURES } from "@/lib/landing-content";
+import { planPosTotals } from "@/lib/pos-public";
 
 function planForTeam(size: number) {
   if (size <= 15) return PLANS[0];
@@ -58,7 +36,7 @@ export function LandingPage() {
   );
 
   return (
-    <main className="min-h-screen bg-paper">
+    <main className="min-h-screen overflow-x-hidden bg-paper">
       <header className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <Link href="/" className="flex items-center gap-3">
           <Image src="/blossom-logo.jpg" alt="Cherry blossom tree logo for Blossom Payroll" width={56} height={56} className="h-14 w-14 rounded-2xl object-cover" priority />
@@ -67,10 +45,13 @@ export function LandingPage() {
             <span className="block font-display text-2xl leading-none text-pine-deep">Payroll</span>
           </span>
         </Link>
-        <nav className="grid grid-cols-3 gap-2 sm:flex sm:items-center">
+        <nav className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <a href="#pricing" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Plans &amp; pricing
           </a>
+          <Link href="/pos" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+            POS add-on
+          </Link>
           <Link href="/signin" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Sign in
           </Link>
@@ -96,6 +77,9 @@ export function LandingPage() {
                 <a href="#calculator" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
                   See your savings
                 </a>
+                <Link href="/pos" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
+                  POS add-on
+                </Link>
               </div>
             </div>
             <div className="grid place-items-center">
@@ -171,10 +155,34 @@ export function LandingPage() {
         </div>
       </section>
 
+      <section id="pos" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
+        <h2 className="font-display text-3xl text-pine-deep">Blossom POS add-on</h2>
+        <p className="mt-3 max-w-3xl text-sm leading-6 text-muted">
+          Add a register, profit and loss, and daily restock for $100/month on top of a payroll plan. Cash sales can be recorded in the register. Card payments require Stripe setup.
+        </p>
+        <div className="mt-5 grid gap-4 md:grid-cols-3">
+          {planPosTotals().map((row) => (
+            <article key={row.tier} className="rounded-3xl border border-line bg-white p-6">
+              <h3 className="font-display text-2xl text-pine-deep">{row.name} + POS</h3>
+              <p className="mt-2 font-display text-4xl text-pine-deep">
+                {row.totalLabel}
+                <span className="text-base text-muted"> / month</span>
+              </p>
+              <p className="mt-3 text-sm text-muted">
+                {row.payrollLabel} payroll + $100 POS
+              </p>
+            </article>
+          ))}
+        </div>
+        <Link href="/pos" className="mt-6 inline-flex min-h-12 items-center rounded-full bg-pine px-5 text-sm font-semibold text-white">
+          See Blossom POS
+        </Link>
+      </section>
+
       <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">Everything included</h2>
         <div className="mt-5 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((feature) => (
+          {LANDING_FEATURES.map((feature) => (
             <article key={feature.title} className="rounded-3xl border border-line bg-white p-5">
               <h3 className="font-display text-2xl text-pine-deep">{feature.title}</h3>
               <p className="mt-2 text-sm leading-6 text-muted">{feature.detail}</p>
@@ -186,7 +194,7 @@ export function LandingPage() {
       <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">FAQ</h2>
         <div className="mt-4 grid gap-3">
-          {FAQS.map((item) => (
+          {LANDING_FAQS.map((item) => (
             <article key={item.q} className="rounded-3xl border border-line bg-white p-5">
               <h3 className="font-medium">{item.q}</h3>
               <p className="mt-2 text-sm leading-6 text-muted">{item.a}</p>

@@ -1,9 +1,18 @@
+import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { BillingDesk } from "@/components/BillingDesk";
 import { requireOwner } from "@/lib/access";
+import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Billing",
+  description: "Manage the Blossom Payroll subscription and optional POS add-on for this company.",
+  path: "/billing",
+  index: false,
+});
 
 async function incomingRequest(): Promise<Request> {
   const headerList = await headers();

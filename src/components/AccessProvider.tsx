@@ -33,6 +33,7 @@ const AccessContext = createContext<Access | null>(null);
 function isPublicPath(pathname: string): boolean {
   return (
     pathname === "/" ||
+    pathname === "/pos" ||
     pathname === "/signin" ||
     pathname === "/signup" ||
     pathname === "/verify" ||

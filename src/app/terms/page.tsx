@@ -1,5 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicFooter } from "@/components/PublicFooter";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Terms of Service",
+  description:
+    "Terms of Service for Blossom Payroll and the optional Blossom POS add-on, including employer license, payroll responsibilities, merchant of record duties, and monthly billing.",
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (
