@@ -2,10 +2,16 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { IndustrySelect } from "@/components/IndustrySelect";
 import { PayScheduleSelect } from "@/components/PayScheduleSelect";
-import { Button, Field, inputClass } from "@/components/ui";
+import { AuthErrorAlert, Button, Field, FieldError, controlClass } from "@/components/ui";
+import {
+  firstFieldErrorKey,
+  firstFieldErrorMessage,
+  passwordLengthHint,
+  validateAuthForm,
+} from "@/lib/auth-form";
 import type { IndustryId } from "@/lib/industries";
 import type { PayFrequency } from "@/lib/types";
 import { PLANS, planByTier, type Plan } from "@/lib/plans";
@@ -23,6 +29,10 @@ const COMPANY_KEY = "blossom-pending-company";
 const INDUSTRY_KEY = "blossom-pending-industry";
 const SCHEDULE_KEY = "blossom-pending-schedule";
 
+function scrollIntoCenter(target: HTMLElement | null | undefined) {
+  target?.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
 export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin" | "signup" }) {
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [mode, setMode] = useState<"signin" | "signup">(initialMode);
@@ -35,6 +45,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [needs2fa, setNeeds2fa] = useState(false);
   const [twoFactorCode, setTwoFactorCode] = useState("");
@@ -46,10 +57,13 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
   const [radiusMeters, setRadiusMeters] = useState("150");
   const [timezone, setTimezone] = useState("America/Chicago");
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const fieldNodes = useRef<Record<string, HTMLElement | null>>({});
+  const bannerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    setError(ERRORS[params.get("error") ?? ""] ?? "");
+    const urlError = ERRORS[params.get("error") ?? ""] ?? "";
+    setError(urlError);
     const fromUrl = params.get("plan");
     let stored: string | null = null;
     try {
@@ -63,16 +77,47 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
       .then((response) => response.json())
       .then((data: { googleConfigured?: boolean }) => setConfigured(Boolean(data.googleConfigured)))
       .catch(() => setConfigured(false));
+    if (urlError) {
+      window.requestAnimationFrame(() => scrollIntoCenter(bannerRef.current));
+    }
   }, []);
 
+  function clearFieldError(field: string) {
+    setFieldErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }
+
+  function showFormError(message: string, field?: string) {
+    setError(message);
+    window.requestAnimationFrame(() => {
+      scrollIntoCenter((field ? fieldNodes.current[field] : null) ?? bannerRef.current);
+    });
+  }
+
   async function submit() {
-    setSaving(true);
     setError("");
     setNotice("");
+    const nextErrors = validateAuthForm({
+      signup: mode === "signup",
+      companyName,
+      industry,
+      name,
+      email,
+      password,
+      termsAccepted,
+    });
+    setFieldErrors(nextErrors);
+    const firstInvalid = firstFieldErrorKey(nextErrors);
+    if (firstInvalid) {
+      showFormError(firstFieldErrorMessage(nextErrors), firstInvalid);
+      return;
+    }
+    setSaving(true);
     try {
-      if (mode === "signup" && !termsAccepted) {
-        throw new Error("Agree to the Terms of Service and Privacy Policy to continue.");
-      }
       const response = await fetch(mode === "signup" ? "/api/auth/signup" : "/api/auth/signin", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -107,7 +152,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
         setAwaitingVerification(true);
       }
       if (mode === "signup" && companyName.trim()) {
-        if (!industry) throw new Error("Choose the company industry.");
+        if (!industry) throw new Error("Please choose your company's industry.");
         // Create the company right away so the employer lands in their own workspace.
         const created = await fetch("/api/companies", {
           method: "POST",
@@ -136,6 +181,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
       }
       if (data.verificationRequired) {
         setSaving(false);
+        window.requestAnimationFrame(() => scrollIntoCenter(bannerRef.current));
         return;
       }
       const me = await fetch("/api/me").then((response) => response.json().catch(() => ({}))) as {
@@ -145,13 +191,14 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
       };
       window.location.href = me.superAdmin ? "/admin" : me.companyId && !me.billingActive ? "/billing" : "/";
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not sign in.");
+      showFormError(err instanceof Error ? err.message : "Could not sign in.");
     } finally {
       setSaving(false);
     }
   }
 
   const signup = mode === "signup";
+  const passwordHint = passwordLengthHint(password);
 
   return (
     <main className="grid min-h-screen place-items-center bg-paper px-4 py-10">
@@ -187,10 +234,9 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
               .
             </p>
           ) : null}
-          {error ? <p className="mt-4 text-sm text-alert">{error}</p> : null}
-          {notice ? <p className="mt-4 text-sm leading-6 text-muted">{notice}</p> : null}
           <form
             className="mt-5 grid gap-3"
+            noValidate
             onSubmit={(event) => {
               event.preventDefault();
               void submit();
@@ -199,7 +245,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
             {signup ? (
               <Field label="Company name">
                 <input
-                  className={inputClass}
+                  className={controlClass()}
                   value={companyName}
                   onChange={(event) => setCompanyName(event.target.value)}
                   autoComplete="organization"
@@ -208,74 +254,137 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
                 />
               </Field>
             ) : null}
-            {signup ? <IndustrySelect value={industry} onChange={setIndustry} required={companyName.trim() !== ""} /> : null}
+            {signup ? (
+              <div ref={(node) => { fieldNodes.current.industry = node; }}>
+                <IndustrySelect
+                  value={industry}
+                  onChange={(value) => {
+                    setIndustry(value);
+                    clearFieldError("industry");
+                  }}
+                  required={companyName.trim() !== ""}
+                  invalid={Boolean(fieldErrors.industry)}
+                  error={fieldErrors.industry}
+                />
+              </div>
+            ) : null}
             {signup ? <PayScheduleSelect value={paySchedule} onChange={setPaySchedule} required={companyName.trim() !== ""} /> : null}
             {signup ? (
               <>
                 <Field label="Worksite address">
-                  <input className={inputClass} value={address} onChange={(event) => setAddress(event.target.value)} />
+                  <input className={controlClass()} value={address} onChange={(event) => setAddress(event.target.value)} />
                 </Field>
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Latitude">
-                    <input className={inputClass} value={latitude} onChange={(event) => setLatitude(event.target.value)} />
+                    <input className={controlClass()} value={latitude} onChange={(event) => setLatitude(event.target.value)} />
                   </Field>
                   <Field label="Longitude">
-                    <input className={inputClass} value={longitude} onChange={(event) => setLongitude(event.target.value)} />
+                    <input className={controlClass()} value={longitude} onChange={(event) => setLongitude(event.target.value)} />
                   </Field>
                 </div>
                 <Field label="Perimeter radius (meters)">
-                  <input className={inputClass} value={radiusMeters} onChange={(event) => setRadiusMeters(event.target.value)} />
+                  <input className={controlClass()} value={radiusMeters} onChange={(event) => setRadiusMeters(event.target.value)} />
                 </Field>
                 <Field label="Company timezone">
-                  <input className={inputClass} value={timezone} onChange={(event) => setTimezone(event.target.value)} />
+                  <input className={controlClass()} value={timezone} onChange={(event) => setTimezone(event.target.value)} />
                 </Field>
               </>
             ) : null}
             {needs2fa ? (
               <Field label="Two-factor code">
-                <input className={inputClass} value={twoFactorCode} onChange={(event) => setTwoFactorCode(event.target.value)} />
+                <input className={controlClass()} value={twoFactorCode} onChange={(event) => setTwoFactorCode(event.target.value)} />
               </Field>
             ) : null}
             {previewCode ? <p className="text-sm text-muted">Email is not configured. Use code {previewCode}.</p> : null}
             {signup ? (
-              <Field label="Your name">
-                <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" required />
-              </Field>
+              <div ref={(node) => { fieldNodes.current.name = node; }}>
+                <Field label="Your name">
+                  <input
+                    className={controlClass(Boolean(fieldErrors.name))}
+                    value={name}
+                    onChange={(event) => {
+                      setName(event.target.value);
+                      clearFieldError("name");
+                    }}
+                    autoComplete="name"
+                    required
+                    aria-invalid={Boolean(fieldErrors.name)}
+                  />
+                  <FieldError message={fieldErrors.name} />
+                </Field>
+              </div>
             ) : null}
-            <Field label={signup ? "Login email" : "Email"}>
-              <input className={inputClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required />
-            </Field>
-            <Field label={signup ? "Create a password" : "Password"}>
-              <input
-                className={inputClass}
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete={signup ? "new-password" : "current-password"}
-                required
-              />
-            </Field>
+            <div ref={(node) => { fieldNodes.current.email = node; }}>
+              <Field label={signup ? "Login email" : "Email"}>
+                <input
+                  className={controlClass(Boolean(fieldErrors.email))}
+                  type="email"
+                  value={email}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    clearFieldError("email");
+                  }}
+                  autoComplete="email"
+                  required
+                  aria-invalid={Boolean(fieldErrors.email)}
+                />
+                <FieldError message={fieldErrors.email} />
+              </Field>
+            </div>
+            <div ref={(node) => { fieldNodes.current.password = node; }}>
+              <Field label={signup ? "Create a password" : "Password"}>
+                <input
+                  className={controlClass(Boolean(fieldErrors.password))}
+                  type="password"
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    clearFieldError("password");
+                  }}
+                  autoComplete={signup ? "new-password" : "current-password"}
+                  required
+                  aria-invalid={Boolean(fieldErrors.password)}
+                />
+                <FieldError message={fieldErrors.password} />
+              </Field>
+            </div>
+            {signup ? (
+              <p className={`text-xs font-medium ${passwordHint.ok ? "text-green-600" : "text-red-600"}`}>
+                {passwordHint.text}
+              </p>
+            ) : null}
             {signup ? (
               <p className="text-xs text-muted">
                 Use at least 10 characters. Joining a company as an employee? Leave the company name blank and use the email on your invite.
               </p>
             ) : null}
             {signup ? (
-              <label className="flex items-start gap-3 text-sm leading-6">
-                <input
-                  type="checkbox"
-                  className="mt-1"
-                  checked={termsAccepted}
-                  onChange={(event) => setTermsAccepted(event.target.checked)}
-                />
-                <span>
-                  I agree to the{" "}
-                  <Link href="/terms" className="text-pine underline" target="_blank">Terms of Service</Link>
-                  {" "}and{" "}
-                  <Link href="/privacy" className="text-pine underline" target="_blank">Privacy Policy</Link>
-                </span>
-              </label>
+              <div ref={(node) => { fieldNodes.current.termsAccepted = node; }}>
+                <label className={`flex items-start gap-3 text-sm leading-6 ${fieldErrors.termsAccepted ? "rounded-xl border border-red-500 p-3 ring-1 ring-red-500" : ""}`}>
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={termsAccepted}
+                    aria-invalid={Boolean(fieldErrors.termsAccepted)}
+                    onChange={(event) => {
+                      setTermsAccepted(event.target.checked);
+                      clearFieldError("termsAccepted");
+                    }}
+                  />
+                  <span>
+                    I agree to the{" "}
+                    <Link href="/terms" className="text-pine underline" target="_blank">Terms of Service</Link>
+                    {" "}and{" "}
+                    <Link href="/privacy" className="text-pine underline" target="_blank">Privacy Policy</Link>
+                  </span>
+                </label>
+                <FieldError message={fieldErrors.termsAccepted} />
+              </div>
             ) : null}
+            <div ref={bannerRef} className="grid gap-3">
+              {error ? <AuthErrorAlert message={error} /> : null}
+              {notice ? <p className="rounded-xl border border-line bg-paper px-4 py-3 text-sm leading-6 text-ink">{notice}</p> : null}
+            </div>
             {awaitingVerification ? (
               <Button
                 type="button"
@@ -300,7 +409,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
                       if (!response.ok) throw new Error(data.error || "Could not verify that code.");
                       window.location.href = "/";
                     })
-                    .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not verify that code."));
+                    .catch((err: unknown) => showFormError(err instanceof Error ? err.message : "Could not verify that code."));
                 }}
               >
                 Verify code
@@ -342,6 +451,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
               setMode(signup ? "signin" : "signup");
               setError("");
               setNotice("");
+              setFieldErrors({});
             }}
           >
             {signup ? "Already have an account? Sign in" : "New company? Add your company"}
@@ -358,7 +468,11 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
             onClick={(event) => {
               if (signup && !termsAccepted) {
                 event.preventDefault();
-                setError("Agree to the Terms of Service and Privacy Policy to continue.");
+                setFieldErrors((current) => ({
+                  ...current,
+                  termsAccepted: "Please agree to the Terms of Service and Privacy Policy to continue.",
+                }));
+                showFormError("Please agree to the Terms of Service and Privacy Policy to continue.", "termsAccepted");
                 return;
               }
               if (signup && termsAccepted) {

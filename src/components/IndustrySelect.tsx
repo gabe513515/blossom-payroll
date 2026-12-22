@@ -1,24 +1,29 @@
 "use client";
 
 import { INDUSTRIES, type IndustryId } from "@/lib/industries";
-import { Field, inputClass } from "@/components/ui";
+import { Field, FieldError, controlClass } from "@/components/ui";
 
 export function IndustrySelect({
   value,
   onChange,
   required = true,
+  invalid = false,
+  error,
 }: {
   value: IndustryId | "";
   onChange: (value: IndustryId | "") => void;
   required?: boolean;
+  invalid?: boolean;
+  error?: string;
 }) {
   const selected = INDUSTRIES.find((industry) => industry.id === value);
   return (
     <Field label="Industry">
       <select
-        className={inputClass}
+        className={controlClass(invalid)}
         value={value}
         required={required}
+        aria-invalid={invalid}
         onChange={(event) => onChange(event.target.value as IndustryId | "")}
       >
         <option value="">Choose the type of company</option>
@@ -29,6 +34,7 @@ export function IndustrySelect({
         ))}
       </select>
       {selected ? <span className="text-xs leading-5 text-muted">{selected.summary}</span> : null}
+      <FieldError message={error} />
     </Field>
   );
 }
