@@ -1,19 +1,28 @@
 import { sql } from "./db";
+import { industryById, type IndustryId } from "./industries";
 
-const DEFAULT_DEPARTMENTS = [
-  ["Management", "#1a6fe0", 1],
-  ["Front of House", "#e2558a", 2],
-  ["Kitchen", "#2f8fd6", 3],
-  ["Bar", "#5b6fe8", 4],
-] as const;
-
-const DEFAULT_BENEFITS = [
+const SHARED_BENEFITS = [
   ["Medical", "Health", "The company pays the employee premium for the medical plan.", "Coverage starts on the first of the month after 60 days.", "Employee premium paid by the company"],
   ["Dental and vision", "Health", "Preventive dental and an annual vision exam.", "Cleanings twice a year and one vision exam.", "100% of the employee premium"],
   ["Paid time off", "Time off", "PTO accrues after 90 days and can be used for vacation or sick time.", "Requests go through the schedule at least 14 days ahead, except sick call-outs.", "Paid at the regular rate"],
-  ["Shift meal", "Workplace", "One meal on every shift of six hours or more.", "The meal is taken on the unpaid break or after clock-out.", "One staff meal per qualifying shift"],
   ["401(k)", "Retirement", "Contribute any amount and the company adds 3% of eligible wages.", "If the employee contributes, the company adds 3%. A 0% election gets no company contribution.", "Additional 3% when the employee contributes"],
   ["Paid sick time", "Time off", "Sick time is paid from the PTO balance when one is available.", "Call out under the attendance policy.", "Paid from accrued PTO"],
+] as const;
+
+const RESTAURANT_BENEFIT = [
+  "Shift meal",
+  "Workplace",
+  "One meal on every shift of six hours or more.",
+  "The meal is taken on the unpaid break or after clock-out.",
+  "One staff meal per qualifying shift",
+] as const;
+
+const WORKPLACE_BENEFIT = [
+  "Workplace support",
+  "Workplace",
+  "The company provides the tools, supplies, and break time needed for the role.",
+  "Ask a manager if you need equipment, uniforms, or a schedule change.",
+  "Role supplies provided by the company",
 ] as const;
 
 export async function createCompany(
@@ -21,10 +30,12 @@ export async function createCompany(
   sub: string,
   email: string,
   owner: "self" | "invite",
-): Promise<{ id: number; name: string }> {
-  const inserted = await sql<{ id: number; name: string }>(
-    "insert into companies (name) values ($1) returning id, name",
-    [name],
+  industry: IndustryId,
+): Promise<{ id: number; name: string; industry: IndustryId }> {
+  const setup = industryById(industry);
+  const inserted = await sql<{ id: number; name: string; industry: string }>(
+    "insert into companies (name, industry) values ($1, $2) returning id, name, industry",
+    [name, setup.id],
   );
   const company = inserted[0];
   if (owner === "self") {
@@ -49,14 +60,32 @@ export async function createCompany(
     [company.id, sub],
   );
 
-  for (const [department, color, sortOrder] of DEFAULT_DEPARTMENTS) {
+  for (const department of setup.departments) {
     await sql(
       "insert into departments (company_id, name, color, sort_order) values ($1, $2, $3, $4)",
-      [company.id, department, color, sortOrder],
+      [company.id, department.name, department.color, department.sortOrder],
     );
   }
 
-  for (const [benefit, category, summary, details, employerPaid] of DEFAULT_BENEFITS) {
+  const departments = await sql<{ id: number; name: string }>(
+    "select id, name from departments where company_id = $1",
+    [company.id],
+  );
+  const departmentIds = new Map(departments.map((department) => [department.name, department.id]));
+  for (const role of setup.roles) {
+    await sql(
+      `insert into job_roles (company_id, name, department_id, default_pay_rate)
+       values ($1, $2, $3, $4)
+       on conflict (company_id, name) do nothing`,
+      [company.id, role.name, departmentIds.get(role.department) ?? departments[0]?.id ?? null, role.defaultPayRate],
+    );
+  }
+
+  const benefits = [
+    ...SHARED_BENEFITS,
+    setup.id === "restaurant" ? RESTAURANT_BENEFIT : WORKPLACE_BENEFIT,
+  ];
+  for (const [benefit, category, summary, details, employerPaid] of benefits) {
     await sql(
       `insert into benefits (company_id, name, category, summary, details, employer_paid)
        values ($1, $2, $3, $4, $5, $6)`,
@@ -72,9 +101,9 @@ export async function createCompany(
       "Employee Handbook",
       "Handbook",
       "Hours, attendance, pay, and who to call.",
-      `${name} uses Blossom Payroll Services for scheduling, timesheets, payroll, pay stubs, W-2s, benefits, and HR. Staff see their own records. The company admin controls pay, timesheets, and payroll.`,
+      `${name} uses Blossom Payroll Services for scheduling, timesheets, payroll, pay stubs, W-2s, benefits, and HR. Staff see their own records. The company admin controls pay, timesheets, payroll, and job roles.`,
     ],
   );
 
-  return company;
+  return { id: company.id, name: company.name, industry: setup.id };
 }

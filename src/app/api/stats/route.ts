@@ -2,6 +2,7 @@ import { requireManager } from "@/lib/access";
 import { businessToday, addDays, isIsoDate, payPeriodFor, startOfWeek, weekDays } from "@/lib/dates";
 import {
   actualHoursByEmployee,
+  coverageRulesFor,
   findCoverageGaps,
   laborCostForWeek,
   overtimeFromHours,
@@ -10,7 +11,7 @@ import {
   scheduledHoursByEmployee,
   weeksInRange,
 } from "@/lib/labor";
-import { listEmployees, listShifts, listTimesheets } from "@/lib/queries";
+import { getCompanyProfile, listDepartments, listEmployees, listShifts, listTimesheets } from "@/lib/queries";
 import { HttpError, jsonError } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +36,9 @@ export async function GET(request: Request) {
       throw new HttpError(400, "Range must be week or period.");
     }
 
-    const [employees, shifts, timesheets] = await Promise.all([
+    const [company, departments, employees, shifts, timesheets] = await Promise.all([
+      getCompanyProfile(manager.companyId),
+      listDepartments(manager.companyId),
       listEmployees(manager.companyId),
       listShifts(manager.companyId, start, end),
       listTimesheets(manager.companyId, start, end),
@@ -164,7 +167,7 @@ export async function GET(request: Request) {
         scheduledHoursByEmployee(shifts.filter((shift) => shift.date >= startOfWeek(anchor) && shift.date <= addDays(startOfWeek(anchor), 6))),
         "scheduled",
       ),
-      gaps: findCoverageGaps(weekForGaps, gapDays).slice(0, 8),
+      gaps: findCoverageGaps(weekForGaps, gapDays, coverageRulesFor(company.industry, departments)).slice(0, 8),
     });
   } catch (error) {
     return jsonError(error);

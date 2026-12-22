@@ -2,6 +2,7 @@ import { paidHours } from "./dates";
 import { sql } from "./db";
 import { roundHours, roundMoney } from "./labor";
 import type { Department, Employee, Policy, Shift, Timesheet } from "./types";
+import { ensureCompanyRoles } from "./roles";
 
 type DepartmentRow = {
   id: number;
@@ -15,6 +16,7 @@ type EmployeeRow = {
   first_name: string;
   last_name: string;
   role: string;
+  role_id: number | null;
   department_id: number;
   department_name: string;
   department_color: string;
@@ -91,6 +93,7 @@ export function mapEmployee(row: EmployeeRow): Employee {
     firstName: row.first_name,
     lastName: row.last_name,
     role: row.role,
+    roleId: row.role_id == null ? null : Number(row.role_id),
     departmentId: row.department_id,
     departmentName: row.department_name,
     departmentColor: row.department_color,
@@ -170,7 +173,7 @@ export function mapPolicy(row: PolicyRow): Policy {
 }
 
 const employeeSelect = `
-  select e.id, e.first_name, e.last_name, e.role, e.department_id,
+  select e.id, e.first_name, e.last_name, e.role, e.role_id, e.department_id,
          d.name as department_name, d.color as department_color,
          e.pay_rate, e.withholding_rate, e.retirement_rate, e.pay_frequency, e.access_level, e.app_role, e.phone, e.email, e.hire_date::text as hire_date, e.status,
          e.bank_routing, e.bank_account, e.bank_account_type
@@ -207,6 +210,7 @@ export async function listDepartments(companyId: number): Promise<Department[]> 
 }
 
 export async function listEmployees(companyId: number): Promise<Employee[]> {
+  await ensureCompanyRoles(companyId);
   const rows = await sql<EmployeeRow>(
     `${employeeSelect} where e.company_id = $1 order by d.sort_order, e.last_name, e.first_name`,
     [companyId],
@@ -215,8 +219,18 @@ export async function listEmployees(companyId: number): Promise<Employee[]> {
 }
 
 export async function getEmployee(companyId: number, id: number): Promise<Employee | null> {
+  await ensureCompanyRoles(companyId);
   const rows = await sql<EmployeeRow>(`${employeeSelect} where e.company_id = $1 and e.id = $2`, [companyId, id]);
   return rows[0] ? mapEmployee(rows[0]) : null;
+}
+
+export async function getCompanyProfile(companyId: number): Promise<{ id: number; name: string; industry: string }> {
+  const rows = await sql<{ id: number; name: string; industry: string }>(
+    "select id, name, industry from companies where id = $1",
+    [companyId],
+  );
+  if (!rows[0]) throw new Error("Company was not found.");
+  return rows[0];
 }
 
 export async function listShifts(companyId: number, start: string, end: string): Promise<Shift[]> {

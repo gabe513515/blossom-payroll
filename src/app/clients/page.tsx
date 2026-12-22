@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { ManagerOnly, useAccess } from "@/components/AccessProvider";
+import { IndustrySelect } from "@/components/IndustrySelect";
 import { Button, ErrorBanner, Field, inputClass, PageHeader } from "@/components/ui";
+import type { IndustryId } from "@/lib/industries";
 
 export default function ClientsPage() {
   const access = useAccess();
@@ -15,6 +17,7 @@ function ClientsDesk() {
   const access = useAccess();
   const [companies, setCompanies] = useState<Array<{ id: number; name: string }>>([]);
   const [name, setName] = useState("");
+  const [industry, setIndustry] = useState<IndustryId | "">("");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -48,14 +51,16 @@ function ClientsDesk() {
   async function createClient() {
     setSaving(true);
     try {
+      if (!industry) throw new Error("Choose the company industry.");
       const result = await api<{ company: { name: string }; ownerEmail: string }>("/api/companies", {
         method: "POST",
-        body: JSON.stringify({ name, ownerEmail }),
+        body: JSON.stringify({ name, ownerEmail, industry }),
       });
       setNotice(
         `Invite ready for ${result.ownerEmail}. ${result.company.name} keeps ownership. Blossom stays linked as the payroll specialist. They sign in with email and password, or with Google. Confirm the password account before that email opens the company.`,
       );
       setName("");
+      setIndustry("");
       setOwnerEmail("");
       await load();
     } catch (err) {
@@ -101,6 +106,7 @@ function ClientsDesk() {
         <Field label="Company name">
           <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} />
         </Field>
+        <IndustrySelect value={industry} onChange={setIndustry} />
         <Field label="Company owner email">
           <input className={inputClass} type="email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} />
         </Field>

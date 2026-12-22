@@ -2,6 +2,7 @@ import { discardUnconfirmedPasswordAccounts } from "@/lib/accounts";
 import { hideEmployeePay, requireCompany, requireManager, runsPayroll, viewerJson } from "@/lib/access";
 import { sql } from "@/lib/db";
 import { getEmployee, listDepartments, listEmployees } from "@/lib/queries";
+import { listJobRoles, resolveAssignedRole } from "@/lib/roles";
 import {
   accessLevel,
   asRecord,
@@ -22,14 +23,23 @@ export async function GET(request: Request) {
   try {
     const viewer = await requireCompany(request);
     if (viewer instanceof Response) return viewer;
-    const [employees, departments] = await Promise.all([listEmployees(viewer.companyId), listDepartments(viewer.companyId)]);
-    if (runsPayroll(viewer.role)) return viewerJson({ employees, departments });
+    const [employees, departments, roles] = await Promise.all([
+      listEmployees(viewer.companyId),
+      listDepartments(viewer.companyId),
+      listJobRoles(viewer.companyId),
+    ]);
+    if (runsPayroll(viewer.role)) return viewerJson({ employees, departments, roles });
     if (viewer.role === "manager") {
-      return viewerJson({ employees: employees.map(hideEmployeePay), departments });
+      return viewerJson({
+        employees: employees.map(hideEmployeePay),
+        departments,
+        roles: roles.map((role) => ({ ...role, defaultPayRate: 0 })),
+      });
     }
     return viewerJson({
       employees: employees.filter((employee) => employee.id === viewer.employeeId),
       departments,
+      roles: roles.map((role) => ({ ...role, defaultPayRate: 0 })),
     });
   } catch (error) {
     return jsonError(error);
@@ -41,7 +51,8 @@ export async function POST(request: Request) {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
     const body = asRecord(await request.json());
-    const departmentId = requiredId(body.departmentId, "Department");
+    const assignedRole = await resolveAssignedRole(manager.companyId, body.roleId, body.role);
+    const departmentId = requiredId(body.departmentId ?? assignedRole.departmentId, "Department");
     const departments = await listDepartments(manager.companyId);
     if (!departments.some((department) => department.id === departmentId)) {
       throw new HttpError(400, "Department was not found.");
@@ -58,14 +69,15 @@ export async function POST(request: Request) {
 
     const inserted = await sql<{ id: number }>(
       `insert into employees
-        (company_id, first_name, last_name, role, department_id, pay_rate, withholding_rate, retirement_rate, pay_frequency, access_level, app_role, phone, email, hire_date, status)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+        (company_id, first_name, last_name, role, role_id, department_id, pay_rate, withholding_rate, retirement_rate, pay_frequency, access_level, app_role, phone, email, hire_date, status)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
        returning id`,
       [
         manager.companyId,
         requiredString(body.firstName, "First name", 60),
         requiredString(body.lastName, "Last name", 60),
-        requiredString(body.role, "Role", 80),
+        assignedRole.name,
+        assignedRole.id,
         departmentId,
         payRate,
         withholdingRate,

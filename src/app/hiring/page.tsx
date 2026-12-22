@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { api, money } from "@/lib/api";
-import type { Candidate, Department, JobOpening, OnboardingTask } from "@/lib/types";
+import type { Candidate, Department, JobOpening, JobRole, OnboardingTask } from "@/lib/types";
 import { canManageHiring, useAccess } from "@/components/AccessProvider";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
@@ -46,6 +46,7 @@ export default function HiringPage() {
 function HiringDesk() {
   const [openings, setOpenings] = useState<JobOpening[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [roles, setRoles] = useState<JobRole[]>([]);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [tasks, setTasks] = useState<OnboardingTask[]>([]);
   const [error, setError] = useState("");
@@ -69,9 +70,11 @@ function HiringDesk() {
         candidates: Candidate[];
         onboarding: OnboardingTask[];
         departments: Department[];
+        roles: JobRole[];
       }>("/api/hiring");
       setOpenings(result.openings);
       setDepartments(result.departments);
+      setRoles(result.roles ?? []);
       setCandidates(result.candidates);
       setTasks(result.onboarding);
       setError("");
@@ -105,7 +108,13 @@ function HiringDesk() {
   }, [tasks]);
 
   function startPost() {
-    setOpeningDraft(emptyOpening(departments[0]?.id ?? 0));
+    const role = roles[0];
+    setOpeningDraft({
+      ...emptyOpening(role?.departmentId ?? departments[0]?.id ?? 0),
+      title: role?.name ?? "",
+      payMin: role ? role.defaultPayRate.toFixed(2) : "",
+      payMax: role ? (role.defaultPayRate + 2).toFixed(2) : "",
+    });
     setPosting(true);
     setEditing(null);
   }
@@ -354,8 +363,32 @@ function HiringDesk() {
               void saveOpening();
             }}
           >
-            <Field label="Title">
-              <input className={inputClass} value={openingDraft.title} onChange={(event) => setOpeningDraft({ ...openingDraft, title: event.target.value })} />
+            <Field label="Role">
+              <select
+                className={inputClass}
+                value={openingDraft.title}
+                onChange={(event) => {
+                  const title = event.target.value;
+                  const role = roles.find((item) => item.name === title);
+                  setOpeningDraft({
+                    ...openingDraft,
+                    title,
+                    departmentId: role?.departmentId ?? openingDraft.departmentId,
+                    payMin: openingDraft.payMin || (role ? role.defaultPayRate.toFixed(2) : ""),
+                    payMax: openingDraft.payMax || (role ? (role.defaultPayRate + 2).toFixed(2) : ""),
+                  });
+                }}
+              >
+                <option value="">Choose a company role</option>
+                {roles.map((role) => (
+                  <option key={role.id} value={role.name}>
+                    {role.name}
+                  </option>
+                ))}
+                {openingDraft.title && !roles.some((role) => role.name === openingDraft.title) ? (
+                  <option value={openingDraft.title}>{openingDraft.title}</option>
+                ) : null}
+              </select>
             </Field>
             <Field label="Department">
               <select

@@ -1,20 +1,35 @@
 import { addDays, minutesFromTime, scheduledPaidHours, startOfWeek, timeFromMinutes } from "./dates";
-import type { CoverageGap, Employee, OvertimeRisk, Shift, Timesheet } from "./types";
+import type { CoverageGap, Department, Employee, OvertimeRisk, Shift, Timesheet } from "./types";
 
-export const COVERAGE_RULES = [
+export const RESTAURANT_COVERAGE_RULES = [
   { department: "Front of House", start: "11:00", end: "21:00", min: 2 },
   { department: "Kitchen", start: "11:00", end: "21:00", min: 2 },
   { department: "Bar", start: "16:00", end: "22:00", min: 1 },
   { department: "Management", start: "10:00", end: "16:00", min: 1 },
 ] as const;
 
+export type CoverageRule = { department: string; start: string; end: string; min: number };
+
+export function coverageRulesFor(industry: string, departments: Department[]): CoverageRule[] {
+  const names = new Set(departments.map((department) => department.name));
+  if (industry === "restaurant") {
+    return RESTAURANT_COVERAGE_RULES.filter((rule) => names.has(rule.department));
+  }
+  return departments.map((department) => ({
+    department: department.name,
+    start: "09:00",
+    end: "17:00",
+    min: 1,
+  }));
+}
+
 export const OVERTIME_AFTER = 40;
 export const OVERTIME_MULTIPLIER = 1.5;
 
-export function findCoverageGaps(shifts: Shift[], days: string[]): CoverageGap[] {
+export function findCoverageGaps(shifts: Shift[], days: string[], rules: CoverageRule[] = []): CoverageGap[] {
   const gaps: CoverageGap[] = [];
   for (const date of days) {
-    for (const rule of COVERAGE_RULES) {
+    for (const rule of rules) {
       const dayShifts = shifts.filter(
         (shift) => shift.date === date && shift.departmentName === rule.department,
       );

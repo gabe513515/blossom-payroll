@@ -4,7 +4,7 @@ Blossom Payroll Services covers scheduling, timesheets, biweekly and daily payro
 
 Each client company has its own records. A company such as Popeyes sees only its own employees, payroll, and tax data. Another company is separate.
 
-People sign in with email and password, or with Google. A new email can create an account and set up a company. An email that is already on a company invite, staff record, or firm record stays closed until the company confirms the password account, or until that person signs in with Google using the same email. Passwords are stored as scrypt hashes, and the session stays in an HTTP-only cookie.
+People sign in with email and password, or with Google. A new email can create an account and set up a company. During setup the company chooses its industry, and Blossom seeds starter departments and job roles for that industry. Company admins can add, rename, and assign their own roles from the Company page. An email that is already on a company invite, staff record, or firm record stays closed until the company confirms the password account, or until that person signs in with Google using the same email. Passwords are stored as scrypt hashes, and the session stays in an HTTP-only cookie.
 
 - Company admin: owns the company, runs payroll, edits bank accounts, and views tax filings.
 - Manager: approves timesheets and PTO. Managers cannot see pay rates or bank details.
@@ -32,4 +32,4 @@ Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Local data is stored in `.p
 
 The app uses Postgres when `DATABASE_URL` is set. Without it, the server uses PGlite. Schema and sample data live in `migrations/`.
 
-Sample data covers one sample employer, staff across Management, Front of House, Kitchen, and Bar, several weeks of shifts, timesheets with pending approvals and an overtime alert, a closed pay period ready for payroll, one paid payroll run, benefits, open roles, and HR documents.
+Sample data covers one sample restaurant employer, staff across Management, Front of House, Kitchen, and Bar, several weeks of shifts, timesheets with pending approvals and an overtime alert, a closed pay period ready for payroll, one paid payroll run, benefits, open roles, and HR documents. New companies choose a different industry and do not receive those restaurant roles unless they pick Restaurant & Hospitality.
