@@ -20,12 +20,21 @@ export function assertPayWindow(start: string, end: string, frequency: PayFreque
   }
 }
 
+export function extraWithholdingForPeriod(extra: number | undefined, taxableWages: number): number {
+  const value = extra ?? 0;
+  if (value <= 0) return 0;
+  // Onboarding stores extra withholding as a percent of taxable wages (0-50).
+  if (value <= 50) return roundMoney(taxableWages * (value / 100));
+  return roundMoney(value);
+}
+
 export function buildPayStubs(
   employees: Employee[],
   payable: Timesheet[],
   weekTimesheets: Timesheet[],
   alreadyPaid: Set<string>,
   periodEnd: string,
+  options?: { companyTaxState?: string; ytdSocialSecurityWages?: Map<number, number> },
 ): PayStub[] {
   const approved = payable.filter(
     (row) => row.status === "approved" && !alreadyPaid.has(paidKey(row.employeeId, row.workDate)),
@@ -73,15 +82,19 @@ export function buildPayStubs(
     const retirementEmployee = roundMoney(eligibleWages * employee.retirementRate);
     const retirementEmployer = employee.retirementRate > 0 ? roundMoney(eligibleWages * 0.03) : 0;
     const taxable = roundMoney(grossPay - retirementEmployee);
+    const filingStatus = employee.w4FilingStatus === "married_higher" ? "single" : employee.w4FilingStatus || "single";
     const tax = calculatePayrollTax({
       taxableWages: taxable,
       payFrequency: employee.payFrequency,
-      state: employee.taxState,
+      filingStatus,
+      extraWithholding: extraWithholdingForPeriod(employee.w4ExtraWithholding, taxable),
+      state: employee.taxState || options?.companyTaxState || "",
+      ytdSocialSecurityWages: options?.ytdSocialSecurityWages?.get(employee.id) ?? 0,
       federalOverride: employee.federalWithholdingOverride,
       stateOverride: employee.stateWithholdingOverride,
       socialSecurityOverride: employee.ssWithholdingOverride,
       medicareOverride: employee.medicareWithholdingOverride,
-      legacyRate: employee.withholdingRate,
+      legacyRate: employee.flatWithholdingOverride ? employee.withholdingRate : 0,
     });
     const withholding = tax.total;
 

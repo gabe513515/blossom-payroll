@@ -31,14 +31,61 @@ async function emailOpensExistingAccess(email: string): Promise<boolean> {
   return Boolean(rows[0]);
 }
 
+export async function issueVerificationToken(accountId: number): Promise<string> {
+  const verifyToken = randomToken();
+  await sql(
+    `update password_accounts
+     set verify_token_hash = $1, verify_expires_at = now() + interval '2 days'
+     where id = $2 and email_verified = false`,
+    [tokenHash(verifyToken), accountId],
+  );
+  return verifyToken;
+}
+
+export async function passwordAccountByEmail(emailValue: string): Promise<(PasswordAccount & { passwordHash: string }) | null> {
+  const email = emailAddress(emailValue);
+  const rows = await sql<{
+    id: number;
+    email: string;
+    name: string;
+    password_hash: string;
+    email_verified: boolean;
+    company_confirmed: boolean;
+  }>("select id, email, name, password_hash, email_verified, company_confirmed from password_accounts where email = $1", [email]);
+  if (!rows[0]) return null;
+  return {
+    id: rows[0].id,
+    email: rows[0].email,
+    name: rows[0].name,
+    emailVerified: Boolean(rows[0].email_verified),
+    companyConfirmed: Boolean(rows[0].company_confirmed),
+    passwordHash: rows[0].password_hash,
+  };
+}
+
 export async function createPasswordAccount(input: Record<string, unknown>): Promise<{ account: PasswordAccount; verifyToken: string | null }> {
   const name = requiredString(input.name, "Name", 80);
   const email = emailAddress(input.email);
   if (typeof input.password !== "string") throw new HttpError(400, "Password is required.");
   const problem = passwordProblem(input.password);
   if (problem) throw new HttpError(400, problem);
-  const existing = await sql<{ id: number }>("select id from password_accounts where email = $1", [email]);
-  if (existing[0]) throw new HttpError(409, "An account already exists for that email.");
+  const existing = await passwordAccountByEmail(email);
+  if (existing) {
+    if (existing.emailVerified) throw new HttpError(409, "An account already exists for that email.");
+    const ok = await verifyPassword(input.password, existing.passwordHash);
+    if (!ok) throw new HttpError(401, "Email or password is incorrect.");
+    const verifyToken = await issueVerificationToken(existing.id);
+    return {
+      account: {
+        id: existing.id,
+        email: existing.email,
+        name: existing.name,
+        emailVerified: false,
+        companyConfirmed: existing.companyConfirmed,
+      },
+      verifyToken,
+    };
+  }
   await emailOpensExistingAccess(email);
   const verifyToken = randomToken();
   const inserted = await sql<{ id: number; email: string; name: string; email_verified: boolean; company_confirmed: boolean }>(

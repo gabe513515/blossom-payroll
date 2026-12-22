@@ -58,6 +58,9 @@ export type Employee = {
   stateWithholdingOverride?: number | null;
   ssWithholdingOverride?: number | null;
   medicareWithholdingOverride?: number | null;
+  flatWithholdingOverride?: boolean;
+  w4FilingStatus?: string;
+  w4ExtraWithholding?: number;
   permissionRoleId?: number | null;
   worksiteId?: number | null;
   onboardingStatus?: "offer_sent" | "offer_accepted" | "offer_declined" | "in_progress" | "pending_verification" | "verified";

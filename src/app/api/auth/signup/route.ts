@@ -1,8 +1,9 @@
 import { accountSub, createPasswordAccount } from "@/lib/accounts";
-import { mailConfigured, sendMail } from "@/lib/mail";
+import { mailConfigured } from "@/lib/mail";
 import { accountKey, clientKey, rateLimit } from "@/lib/rate-limit";
-import { appOrigin, createSessionCookie } from "@/lib/session";
+import { createSessionCookie } from "@/lib/session";
 import { asRecord, emailAddress, HttpError, jsonError } from "@/lib/validate";
+import { sendVerificationEmail } from "@/lib/verification-mail";
 
 export const dynamic = "force-dynamic";
 
@@ -17,16 +18,12 @@ export async function POST(request: Request) {
       throw new HttpError(429, "Too many accounts were created from this network. Try again later.");
     }
     const { account, verifyToken } = await createPasswordAccount(body);
-    const verifyUrl = verifyToken ? `${appOrigin(request)}/verify?token=${encodeURIComponent(verifyToken)}` : null;
     let previewUrl: string | null = null;
-    if (verifyUrl) {
-      const mailed = await sendMail({
-        to: account.email,
-        subject: "Confirm your Blossom Payroll email",
-        text: `Confirm your email to open payroll: ${verifyUrl}`,
-        html: `<p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#10233f;">Confirm your email to open payroll.</p><p style="margin:0;"><a href="${verifyUrl}" style="color:#1a6fe0;">${verifyUrl}</a></p>`,
-      });
-      if (mailed.status !== "sent" || !mailConfigured()) previewUrl = verifyUrl;
+    let mailStatus: "sent" | "preview" | "failed" | null = null;
+    if (verifyToken) {
+      const sent = await sendVerificationEmail(request, account.email, verifyToken);
+      previewUrl = sent.previewUrl;
+      mailStatus = sent.mailed.status;
     }
     const response = Response.json(
       {
@@ -35,6 +32,7 @@ export async function POST(request: Request) {
         verificationRequired: true,
         previewUrl,
         mailConfigured: mailConfigured(),
+        mailStatus,
       },
       { status: 201, headers: { "cache-control": "private, no-store" } },
     );

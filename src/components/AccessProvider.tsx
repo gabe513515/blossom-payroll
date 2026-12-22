@@ -86,39 +86,7 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
     return <p className="px-4 py-8 text-sm text-muted">Checking access…</p>;
   }
   if (!access.emailVerified) {
-    return (
-      <main className="grid min-h-screen place-items-center bg-paper px-4">
-        <section className="w-full max-w-md rounded-[2rem] border border-line bg-white p-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll</p>
-          <h1 className="mt-2 font-display text-3xl text-pine-deep">Confirm your email</h1>
-          <p className="mt-3 text-sm leading-6 text-muted">
-            {access.email} is signed in, but this email is not confirmed yet. Open the confirmation link from your email. If this address is already on a company record, the company admin or payroll specialist can also confirm the account. You can confirm it by signing in with Google using the same email.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="min-h-11 rounded-full bg-pine px-4 text-sm text-white"
-              onClick={() => {
-                window.location.reload();
-              }}
-            >
-              Check again
-            </button>
-            <button
-              type="button"
-              className="min-h-11 rounded-full border border-line px-4 text-sm"
-              onClick={() => {
-                void fetch("/api/auth/logout", { method: "POST" }).then(() => {
-                  window.location.href = "/signin";
-                });
-              }}
-            >
-              Sign out
-            </button>
-          </div>
-        </section>
-      </main>
-    );
+    return <ConfirmEmailGate email={access.email} />;
   }
   if (access.superAdmin) {
     const onAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
@@ -143,6 +111,89 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
     return <p className="px-4 py-8 text-sm text-muted">This page is not available.</p>;
   }
   return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
+}
+
+function ConfirmEmailGate({ email }: { email: string }) {
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+
+  async function resend() {
+    setSending(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/auth/resend-verification", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        mailStatus?: "sent" | "preview" | "failed";
+        previewUrl?: string | null;
+      };
+      if (!response.ok) throw new Error(data.error || "Could not resend the confirmation email.");
+      if (data.mailStatus === "failed") {
+        throw new Error("The confirmation email could not be delivered. Try again in a few minutes.");
+      }
+      if (data.previewUrl) {
+        setNotice(`Confirmation email saved for preview. Use this link: ${data.previewUrl}`);
+      } else {
+        setNotice("Confirmation email sent — check your inbox and spam folder");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not resend the confirmation email.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <main className="grid min-h-screen place-items-center bg-paper px-4">
+      <section className="w-full max-w-md rounded-[2rem] border border-line bg-white p-6">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll</p>
+        <h1 className="mt-2 font-display text-3xl text-pine-deep">Confirm your email</h1>
+        <p className="mt-3 text-sm leading-6 text-muted">
+          {email} is signed in, but this email is not confirmed yet. Open the confirmation link from your email. If this address is already on a company record, the company admin or payroll specialist can also confirm the account. You can confirm it by signing in with Google using the same email.
+        </p>
+        {notice ? <p className="mt-3 text-sm leading-6 text-muted">{notice}</p> : null}
+        {error ? <p className="mt-3 text-sm text-alert">{error}</p> : null}
+        <div className="mt-5 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="min-h-11 rounded-full bg-pine px-4 text-sm text-white"
+            disabled={sending}
+            onClick={() => {
+              void resend();
+            }}
+          >
+            {sending ? "Sending…" : "Resend confirmation email"}
+          </button>
+          <button
+            type="button"
+            className="min-h-11 rounded-full border border-line px-4 text-sm"
+            onClick={() => {
+              window.location.reload();
+            }}
+          >
+            Check again
+          </button>
+          <button
+            type="button"
+            className="min-h-11 rounded-full border border-line px-4 text-sm"
+            onClick={() => {
+              void fetch("/api/auth/logout", { method: "POST" }).then(() => {
+                window.location.href = "/signin";
+              });
+            }}
+          >
+            Sign out
+          </button>
+        </div>
+      </section>
+    </main>
+  );
 }
 
 function CompanySetup({ access, onReady }: { access: Access; onReady: () => void }) {

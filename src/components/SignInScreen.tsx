@@ -39,6 +39,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
   const [needs2fa, setNeeds2fa] = useState(false);
   const [twoFactorCode, setTwoFactorCode] = useState("");
   const [previewCode, setPreviewCode] = useState("");
+  const [awaitingVerification, setAwaitingVerification] = useState(false);
   const [address, setAddress] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
@@ -79,6 +80,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
         previewCode?: string | null;
         previewUrl?: string | null;
         verificationRequired?: boolean;
+        mailStatus?: "sent" | "preview" | "failed" | null;
       };
       if (!response.ok) throw new Error(data.error || "Could not sign in.");
       if (data.needs2fa) {
@@ -88,11 +90,17 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
         return;
       }
       if (data.verificationRequired) {
-        setNotice(
-          data.previewUrl
-            ? `Confirm this email before payroll opens. Email is not configured on this host, so use this link: ${data.previewUrl}`
-            : "Check your email for a confirmation link before payroll opens.",
-        );
+        if (data.mailStatus === "failed") {
+          setError("The confirmation email could not be delivered. You can resend it from the confirmation screen.");
+          setNotice("Confirm this email before payroll opens.");
+        } else if (data.previewUrl) {
+          setNotice(
+            `Confirm this email before payroll opens. Email is not configured on this host, so use this link: ${data.previewUrl}`,
+          );
+        } else {
+          setNotice("Check your email for a confirmation link before payroll opens. Check your inbox and spam folder.");
+        }
+        setAwaitingVerification(true);
       }
       if (mode === "signup" && companyName.trim()) {
         if (!industry) throw new Error("Choose the company industry.");
@@ -121,6 +129,10 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
             /* ignore */
           }
         }
+      }
+      if (data.verificationRequired) {
+        setSaving(false);
+        return;
       }
       const me = await fetch("/api/me").then((response) => response.json().catch(() => ({}))) as {
         superAdmin?: boolean;
@@ -244,7 +256,16 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
                 Use at least 10 characters. Joining a company as an employee? Leave the company name blank and use the email on your invite.
               </p>
             ) : null}
-            {needs2fa ? (
+            {awaitingVerification ? (
+              <Button
+                type="button"
+                onClick={() => {
+                  window.location.href = "/";
+                }}
+              >
+                Continue to email confirmation
+              </Button>
+            ) : needs2fa ? (
               <Button
                 type="button"
                 disabled={saving}

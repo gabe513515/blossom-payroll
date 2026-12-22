@@ -98,8 +98,8 @@ export default function EmployeeRecordPage() {
             <p className="mt-2 text-sm">
               401(k):{" "}
               {data.employee.retirementRate > 0
-                ? `${(data.employee.retirementRate * 100).toFixed(0)}% employee contribution, plus Blossom 3%`
-                : "No contribution, so Blossom adds 0%"}
+                ? `${(data.employee.retirementRate * 100).toFixed(0)}% employee contribution, plus company 3%`
+                : "No contribution, so the company adds 0%"}
             </p>
           </section>
 
@@ -188,7 +188,7 @@ export default function EmployeeRecordPage() {
                     <Row label="Tips" value={money(stub.tips)} />
                     <Row label="Gross pay" value={money(stub.grossPay)} />
                     <Row label="401(k) employee" value={money(stub.retirementEmployee)} />
-                    <Row label="401(k) Blossom 3%" value={money(stub.retirementEmployer)} />
+                    <Row label="401(k) company 3%" value={money(stub.retirementEmployer)} />
                     <Row label="Withholding" value={money(stub.withholding)} />
                     <Row label="Net pay" value={money(stub.netPay)} />
                   </dl>
@@ -213,7 +213,7 @@ export default function EmployeeRecordPage() {
               <Row label="Income tax withheld" value={money(data.w2.withheld)} />
               <Row label="Social security tips" value={money(data.w2.tips)} />
               <Row label="401(k) deferrals" value={money(data.w2.deferrals)} />
-              <Row label="Blossom 401(k) contribution" value={money(data.w2.employerRetirement)} />
+              <Row label="Company 401(k) contribution" value={money(data.w2.employerRetirement)} />
             </dl>
           </section>
 

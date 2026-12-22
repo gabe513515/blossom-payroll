@@ -13,15 +13,31 @@ export type MailResult = {
   status: "sent" | "preview" | "failed";
   provider: "resend" | "smtp" | "none";
   detail: string;
+  httpStatus?: number;
 };
 
 function mailFrom(): string {
-  return (
-    process.env.MAIL_FROM?.trim() ||
-    process.env.SMTP_FROM?.trim() ||
-    process.env.RESEND_FROM?.trim() ||
-    "Blossom Payroll <noreply@blossompayroll.com>"
-  );
+  return process.env.MAIL_FROM?.trim() || "Blossom Payroll <noreply@blossompayroll.com>";
+}
+
+function mailReplyTo(): string {
+  return process.env.MAIL_REPLY_TO?.trim() || process.env.SUPER_ADMIN_EMAIL?.trim() || "";
+}
+
+function sanitizeMailLogDetail(detail: string): string {
+  return detail
+    .replace(/https?:\/\/[^\s"'<>]+/gi, "[url]")
+    .replace(/\b(token|password|passwd|secret)=([^&\s]+)/gi, "$1=[redacted]")
+    .slice(0, 240);
+}
+
+function logMailFailure(result: MailResult): void {
+  if (result.status !== "failed") return;
+  console.error("Email delivery failed", {
+    provider: result.provider,
+    httpStatus: result.httpStatus ?? null,
+    detail: sanitizeMailLogDetail(result.detail),
+  });
 }
 
 export function mailConfigured(): boolean {
@@ -36,6 +52,7 @@ export async function sendMail(message: MailMessage): Promise<MailResult> {
   const { ensureBrandedHtml } = await import("./email-template");
   const branded: MailMessage = { ...message, html: ensureBrandedHtml(message) };
   const result = await deliverMail(branded);
+  logMailFailure(result);
   try {
     const { recordMail } = await import("./mail-outbox");
     await recordMail(branded, result);
@@ -61,14 +78,23 @@ async function deliverMail(message: MailMessage): Promise<MailResult> {
           subject: message.subject,
           text: message.text,
           ...(message.html ? { html: message.html } : {}),
+          ...(mailReplyTo() ? { reply_to: mailReplyTo() } : {}),
         }),
       });
-      if (!response.ok) {
-        const detail = await response.text().catch(() => "");
+      const raw = await response.text().catch(() => "");
+      let parsed: { id?: string; message?: string; error?: string; name?: string } | null = null;
+      try {
+        parsed = raw ? (JSON.parse(raw) as { id?: string; message?: string; error?: string; name?: string }) : null;
+      } catch {
+        parsed = null;
+      }
+      const providerError = parsed?.error || parsed?.message || "";
+      if (!response.ok || providerError) {
         return {
           status: "failed",
           provider: "resend",
-          detail: detail.slice(0, 240) || "Resend could not send the email.",
+          httpStatus: response.status,
+          detail: (providerError || raw).slice(0, 240) || "Resend could not send the email.",
         };
       }
       return { status: "sent", provider: "resend", detail: "Offer letter email sent with Resend." };
@@ -143,6 +169,8 @@ function extractAddress(value: string): string {
 
 function smtpPayload(message: MailMessage): string {
   const headers = [`From: ${mailFrom()}`, `To: ${message.to}`, `Subject: ${message.subject}`, "MIME-Version: 1.0"];
+  const replyTo = mailReplyTo();
+  if (replyTo) headers.push(`Reply-To: ${replyTo}`);
   if (!message.html) {
     return [...headers, "Content-Type: text/plain; charset=utf-8", "", message.text.replace(/^\./gm, ".."), "."].join("\r\n");
   }

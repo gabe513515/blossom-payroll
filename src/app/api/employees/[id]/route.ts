@@ -42,8 +42,15 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     }
     const payRate = requiredNumber(body.payRate, "Pay rate");
     if (payRate <= 0 || payRate > 500) throw new HttpError(400, "Pay rate must be between 0 and 500.");
-    const withholdingRate =
-      body.withholdingRate == null ? existing.withholdingRate : requiredNumber(body.withholdingRate, "Withholding rate");
+    const flatWithholdingOverride =
+      body.flatWithholdingOverride == null
+        ? Boolean(existing.flatWithholdingOverride)
+        : body.flatWithholdingOverride === true || body.flatWithholdingOverride === "true";
+    const withholdingRate = flatWithholdingOverride
+      ? body.withholdingRate == null
+        ? existing.withholdingRate
+        : requiredNumber(body.withholdingRate, "Withholding rate")
+      : 0;
     if (withholdingRate < 0 || withholdingRate > 0.5) {
       throw new HttpError(400, "Withholding rate must be between 0 and 50%.");
     }
@@ -56,8 +63,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     await sql(
       `update employees
        set first_name = $1, last_name = $2, role = $3, role_id = $4, department_id = $5, pay_rate = $6,
-           withholding_rate = $7, pay_frequency = $8, access_level = $9, app_role = $10, phone = $11, email = $12, hire_date = $13, status = $14, updated_at = now()
-       where id = $15 and company_id = $16`,
+           withholding_rate = $7, pay_frequency = $8, access_level = $9, app_role = $10, phone = $11, email = $12, hire_date = $13, status = $14, flat_withholding_override = $15, updated_at = now()
+       where id = $16 and company_id = $17`,
       [
         requiredString(body.firstName, "First name", 60),
         requiredString(body.lastName, "Last name", 60),
@@ -73,6 +80,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         emailAddress(body.email),
         requiredDate(body.hireDate, "Hire date"),
         employeeStatus(body.status),
+        flatWithholdingOverride,
         id,
         manager.companyId,
       ],

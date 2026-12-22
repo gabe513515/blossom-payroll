@@ -54,16 +54,16 @@ export default function BenefitsPage() {
       <PageHeader
         eyebrow="Benefits"
         title="What Blossom provides"
-        description="Medical, dental, vision, paid time off, workplace benefits, and a 401(k). If an employee contributes, Blossom adds 3% of eligible wages."
+        description="Medical, dental, vision, paid time off, workplace benefits, and a 401(k). If an employee contributes, the company adds 3% of eligible wages."
       />
       <ErrorBanner message={error} />
       <DocumentDesk category="benefits" canUpload={canRunPayroll(access)} />
 
       <section id="retirement" className="mb-4 rounded-3xl border border-line bg-pine-deep p-5 text-white">
         <p className="text-xs uppercase tracking-[0.16em] text-[#ffd0e0]">401(k) match</p>
-        <h2 className="mt-2 font-display text-3xl">Contribute, and Blossom adds 3%</h2>
+        <h2 className="mt-2 font-display text-3xl">Contribute, and the company adds 3%</h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-white/75">
-          The employee chooses a contribution from regular pay and overtime. Any contribution above zero turns on the Blossom 3% contribution. A 0% election gets no employer contribution. {personal
+          The employee chooses a contribution from regular pay and overtime. Any contribution above zero turns on the company 3% contribution. A 0% election gets no employer contribution. {personal
             ? employees[0]?.retirementRate
               ? "You are contributing now."
               : "You are not contributing now."
@@ -101,8 +101,8 @@ export default function BenefitsPage() {
                 </Link>
                 <p className="text-xs text-muted">
                   {employee.retirementRate > 0
-                    ? `Contributing ${(employee.retirementRate * 100).toFixed(0)}% · Blossom adds 3%`
-                    : "Not contributing · no Blossom 3%"}
+                    ? `Contributing ${(employee.retirementRate * 100).toFixed(0)}% · company adds 3%`
+                    : "Not contributing · no company 3%"}
                 </p>
               </div>
               <div className="flex items-center gap-2">

@@ -250,15 +250,29 @@ export function LandingPage() {
       </section>
 
       <footer className="border-t border-line bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>Blossom Payroll</p>
-          <p>
-            <a href="#pricing" className="text-pine-deep">Plans &amp; pricing</a>
-            {" · "}
-            <Link href="/signin" className="text-pine-deep">Sign in</Link>
-            {" · "}
-            <Link href="/signup" className="text-pine-deep">Add your company</Link>
-          </p>
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-sm text-muted sm:px-6">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p>Blossom Payroll</p>
+            <p>
+              <a href="#pricing" className="text-pine-deep">Plans &amp; pricing</a>
+              {" · "}
+              <Link href="/signin" className="text-pine-deep">Sign in</Link>
+              {" · "}
+              <Link href="/signup" className="text-pine-deep">Add your company</Link>
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p>
+              <Link href="/privacy" className="text-pine-deep">Privacy</Link>
+              {" · "}
+              <Link href="/terms" className="text-pine-deep">Terms</Link>
+            </p>
+            <p>
+              <a href="tel:4329945563" className="text-pine-deep">432-994-5563</a>
+              {" · "}
+              <a href="mailto:gabeespinoza66@gmail.com" className="text-pine-deep">gabeespinoza66@gmail.com</a>
+            </p>
+          </div>
         </div>
       </footer>
     </main>
