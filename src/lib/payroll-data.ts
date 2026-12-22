@@ -1,4 +1,4 @@
-import { addDays, DEMO_TODAY, startOfWeek } from "./dates";
+import { addDays, businessToday, startOfWeek } from "./dates";
 import { sql } from "./db";
 import { roundMoney } from "./labor";
 import {
@@ -156,7 +156,7 @@ export async function loadPayroll(companyId: number, start: string, end: string,
     frequency,
     payday: paydayFor(end, frequency),
     status: run?.status ?? "preview",
-    canRun: !run && exceptions.length === 0 && stubs.length > 0 && end < DEMO_TODAY,
+    canRun: !run && exceptions.length === 0 && stubs.length > 0 && end < businessToday(),
     canMarkPaid: run?.status === "processed",
     exceptions,
     stubs,

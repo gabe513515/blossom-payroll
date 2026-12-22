@@ -12,7 +12,7 @@ import {
   YAxis,
 } from "recharts";
 import { api, hoursLabel, money } from "@/lib/api";
-import { DEMO_TODAY, formatDayLabel, formatRange } from "@/lib/dates";
+import { businessToday, formatDayLabel, formatRange } from "@/lib/dates";
 import type { CoverageGap, OvertimeRisk } from "@/lib/types";
 import { ManagerOnly, useAccess } from "@/components/AccessProvider";
 import { Badge, Button, ErrorBanner, PageHeader } from "@/components/ui";
@@ -50,7 +50,7 @@ function LaborDashboard() {
 
   async function load(nextRange = range) {
     try {
-      const result = await api<StatsResponse>(`/api/stats?range=${nextRange}&date=${DEMO_TODAY}`);
+      const result = await api<StatsResponse>(`/api/stats?range=${nextRange}&date=${businessToday()}`);
       setData(result);
       setError("");
     } catch (err) {

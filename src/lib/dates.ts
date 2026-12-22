@@ -1,4 +1,22 @@
-export const DEMO_TODAY = "2026-12-21";
+/**
+ * Current business date (America/Chicago) as YYYY-MM-DD.
+ *
+ * This used to be a fixed demo date ("2026-12-21"), which froze the schedule,
+ * timesheets, and payroll screens on that day and, because payroll can only be
+ * run after a pay period ends (end < DEMO_TODAY), would have permanently blocked
+ * payroll for every pay period ending on or after Dec 21, 2026.
+ */
+export function businessToday(): string {
+  // en-CA formats as YYYY-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Chicago",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+export const DEMO_TODAY = businessToday();
 export const PAY_PERIOD_ANCHOR = "2026-12-14";
 
 export function parseIsoDate(value: string): Date {

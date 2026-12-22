@@ -1,5 +1,5 @@
 import { requireManager } from "@/lib/access";
-import { DEMO_TODAY, addDays, isIsoDate, payPeriodFor } from "@/lib/dates";
+import { businessToday, addDays, isIsoDate, payPeriodFor } from "@/lib/dates";
 import { loadPayroll } from "@/lib/payroll-data";
 import { HttpError, jsonError, payFrequency } from "@/lib/validate";
 
@@ -10,7 +10,7 @@ export async function GET(request: Request) {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
     const url = new URL(request.url);
-    const fallback = payPeriodFor(addDays(DEMO_TODAY, -14));
+    const fallback = payPeriodFor(addDays(businessToday(), -14));
     const start = url.searchParams.get("start") ?? fallback.start;
     const end = url.searchParams.get("end") ?? fallback.end;
     if (!isIsoDate(start) || !isIsoDate(end) || end < start) {

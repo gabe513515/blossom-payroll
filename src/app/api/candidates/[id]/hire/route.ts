@@ -1,6 +1,6 @@
 import { discardUnconfirmedPasswordAccounts } from "@/lib/accounts";
 import { hideEmployeePay, requireHiring, runsPayroll } from "@/lib/access";
-import { DEMO_TODAY } from "@/lib/dates";
+import { businessToday } from "@/lib/dates";
 import { sql } from "@/lib/db";
 import { startOnboarding } from "@/lib/people";
 import { getEmployee } from "@/lib/queries";
@@ -53,7 +53,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
         payRate,
         candidate.phone,
         candidate.email,
-        DEMO_TODAY,
+        businessToday(),
       ],
     );
     const employeeId = inserted[0].id;

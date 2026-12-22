@@ -1,5 +1,5 @@
 import { requireManager } from "@/lib/access";
-import { DEMO_TODAY, isIsoDate } from "@/lib/dates";
+import { businessToday, isIsoDate } from "@/lib/dates";
 import { sql } from "@/lib/db";
 import { roundMoney } from "@/lib/labor";
 import { assertPayWindow } from "@/lib/payroll";
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     const frequency = payFrequency(body.frequency ?? (start === end ? "daily" : "biweekly"));
     if (!isIsoDate(start) || end < start) throw new HttpError(400, "Pay period dates are invalid.");
     assertPayWindow(start, end, frequency);
-    if (end >= DEMO_TODAY) throw new HttpError(400, "Payroll can be run after the pay period closes.");
+    if (end >= businessToday()) throw new HttpError(400, "Payroll can be run after the pay period closes.");
 
     const existing = await sql<{ id: number }>(
       "select id from pay_runs where company_id = $1 and period_start = $2 and period_end = $3 and pay_frequency = $4",

@@ -1,5 +1,5 @@
 import { hideEmployeePay, requireCompany, runsPayroll, seesTeam, viewerJson } from "@/lib/access";
-import { DEMO_TODAY, isIsoDate, startOfWeek, weekDays } from "@/lib/dates";
+import { businessToday, isIsoDate, startOfWeek, weekDays } from "@/lib/dates";
 import { findCoverageGaps, overtimeFromHours, roundHours, scheduledHoursByEmployee } from "@/lib/labor";
 import { listDepartments, listEmployees, listShifts } from "@/lib/queries";
 import { HttpError, jsonError } from "@/lib/validate";
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
     const viewer = await requireCompany(request);
     if (viewer instanceof Response) return viewer;
     const url = new URL(request.url);
-    const weekParam = url.searchParams.get("week") ?? DEMO_TODAY;
+    const weekParam = url.searchParams.get("week") ?? businessToday();
     if (!isIsoDate(weekParam)) throw new HttpError(400, "Week must be a date.");
     const weekStart = startOfWeek(weekParam);
     const days = weekDays(weekStart);

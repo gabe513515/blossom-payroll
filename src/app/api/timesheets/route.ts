@@ -1,7 +1,19 @@
-import { hidePay, requireCompany, runsPayroll, seesTeam, viewerJson } from "@/lib/access";
-import { DEMO_TODAY, isIsoDate, payPeriodFor } from "@/lib/dates";
-import { listTimesheets } from "@/lib/queries";
-import { HttpError, jsonError } from "@/lib/validate";
+import { hidePay, requireApprover, requireCompany, runsPayroll, seesTeam, viewerJson } from "@/lib/access";
+import { businessToday, isIsoDate, payPeriodFor } from "@/lib/dates";
+import { sql } from "@/lib/db";
+import { getEmployee, getTimesheet, listTimesheets } from "@/lib/queries";
+import {
+  asRecord,
+  assertTimeOrder,
+  HttpError,
+  jsonError,
+  optionalString,
+  requiredDate,
+  requiredId,
+  requiredNumber,
+  requiredTime,
+  timesheetStatus,
+} from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +22,7 @@ export async function GET(request: Request) {
     const viewer = await requireCompany(request);
     if (viewer instanceof Response) return viewer;
     const url = new URL(request.url);
-    const fallback = payPeriodFor(DEMO_TODAY);
+    const fallback = payPeriodFor(businessToday());
     const start = url.searchParams.get("start") ?? fallback.start;
     const end = url.searchParams.get("end") ?? fallback.end;
     if (!isIsoDate(start) || !isIsoDate(end) || end < start) {
@@ -27,6 +39,63 @@ export async function GET(request: Request) {
         ? visible
         : visible.map((row) => (viewer.role === "manager" ? { ...hidePay(row), tips: 0 } : hidePay(row))),
     });
+  } catch (error) {
+    return jsonError(error);
+  }
+}
+
+/**
+ * Add a timesheet (hours worked) for an employee.
+ *
+ * New companies start with no timesheets, and nothing else in the app created
+ * them, so a company that signed up could schedule staff but never had approved
+ * hours to run payroll on. Managers and company admins can record hours here.
+ */
+export async function POST(request: Request) {
+  try {
+    const manager = await requireApprover(request);
+    if (manager instanceof Response) return manager;
+    const body = asRecord(await request.json());
+    const employeeId = requiredId(body.employeeId, "Employee");
+    const employee = await getEmployee(manager.companyId, employeeId);
+    if (!employee) throw new HttpError(400, "Employee was not found.");
+    const workDate = requiredDate(body.workDate, "Work date");
+    const clockIn = requiredTime(body.clockIn, "Clock in");
+    const clockOut = requiredTime(body.clockOut, "Clock out");
+    assertTimeOrder(clockIn, clockOut);
+    const breakMinutes = body.breakMinutes == null || body.breakMinutes === "" ? 0 : requiredNumber(body.breakMinutes, "Break");
+    if (!Number.isInteger(breakMinutes) || breakMinutes < 0 || breakMinutes > 240) {
+      throw new HttpError(400, "Break must be a whole number of minutes from 0 to 240.");
+    }
+    const payroll = runsPayroll(manager.role);
+    const tips = !payroll || body.tips == null || body.tips === "" ? 0 : requiredNumber(body.tips, "Tips");
+    if (tips < 0 || tips > 2000) throw new HttpError(400, "Tips must be between 0 and 2000.");
+    const status = body.status == null ? "pending" : timesheetStatus(body.status);
+    if (manager.employeeId != null && manager.employeeId === employeeId && status !== "pending") {
+      throw new HttpError(403, "You cannot approve or flag your own timesheet.");
+    }
+    const managerNote = optionalString(body.managerNote, "Manager note", 500);
+
+    const duplicate = await sql<{ id: number }>(
+      "select id from timesheets where employee_id = $1 and work_date = $2 and clock_in = $3 and clock_out = $4 limit 1",
+      [employeeId, workDate, clockIn, clockOut],
+    );
+    if (duplicate[0]) throw new HttpError(409, "Those hours are already on this employee's timesheet for that day.");
+
+    const shift = (
+      await sql<{ id: number }>(
+        "select id from shifts where employee_id = $1 and shift_date = $2 order by start_time limit 1",
+        [employeeId, workDate],
+      )
+    )[0];
+
+    const inserted = await sql<{ id: number }>(
+      `insert into timesheets (employee_id, work_date, clock_in, clock_out, break_minutes, status, manager_note, shift_id, tips)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       returning id`,
+      [employeeId, workDate, clockIn, clockOut, breakMinutes, status, managerNote, shift?.id ?? null, tips],
+    );
+    return viewerJson({ timesheet: await getTimesheet(manager.companyId, inserted[0].id) }, 201);
   } catch (error) {
     return jsonError(error);
   }

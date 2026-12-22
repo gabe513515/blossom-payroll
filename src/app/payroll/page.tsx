@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { api, hoursLabel, money } from "@/lib/api";
-import { addDays, DEMO_TODAY, formatDayLabel, formatRange, payPeriodFor } from "@/lib/dates";
+import { addDays, businessToday, formatDayLabel, formatRange, payPeriodFor } from "@/lib/dates";
 import type { PayFrequency, PayStub, PayrollException } from "@/lib/types";
 import { ManagerOnly, useAccess } from "@/components/AccessProvider";
 import { Badge, Button, ErrorBanner, Modal, PageHeader } from "@/components/ui";
@@ -45,8 +45,8 @@ export default function PayrollPage() {
 }
 
 function PayrollRegister() {
-  const closed = payPeriodFor(addDays(DEMO_TODAY, -14));
-  const yesterday = addDays(DEMO_TODAY, -1);
+  const closed = payPeriodFor(addDays(businessToday(), -14));
+  const yesterday = addDays(businessToday(), -1);
   const [frequency, setFrequency] = useState<PayFrequency>("biweekly");
   const [start, setStart] = useState(closed.start);
   const [end, setEnd] = useState(closed.end);
@@ -182,7 +182,7 @@ function PayrollRegister() {
             ) : null}
             {!data.canRun && data.status === "preview" ? (
               <p className="text-sm text-muted">
-                {data.end >= DEMO_TODAY
+                {data.end >= businessToday()
                   ? frequency === "daily"
                     ? "This day is still open. Preview the register now and run daily pay after the day closes."
                     : "This period is still open. Preview the register now and run payroll after it closes."

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { api, hoursLabel } from "@/lib/api";
-import { addDays, DEMO_TODAY, formatDayLabel, formatRange, formatTime, startOfWeek } from "@/lib/dates";
+import { addDays, businessToday, formatDayLabel, formatRange, formatTime, startOfWeek } from "@/lib/dates";
 import type { CoverageGap, Department, Employee, OvertimeRisk, Shift } from "@/lib/types";
 import { useAccess } from "@/components/AccessProvider";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
@@ -42,9 +42,9 @@ export default function SchedulePage() {
   const access = useAccess();
   const manager = access.level === "manager";
   const teamView = manager || access.role === "manager";
-  const [week, setWeek] = useState(startOfWeek(DEMO_TODAY));
+  const [week, setWeek] = useState(startOfWeek(businessToday()));
   const [data, setData] = useState<ScheduleResponse | null>(null);
-  const [day, setDay] = useState(DEMO_TODAY);
+  const [day, setDay] = useState(businessToday());
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -54,7 +54,7 @@ export default function SchedulePage() {
       const result = await api<ScheduleResponse>(`/api/schedule?week=${nextWeek}`);
       setData(result);
       setError("");
-      if (!result.days.includes(day)) setDay(result.days.includes(DEMO_TODAY) ? DEMO_TODAY : result.days[0]);
+      if (!result.days.includes(day)) setDay(result.days.includes(businessToday()) ? businessToday() : result.days[0]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load the schedule.");
     }

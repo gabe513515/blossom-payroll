@@ -1,5 +1,5 @@
 import { requireManager } from "@/lib/access";
-import { DEMO_TODAY, addDays, isIsoDate, payPeriodFor, startOfWeek, weekDays } from "@/lib/dates";
+import { businessToday, addDays, isIsoDate, payPeriodFor, startOfWeek, weekDays } from "@/lib/dates";
 import {
   actualHoursByEmployee,
   findCoverageGaps,
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
     if (manager instanceof Response) return manager;
     const url = new URL(request.url);
     const range = url.searchParams.get("range") ?? "period";
-    const anchor = url.searchParams.get("date") ?? DEMO_TODAY;
+    const anchor = url.searchParams.get("date") ?? businessToday();
     if (!isIsoDate(anchor)) throw new HttpError(400, "Date is invalid.");
 
     let start: string;
@@ -124,7 +124,7 @@ export async function GET(request: Request) {
       byRole.set(sheet.role, row);
     }
 
-    const currentWeekStart = startOfWeek(DEMO_TODAY);
+    const currentWeekStart = startOfWeek(businessToday());
     const currentWeekShifts = shifts.filter(
       (shift) => shift.date >= currentWeekStart && shift.date <= addDays(currentWeekStart, 6),
     );

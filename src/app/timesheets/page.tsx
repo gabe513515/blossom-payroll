@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Plus } from "lucide-react";
 import { api, hoursLabel, money } from "@/lib/api";
-import { addDays, DEMO_TODAY, formatDayLabel, formatRange, formatTime, payPeriodFor } from "@/lib/dates";
-import type { Timesheet, TimesheetStatus } from "@/lib/types";
+import { addDays, businessToday, formatDayLabel, formatRange, formatTime, payPeriodFor } from "@/lib/dates";
+import type { Employee, Timesheet, TimesheetStatus } from "@/lib/types";
 import { useAccess } from "@/components/AccessProvider";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
@@ -15,7 +15,7 @@ export default function TimesheetsPage() {
   const manager = access.level === "manager";
   const approver = manager || access.role === "manager";
   const showPay = manager;
-  const initial = payPeriodFor(DEMO_TODAY);
+  const initial = payPeriodFor(businessToday());
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
   const [rows, setRows] = useState<Timesheet[]>([]);
@@ -23,6 +23,32 @@ export default function TimesheetsPage() {
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Timesheet | null>(null);
   const [saving, setSaving] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [employees, setEmployees] = useState<Employee[]>([]);
+
+  async function openAdd() {
+    try {
+      const result = await api<{ employees: Employee[] }>("/api/employees");
+      setEmployees(result.employees.filter((employee) => employee.status !== "inactive"));
+      setAdding(true);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load employees.");
+    }
+  }
+
+  async function addHours(entry: NewTimesheet) {
+    setSaving(true);
+    try {
+      await api("/api/timesheets", { method: "POST", body: JSON.stringify(entry) });
+      setAdding(false);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add those hours.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function load(nextStart = start, nextEnd = end) {
     try {
@@ -92,13 +118,21 @@ export default function TimesheetsPage() {
               : "Your clock-in, clock-out, breaks, and tips. The admin adjusts and approves timesheets."
         }
         actions={
-          manager ? (
-            <a href={`/api/timesheets/export?start=${start}&end=${end}`}>
-              <Button variant="secondary">
-                <Download size={16} />
-                Export CSV
+          approver ? (
+            <>
+              <Button onClick={() => void openAdd()}>
+                <Plus size={16} />
+                Add hours
               </Button>
-            </a>
+              {manager ? (
+                <a href={`/api/timesheets/export?start=${start}&end=${end}`}>
+                  <Button variant="secondary">
+                    <Download size={16} />
+                    Export CSV
+                  </Button>
+                </a>
+              ) : null}
+            </>
           ) : null
         }
       />
@@ -184,9 +218,21 @@ export default function TimesheetsPage() {
         {visible.length === 0 ? (
           <p className="rounded-3xl border border-line bg-card p-6 text-sm text-muted">
             No timesheets match this filter.
+            {approver ? " Use Add hours to record time worked so it can be approved and paid." : ""}
           </p>
         ) : null}
       </div>
+
+      {adding ? (
+        <AddHoursModal
+          employees={employees}
+          defaultDate={start <= businessToday() && businessToday() <= end ? businessToday() : start}
+          saving={saving}
+          canEditPay={manager}
+          onClose={() => setAdding(false)}
+          onSave={addHours}
+        />
+      ) : null}
 
       {editing ? (
         <TimesheetEditor
@@ -318,6 +364,112 @@ function TimesheetEditor({
           </Button>
         </div>
       </form>
+    </Modal>
+  );
+}
+
+type NewTimesheet = {
+  employeeId: number;
+  workDate: string;
+  clockIn: string;
+  clockOut: string;
+  breakMinutes: number;
+  tips: number;
+  status: TimesheetStatus;
+  managerNote: string;
+};
+
+function AddHoursModal({
+  employees,
+  defaultDate,
+  saving,
+  canEditPay,
+  onClose,
+  onSave,
+}: {
+  employees: Employee[];
+  defaultDate: string;
+  saving: boolean;
+  canEditPay: boolean;
+  onClose: () => void;
+  onSave: (entry: NewTimesheet) => Promise<void>;
+}) {
+  const [employeeId, setEmployeeId] = useState(employees[0] ? String(employees[0].id) : "");
+  const [workDate, setWorkDate] = useState(defaultDate);
+  const [clockIn, setClockIn] = useState("09:00");
+  const [clockOut, setClockOut] = useState("17:00");
+  const [breakMinutes, setBreakMinutes] = useState("30");
+  const [tips, setTips] = useState("0");
+  const [managerNote, setManagerNote] = useState("");
+  const [approve, setApprove] = useState(true);
+
+  return (
+    <Modal title="Add hours" onClose={onClose}>
+      {employees.length === 0 ? (
+        <p className="text-sm text-muted">Add an employee to the directory before recording hours.</p>
+      ) : (
+        <form
+          className="grid gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void onSave({
+              employeeId: Number(employeeId),
+              workDate,
+              clockIn,
+              clockOut,
+              breakMinutes: Number(breakMinutes),
+              tips: Number(tips),
+              status: approve ? "approved" : "pending",
+              managerNote,
+            });
+          }}
+        >
+          <Field label="Employee">
+            <select className={inputClass} value={employeeId} onChange={(event) => setEmployeeId(event.target.value)}>
+              {employees.map((employee) => (
+                <option key={employee.id} value={employee.id}>
+                  {employee.firstName} {employee.lastName}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Work date">
+            <input className={inputClass} type="date" value={workDate} onChange={(event) => setWorkDate(event.target.value)} required />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Clock in">
+              <input className={inputClass} type="time" value={clockIn} onChange={(event) => setClockIn(event.target.value)} required />
+            </Field>
+            <Field label="Clock out">
+              <input className={inputClass} type="time" value={clockOut} onChange={(event) => setClockOut(event.target.value)} required />
+            </Field>
+          </div>
+          <Field label="Break minutes">
+            <input className={inputClass} inputMode="numeric" value={breakMinutes} onChange={(event) => setBreakMinutes(event.target.value)} />
+          </Field>
+          {canEditPay ? (
+            <Field label="Tips">
+              <input className={inputClass} inputMode="decimal" value={tips} onChange={(event) => setTips(event.target.value)} />
+            </Field>
+          ) : null}
+          <Field label="Manager note">
+            <textarea
+              className={`${inputClass} min-h-20 py-2`}
+              value={managerNote}
+              onChange={(event) => setManagerNote(event.target.value)}
+            />
+          </Field>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={approve} onChange={(event) => setApprove(event.target.checked)} />
+            Approve these hours now
+          </label>
+          <div className="mt-2">
+            <Button type="submit" disabled={saving || !employeeId}>
+              Save hours
+            </Button>
+          </div>
+        </form>
+      )}
     </Modal>
   );
 }

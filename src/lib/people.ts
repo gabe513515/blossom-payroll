@@ -1,6 +1,6 @@
 import { sql } from "./db";
 import { getEmployee } from "./queries";
-import { DEMO_TODAY } from "./dates";
+import { businessToday } from "./dates";
 import type { Benefit, BenefitEnrollment, Candidate, JobOpening, OnboardingTask, Promotion } from "./types";
 
 function num(value: string | number): number {
@@ -311,6 +311,6 @@ export async function listPromotions(): Promise<Promotion[]> {
     startsOn: row.starts_on,
     endsOn: row.ends_on,
     active: Boolean(row.active),
-    live: Boolean(row.active) && row.starts_on <= DEMO_TODAY && row.ends_on >= DEMO_TODAY,
+    live: Boolean(row.active) && row.starts_on <= businessToday() && row.ends_on >= businessToday(),
   }));
 }
