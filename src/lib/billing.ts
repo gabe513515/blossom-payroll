@@ -208,7 +208,33 @@ export function subscriptionPeriodEnd(subscription: Stripe.Subscription): Date |
   return typeof unix === "number" ? new Date(unix * 1000) : null;
 }
 
-export async function ensurePromoCoupon(stripe: Stripe, code: string, percentOff: number): Promise<string> {
+export function stripeCouponDuration(duration: string | null | undefined): "once" | "forever" {
+  return duration === "forever" ? "forever" : "once";
+}
+
+export async function unlockCompanyComplimentary(input: {
+  companyId: number;
+  planTier: string;
+  note: string;
+}): Promise<void> {
+  await sql(
+    `update companies
+     set plan_tier = $2,
+         subscription_status = 'active',
+         billing_exempt = true,
+         custom_monthly_price_cents = 0,
+         custom_pricing_note = $3
+     where id = $1`,
+    [input.companyId, input.planTier, input.note],
+  );
+}
+
+export async function ensurePromoCoupon(
+  stripe: Stripe,
+  code: string,
+  percentOff: number,
+  duration: string = "once",
+): Promise<string> {
   const couponId = `blossom-promo-${code.toLowerCase()}`;
   try {
     const existing = await stripe.coupons.retrieve(couponId);
@@ -219,7 +245,7 @@ export async function ensurePromoCoupon(stripe: Stripe, code: string, percentOff
   const created = await stripe.coupons.create({
     id: couponId,
     percent_off: percentOff,
-    duration: "once",
+    duration: stripeCouponDuration(duration),
     name: `Blossom Payroll promo ${code}`,
   });
   return created.id;
