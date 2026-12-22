@@ -7,6 +7,7 @@ import {
   PLANS,
   type PlanTier,
 } from "./plans";
+import { persistableInterval, type BillingInterval } from "./billing-interval";
 import { listActivePromoCodes, promoCodesForStripeSync, type PromoCode } from "./promo";
 
 export const LAUNCH_COUPON_ID = "blossom-launch-50";
@@ -20,6 +21,7 @@ export type CompanyBilling = {
   customMonthlyPriceCents: number | null;
   customPricingNote: string;
   billingExempt: boolean;
+  billingInterval: BillingInterval;
 };
 
 export function centsToDollars(cents: number): number {
@@ -96,6 +98,7 @@ export function publicPlans() {
     name: plan.name,
     employeeLimit: plan.employeeLimit,
     monthlyPrice: plan.monthlyPrice,
+    annualPrice: plan.annualPrice,
     launchPrice: plan.monthlyPrice,
     summary: plan.summary,
   }));
@@ -111,9 +114,10 @@ export async function readCompanyBilling(companyId: number): Promise<CompanyBill
     custom_monthly_price_cents: number | string | null;
     custom_pricing_note: string | null;
     billing_exempt: boolean | number | null;
+    billing_interval: string | null;
   }>(
     `select stripe_customer_id, stripe_subscription_id, plan_tier, subscription_status, current_period_end,
-            custom_monthly_price_cents, custom_pricing_note, billing_exempt
+            custom_monthly_price_cents, custom_pricing_note, billing_exempt, billing_interval
      from companies
      where id = $1`,
     [companyId],
@@ -134,6 +138,7 @@ export async function readCompanyBilling(companyId: number): Promise<CompanyBill
     customMonthlyPriceCents: customCents != null && Number.isFinite(customCents) ? customCents : null,
     customPricingNote: (row?.custom_pricing_note ?? "").trim(),
     billingExempt: Boolean(row?.billing_exempt),
+    billingInterval: persistableInterval(row?.billing_interval),
   };
 }
 
@@ -156,8 +161,10 @@ export async function saveSubscription(input: {
   planTier: string | null;
   status: string | null;
   periodEnd: Date | null;
+  billingInterval?: string | null;
 }): Promise<void> {
   const plan = input.planTier ? planByTier(input.planTier)?.tier ?? null : null;
+  const interval = input.billingInterval ? persistableInterval(input.billingInterval) : null;
   if (input.companyId) {
     await sql(
       `update companies
@@ -165,9 +172,10 @@ export async function saveSubscription(input: {
            stripe_subscription_id = $3,
            plan_tier = coalesce($4, plan_tier),
            subscription_status = $5,
-           current_period_end = $6
+           current_period_end = $6,
+           billing_interval = coalesce($7, billing_interval)
        where id = $1`,
-      [input.companyId, input.customerId, input.subscriptionId, plan, input.status, input.periodEnd],
+      [input.companyId, input.customerId, input.subscriptionId, plan, input.status, input.periodEnd, interval],
     );
     return;
   }
@@ -177,10 +185,11 @@ export async function saveSubscription(input: {
        set stripe_customer_id = coalesce($2, stripe_customer_id),
            plan_tier = coalesce($3, plan_tier),
            subscription_status = $4,
-           current_period_end = $5
+           current_period_end = $5,
+           billing_interval = coalesce($6, billing_interval)
        where stripe_subscription_id = $1
        returning id`,
-      [input.subscriptionId, input.customerId, plan, input.status, input.periodEnd],
+      [input.subscriptionId, input.customerId, plan, input.status, input.periodEnd, interval],
     );
     if (updated[0]) return;
   }
@@ -190,9 +199,10 @@ export async function saveSubscription(input: {
        set stripe_subscription_id = coalesce($2, stripe_subscription_id),
            plan_tier = coalesce($3, plan_tier),
            subscription_status = $4,
-           current_period_end = $5
+           current_period_end = $5,
+           billing_interval = coalesce($6, billing_interval)
        where stripe_customer_id = $1`,
-      [input.customerId, input.subscriptionId, plan, input.status, input.periodEnd],
+      [input.customerId, input.subscriptionId, plan, input.status, input.periodEnd, interval],
     );
   }
 }

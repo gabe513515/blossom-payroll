@@ -4,10 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatPlanPrice, PLANS } from "@/lib/plans";
+import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
 import { OpsBonusCallout } from "@/components/OpsBonusCallout";
 import { PublicFooter } from "@/components/PublicFooter";
 import { LANDING_FAQS, LANDING_FEATURES } from "@/lib/landing-content";
 import { BIN_CHARTS_PROFIT_POINTS, BIN_CHARTS_SUMMARY, BIN_CHARTS_TITLE, planPosTotals } from "@/lib/pos-public";
+import type { BillingInterval } from "@/lib/billing-interval";
 
 function planForTeam(size: number) {
   if (size <= 15) return PLANS[0];
@@ -18,6 +20,8 @@ function planForTeam(size: number) {
 export function LandingPage() {
   const [teamSize, setTeamSize] = useState("12");
   const [currentBill, setCurrentBill] = useState("250");
+  const [interval, setInterval] = useState<BillingInterval>("month");
+  const annual = interval === "year";
   const size = Math.max(1, Number(teamSize) || 1);
   const bill = Math.max(0, Number(currentBill) || 0);
   const plan = planForTeam(size);
@@ -143,19 +147,26 @@ export function LandingPage() {
       <section id="pricing" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">Plans &amp; pricing</h2>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-muted">
-          Plans renew monthly until canceled anytime from Billing → Manage billing or by contacting 432-994-5563. There are no hidden setup fees.
+          Pay monthly, or choose annual billing and save 2 months. Starter is $49/mo or $490/yr, Growth is $99/mo or $990/yr, and Scale is $199/mo or $1,990/yr. Cancel anytime from Billing → Manage billing or by contacting 432-994-5563. There are no hidden setup fees.
         </p>
+        <div className="mt-4">
+          <BillingIntervalToggle value={interval} onChange={setInterval} id="pricing-interval" />
+        </div>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           {PLANS.map((item) => {
+            const price = annual ? item.annualPrice : item.monthlyPrice;
             return (
               <article key={item.tier} className="rounded-3xl border border-line bg-white p-6">
                 <h3 className="font-display text-2xl text-pine-deep">{item.name}</h3>
                 <p className="mt-2 font-display text-4xl text-pine-deep">
-                  {formatPlanPrice(item.monthlyPrice)}
-                  <span className="text-base text-muted"> / month</span>
+                  {formatPlanPrice(price)}
+                  <span className="text-base text-muted"> {annual ? "/ year" : "/ month"}</span>
+                </p>
+                <p className="mt-1 text-sm text-muted">
+                  {formatPlanPrice(item.monthlyPrice)}/mo or {formatPlanPrice(item.annualPrice)}/yr
                 </p>
                 <p className="mt-3 text-sm text-muted">{item.summary}</p>
-                <Link href={`/signup?plan=${item.tier}`} className="mt-6 inline-flex min-h-12 items-center rounded-full bg-pine px-5 text-sm font-semibold text-white">
+                <Link href={`/signup?plan=${item.tier}&interval=${interval}`} className="mt-6 inline-flex min-h-12 items-center rounded-full bg-pine px-5 text-sm font-semibold text-white">
                   Choose {item.name}
                 </Link>
               </article>
@@ -167,7 +178,7 @@ export function LandingPage() {
       <section id="pos" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">Blossom POS add-on</h2>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-muted">
-          Add a register, profit and loss, and daily restock for $100/month on top of a payroll plan. Cash sales can be recorded in the register. Card payments require Stripe setup. Restaurants, cafes, bakeries, and food trucks can also opt in to Bin Charts & Food Waste Control.
+          Add a register, profit and loss, daily restock, and Food Waste Bin Charts for $100/month or $1,000/year on top of a payroll plan. Cash sales can be recorded in the register. Card payments require Stripe setup. Restaurants, cafes, bakeries, and food trucks can also opt in to Bin Charts & Food Waste Control.
         </p>
         <div className="mt-5 overflow-hidden rounded-[2rem] border border-line bg-white">
           <div className="bg-pine-deep px-6 py-7 text-white sm:px-8">
@@ -189,11 +200,13 @@ export function LandingPage() {
             <article key={row.tier} className="rounded-3xl border border-line bg-white p-6">
               <h3 className="font-display text-2xl text-pine-deep">{row.name} + POS</h3>
               <p className="mt-2 font-display text-4xl text-pine-deep">
-                {row.totalLabel}
-                <span className="text-base text-muted"> / month</span>
+                {annual ? row.annualTotalLabel : row.totalLabel}
+                <span className="text-base text-muted"> {annual ? "/ year" : "/ month"}</span>
               </p>
               <p className="mt-3 text-sm text-muted">
-                {row.payrollLabel} payroll + $100 POS
+                {annual
+                  ? `${row.annualPayrollLabel} payroll + $1,000 POS`
+                  : `${row.payrollLabel} payroll + $100 POS`}
               </p>
             </article>
           ))}

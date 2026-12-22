@@ -2,10 +2,11 @@ import { PLANS, formatPlanPrice } from "@/lib/plans";
 
 /** Published POS add-on price. Keep in sync with POS_ADDON_PRICE_CENTS in pos-billing. */
 export const POS_ADDON_MONTHLY = 100;
+export const POS_ADDON_ANNUAL = 1000;
 
 export const POS_PUBLIC_TITLE = "Blossom POS add-on";
 export const POS_PUBLIC_DESCRIPTION =
-  "Blossom POS is a $100/month add-on for register sales, profit and loss, and daily restock. Optional Bin Charts & Food Waste Control builds hourly prep pars from completed POS sales so food shops can stop over-prepping and track waste against profit. Pair it with a $49, $99, or $199 payroll plan. Cash sales can be recorded in the register. Card payments require Stripe setup.";
+  "Blossom POS is a $100/month or $1,000/year add-on for register sales, profit and loss, and daily restock. Optional Bin Charts & Food Waste Control builds hourly prep pars from completed POS sales so food shops can stop over-prepping and track waste against profit. Pair it with a $49, $99, or $199 payroll plan. Cash sales can be recorded in the register. Card payments require Stripe setup.";
 
 export const BIN_CHARTS_TITLE = "Bin Charts & Food Waste Control";
 export const BIN_CHARTS_EYEBROW = "Optional for restaurants, cafes, bakeries, and food trucks";
@@ -86,11 +87,11 @@ export const POS_STEPS = [
 export const POS_FAQS = [
   {
     q: "How much does Blossom POS cost?",
-    a: "Blossom POS is a $100/month add-on. It is billed in addition to the company payroll plan.",
+    a: "Blossom POS is a $100/month or $1,000/year add-on. It is billed in addition to the company payroll plan. Annual billing saves 2 months.",
   },
   {
     q: "How does POS combine with payroll plans?",
-    a: "Starter plus POS is $149/month, Growth plus POS is $199/month, and Scale plus POS is $299/month.",
+    a: "Starter plus POS is $149/month or $1,490/year, Growth plus POS is $199/month or $1,990/year, and Scale plus POS is $299/month or $2,990/year.",
   },
   {
     q: "Can the register record cash sales?",
@@ -114,6 +115,10 @@ export function payrollPosTotal(monthlyPrice: number): number {
   return monthlyPrice + POS_ADDON_MONTHLY;
 }
 
+export function payrollPosAnnualTotal(annualPrice: number): number {
+  return annualPrice + POS_ADDON_ANNUAL;
+}
+
 export function planPosTotals() {
   return PLANS.map((plan) => ({
     tier: plan.tier,
@@ -123,6 +128,11 @@ export function planPosTotals() {
     total: payrollPosTotal(plan.monthlyPrice),
     payrollLabel: formatPlanPrice(plan.monthlyPrice),
     totalLabel: formatPlanPrice(payrollPosTotal(plan.monthlyPrice)),
+    annualPayroll: plan.annualPrice,
+    annualPos: POS_ADDON_ANNUAL,
+    annualTotal: payrollPosAnnualTotal(plan.annualPrice),
+    annualPayrollLabel: formatPlanPrice(plan.annualPrice),
+    annualTotalLabel: formatPlanPrice(payrollPosAnnualTotal(plan.annualPrice)),
   }));
 }
 

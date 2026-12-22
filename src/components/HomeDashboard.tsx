@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { canRunPayroll, useAccess } from "@/components/AccessProvider";
 import { ClockPanel } from "@/components/ClockPanel";
+import { PosUpsellCard } from "@/components/PosUpsellCard";
 import { api, hoursLabel, money } from "@/lib/api";
 import { formatDayLabel, formatTime } from "@/lib/dates";
 
@@ -96,6 +97,7 @@ export function HomeDashboard() {
         </p>
       </section>
       {error ? <p className="mb-4 text-sm text-alert">{error}</p> : null}
+      {access.role === "admin" ? <PosUpsellCard /> : null}
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <Kpi label="Next payday" value={teamData ? formatDayLabel(teamData.payday) : "—"} hint="Upcoming deposit date" />
         <Kpi label="Current-period hours" value={hoursLabel(teamData?.hours ?? 0)} hint="All recorded hours this period" />

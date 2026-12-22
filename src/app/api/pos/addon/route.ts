@@ -26,6 +26,7 @@ import {
   savePosSubscription,
   unlockPosAddon,
 } from "@/lib/pos-billing";
+import { parseBillingInterval } from "@/lib/billing-interval";
 import { lookupPromoCode } from "@/lib/promo";
 import { accountKey, rateLimit } from "@/lib/rate-limit";
 import { appOrigin } from "@/lib/session";
@@ -63,6 +64,7 @@ export async function GET(request: Request) {
       companyId: owner.companyId,
       subscriptionId,
       status: "active",
+      billingInterval: session.metadata?.pos_interval ?? session.metadata?.interval ?? "month",
     });
     await unlockComplimentaryCheckoutPromo({
       stripe,
@@ -85,6 +87,7 @@ export async function POST(request: Request) {
       throw new HttpError(429, "Too many checkout attempts. Try again later.");
     }
     const body = asRecord(await request.json().catch(() => ({})));
+    const interval = parseBillingInterval(body.interval);
     const company = await readPosCompany(owner.companyId);
     if (companyHasPosAccess(company) && company.posAddonActive) {
       throw new HttpError(409, "Blossom POS is already active for this company.");
@@ -137,6 +140,7 @@ export async function POST(request: Request) {
           companyId: owner.companyId,
           uiMode,
           coupon,
+          interval,
         }),
       );
       if (uiMode === "embedded") {

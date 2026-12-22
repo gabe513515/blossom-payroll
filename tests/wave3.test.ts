@@ -67,6 +67,7 @@ describe("wave 3 pricing", () => {
     assert.equal(formatPlanPrice(49), "$49");
     assert.equal(formatPlanPrice(99), "$99");
     assert.equal(formatPlanPrice(199), "$199");
+    assert.equal(formatPlanPrice(1990), "$1,990");
     const promo = await lookupPromoCode("launch50");
     assert.equal(promo?.percentOff, 50);
     const owner = await paidCompany("pricing");

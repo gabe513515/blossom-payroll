@@ -5,7 +5,13 @@ import {
   readCompanyBilling,
   stripeCheckoutReady,
 } from "@/lib/billing";
-import { companyHasPosAccess, POS_ADDON_NAME, POS_ADDON_PRICE_CENTS, readPosCompany } from "@/lib/pos-billing";
+import {
+  companyHasPosAccess,
+  POS_ADDON_ANNUAL_PRICE_CENTS,
+  POS_ADDON_NAME,
+  POS_ADDON_PRICE_CENTS,
+  readPosCompany,
+} from "@/lib/pos-billing";
 import { jsonError } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -37,13 +43,16 @@ export async function GET(request: Request) {
         currentPeriodEnd: billing.currentPeriodEnd,
         canManage: Boolean(billing.stripeCustomerId),
         paidAccess,
+        billingInterval: billing.billingInterval,
       },
       posAddon: {
         name: POS_ADDON_NAME,
         monthlyPrice: POS_ADDON_PRICE_CENTS / 100,
+        annualPrice: POS_ADDON_ANNUAL_PRICE_CENTS / 100,
         active: companyHasPosAccess(pos),
         billingExempt: pos.billingExempt,
         subscriptionId: pos.posStripeSubscriptionId,
+        billingInterval: pos.posBillingInterval,
       },
     });
   } catch (error) {
