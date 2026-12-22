@@ -29,8 +29,11 @@ const PUBLIC_COPY_FILES = [
   "src/components/PosPublicPage.tsx",
   "src/components/PosBillCalculator.tsx",
   "src/components/LandingPage.tsx",
+  "src/components/TemplatesPublicPage.tsx",
+  "src/components/OpsBonusCallout.tsx",
   "src/lib/pos-public.ts",
   "src/lib/landing-content.ts",
+  "src/lib/ops-templates.ts",
   "src/lib/seo.ts",
 ];
 
@@ -53,6 +56,16 @@ describe("public POS page routing", () => {
     assert.match(access, /pathname === "\/pos"/);
     assert.match(shell, /pathname === "\/pos"/);
   });
+
+  it("keeps signed-out /templates public in the access shell", () => {
+    const access = readFileSync("src/components/AccessProvider.tsx", "utf8");
+    const shell = readFileSync("src/components/AppShell.tsx", "utf8");
+    const page = readFileSync("src/app/templates/page.tsx", "utf8");
+    assert.match(access, /pathname === "\/templates"/);
+    assert.match(shell, /pathname === "\/templates"/);
+    assert.match(page, /TemplatesPublicPage/);
+    assert.match(page, /TemplatesLibrary/);
+  });
 });
 
 describe("robots and sitemap", () => {
@@ -64,8 +77,11 @@ describe("robots and sitemap", () => {
     const disallow = Array.isArray(first.disallow) ? first.disallow : [first.disallow];
     assert.equal(allow.includes("/pos"), true);
     assert.equal(disallow.includes("/pos"), false);
+    assert.equal(allow.includes("/templates"), true);
+    assert.equal(disallow.includes("/templates"), false);
     const urls = sitemap().map((entry) => entry.url);
     assert.equal(urls.includes("https://blossompayroll.com/pos"), true);
+    assert.equal(urls.includes("https://blossompayroll.com/templates"), true);
   });
 });
 

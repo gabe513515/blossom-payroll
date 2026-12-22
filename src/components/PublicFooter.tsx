@@ -8,6 +8,8 @@ export function PublicFooter() {
         <p>
           <Link href="/pos" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">POS</Link>
           {" · "}
+          <Link href="/templates" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Templates</Link>
+          {" · "}
           <Link href="/privacy" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Privacy</Link>
           {" · "}
           <Link href="/terms" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Terms</Link>

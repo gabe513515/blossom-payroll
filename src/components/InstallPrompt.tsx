@@ -38,7 +38,7 @@ export function InstallPrompt() {
   if (hidden || (!installEvent && !iosHint)) return null;
 
   return (
-    <div className="fixed inset-x-3 bottom-24 z-40 rounded-3xl border border-line bg-card p-4 shadow-xl lg:bottom-4 lg:left-auto lg:right-4 lg:w-80">
+    <div className="print-hidden fixed inset-x-3 bottom-24 z-40 rounded-3xl border border-line bg-card p-4 shadow-xl lg:bottom-4 lg:left-auto lg:right-4 lg:w-80">
       <p className="font-medium text-pine-deep">Install Blossom</p>
       <p className="mt-1 text-sm leading-6 text-muted">
         {iosHint

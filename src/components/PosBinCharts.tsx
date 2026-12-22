@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bar,
@@ -288,10 +289,16 @@ export function PosBinCharts({
           <li>Prep and waste logs that snapshot recommended par and item cost.</li>
           <li>Food cost variance versus profit for today, 7 days, and 28 days.</li>
         </ul>
-        <div className="mt-5">
+        <div className="mt-5 flex flex-wrap gap-2">
           <Button onClick={() => void enableCharts()} disabled={busy !== ""}>
             {busy === "enable" ? "Enabling…" : "Enable Bin Charts"}
           </Button>
+          <Link
+            href="/templates/bin-chart"
+            className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium text-pine-deep"
+          >
+            Print blank bin chart
+          </Link>
         </div>
       </article>
     );
@@ -433,6 +440,12 @@ export function PosBinCharts({
           <Button variant="secondary" onClick={() => window.print()}>
             Print Kitchen Sheet
           </Button>
+          <Link
+            href="/templates/bin-chart"
+            className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium text-pine-deep"
+          >
+            Blank printable bin chart
+          </Link>
           <Button
             variant="secondary"
             onClick={() => {

@@ -1,6 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { canManageHiring, requireCompany, runsPayroll, type CompanyViewer } from "./access";
+import { canManageHiring, canUseOpsTemplates, requireCompany, runsPayroll, type CompanyViewer } from "./access";
 
 export async function incomingPageRequest(path: string): Promise<Request> {
   const headerList = await headers();
@@ -37,6 +37,12 @@ export async function requirePayrollPage(path: string): Promise<CompanyViewer> {
 export async function requireHiringPage(path: string): Promise<CompanyViewer> {
   const viewer = await companyViewer(path);
   if (!canManageHiring(viewer.role)) redirect("/");
+  return viewer;
+}
+
+export async function requireOpsTemplatesPage(path: string): Promise<CompanyViewer> {
+  const viewer = await companyViewer(path);
+  if (!canUseOpsTemplates(viewer.role)) redirect("/");
   return viewer;
 }
 

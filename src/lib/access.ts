@@ -57,6 +57,19 @@ export function canManageHiring(role: AppRole): boolean {
   return role === "admin" || role === "specialist" || role === "manager";
 }
 
+export function canUseOpsTemplates(role: AppRole): boolean {
+  return role === "admin" || role === "specialist" || role === "manager";
+}
+
+export async function requireOpsTemplates(request: Request): Promise<CompanyViewer | Response> {
+  const viewer = await requireCompany(request);
+  if (viewer instanceof Response) return viewer;
+  if (!canUseOpsTemplates(viewer.role)) {
+    return accessDenied("Operations templates are for company admins and managers.");
+  }
+  return viewer;
+}
+
 async function isFirmMember(identity: SignedIn): Promise<boolean> {
   if (identity.teamAdmin) {
     await sql(
