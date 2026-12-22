@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Outfit } from "next/font/google";
 import { AppShell } from "@/components/AppShell";
+import { FeedbackBox } from "@/components/FeedbackBox";
 import { OG_IMAGE, OG_IMAGE_URL } from "@/lib/seo";
 import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/site";
 import "./globals.css";
@@ -70,6 +71,7 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${outfit.variable} ${fraunces.variable} antialiased`}>
         <AppShell>{children}</AppShell>
+        <FeedbackBox />
       </body>
     </html>
   );

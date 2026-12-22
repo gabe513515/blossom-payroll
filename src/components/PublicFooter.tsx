@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FeedbackLink } from "@/components/FeedbackLink";
 
 export function PublicFooter() {
   return (
@@ -9,6 +10,8 @@ export function PublicFooter() {
           <Link href="/pos" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">POS</Link>
           {" · "}
           <Link href="/templates" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Templates</Link>
+          {" · "}
+          <FeedbackLink />
           {" · "}
           <Link href="/privacy" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Privacy</Link>
           {" · "}

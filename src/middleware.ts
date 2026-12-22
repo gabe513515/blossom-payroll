@@ -42,6 +42,7 @@ const PUBLIC_PREFIXES = [
   "/api/payroll/auto-run",
   "/api/billing/webhook",
   "/api/health",
+  "/api/feedback",
   "/manifest.webmanifest",
   "/icon",
   "/apple-touch-icon",
