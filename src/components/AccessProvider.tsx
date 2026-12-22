@@ -112,6 +112,19 @@ function CompanySetup({ access, onReady }: { access: Access; onReady: () => void
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    if (access.firm) return;
+    try {
+      const pending = window.sessionStorage.getItem("blossom-pending-company");
+      if (pending) {
+        setName(pending);
+        window.sessionStorage.removeItem("blossom-pending-company");
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [access.firm]);
+
+  useEffect(() => {
     if (!access.firm) return;
     api<{ companies: Array<{ id: number; name: string }> }>("/api/companies")
       .then((result) => setCompanies(result.companies))

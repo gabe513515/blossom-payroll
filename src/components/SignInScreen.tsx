@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, Field, inputClass } from "@/components/ui";
+import { PLANS, planByTier, type Plan } from "@/lib/plans";
 
 const ERRORS: Record<string, string> = {
   not_configured: "Google sign-in is not set up yet. Use email and password, or try Google again after it is configured.",
@@ -13,9 +14,14 @@ const ERRORS: Record<string, string> = {
   verify: "That confirmation link is invalid or expired.",
 };
 
+const PLAN_KEY = "blossom-selected-plan";
+const COMPANY_KEY = "blossom-pending-company";
+
 export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin" | "signup" }) {
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [mode, setMode] = useState<"signin" | "signup">(initialMode);
+  const [companyName, setCompanyName] = useState("");
+  const [plan, setPlan] = useState<Plan | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,6 +32,15 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setError(ERRORS[params.get("error") ?? ""] ?? "");
+    const fromUrl = params.get("plan");
+    let stored: string | null = null;
+    try {
+      stored = window.sessionStorage.getItem(PLAN_KEY);
+      if (fromUrl && planByTier(fromUrl)) window.sessionStorage.setItem(PLAN_KEY, fromUrl);
+    } catch {
+      stored = null;
+    }
+    setPlan(planByTier(fromUrl ?? "") ?? (stored ? planByTier(stored) : null));
     fetch("/api/auth/status")
       .then((response) => response.json())
       .then((data: { googleConfigured?: boolean }) => setConfigured(Boolean(data.googleConfigured)))
@@ -44,6 +59,22 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
       });
       const data = (await response.json().catch(() => ({}))) as { error?: string };
       if (!response.ok) throw new Error(data.error || "Could not sign in.");
+      if (mode === "signup" && companyName.trim()) {
+        // Create the company right away so the employer lands in their own workspace.
+        const created = await fetch("/api/companies", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ name: companyName.trim() }),
+        }).catch(() => null);
+        if (!created || !created.ok) {
+          // Fall back to the "Create your company" step, pre-filled with the name.
+          try {
+            window.sessionStorage.setItem(COMPANY_KEY, companyName.trim());
+          } catch {
+            /* ignore */
+          }
+        }
+      }
       window.location.href = "/";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not sign in.");
@@ -51,6 +82,8 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
       setSaving(false);
     }
   }
+
+  const signup = mode === "signup";
 
   return (
     <main className="grid min-h-screen place-items-center bg-paper px-4 py-10">
@@ -66,10 +99,26 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
             priority
           />
           <Link href="/" className="mt-5 inline-block text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll</Link>
-          <h1 className="mt-2 font-display text-4xl text-pine-deep">{mode === "signup" ? "Create account" : "Sign in"}</h1>
+          <h1 className="mt-2 font-display text-4xl text-pine-deep">{signup ? "Add your company" : "Sign in"}</h1>
           <p className="mt-3 text-sm leading-6 text-muted">
-            Sign in with email and password, or with Google. New employers can create an account and set up a company. Staff use the email on their invite or employee record.
+            {signup
+              ? "Enter your company name and create your login. Your company gets its own private workspace for payroll, scheduling, timesheets, and employee management."
+              : "Sign in with email and password, or with Google, to open your company's workspace."}
           </p>
+          {signup && plan ? (
+            <p className="mt-4 rounded-2xl bg-[#ffe3ee] px-4 py-3 text-sm text-pine-deep">
+              Selected plan: <strong>{plan.name}</strong> (${plan.monthlyPrice.toFixed(2)} / month). You can confirm it on the Billing page after setup.
+            </p>
+          ) : null}
+          {signup && !plan ? (
+            <p className="mt-4 text-sm text-muted">
+              Not sure which plan?{" "}
+              <Link href="/#pricing" className="text-pine underline">
+                See all plans &amp; pricing
+              </Link>
+              .
+            </p>
+          ) : null}
           {error ? <p className="mt-4 text-sm text-alert">{error}</p> : null}
           {notice ? <p className="mt-4 text-sm leading-6 text-muted">{notice}</p> : null}
           <form
@@ -79,38 +128,69 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
               void submit();
             }}
           >
-            {mode === "signup" ? (
-              <Field label="Name">
-                <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" />
+            {signup ? (
+              <Field label="Company name">
+                <input
+                  className={inputClass}
+                  value={companyName}
+                  onChange={(event) => setCompanyName(event.target.value)}
+                  autoComplete="organization"
+                  maxLength={80}
+                  placeholder="Your company's legal or business name"
+                />
               </Field>
             ) : null}
-            <Field label="Email">
-              <input className={inputClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" />
+            {signup ? (
+              <Field label="Your name">
+                <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" required />
+              </Field>
+            ) : null}
+            <Field label={signup ? "Login email" : "Email"}>
+              <input className={inputClass} type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required />
             </Field>
-            <Field label="Password">
+            <Field label={signup ? "Create a password" : "Password"}>
               <input
                 className={inputClass}
                 type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                autoComplete={signup ? "new-password" : "current-password"}
+                required
               />
             </Field>
-            {mode === "signup" ? <p className="text-xs text-muted">Use at least 10 characters.</p> : null}
+            {signup ? (
+              <p className="text-xs text-muted">
+                Use at least 10 characters. Joining a company as an employee? Leave the company name blank and use the email on your invite.
+              </p>
+            ) : null}
             <Button type="submit" disabled={saving}>
-              {mode === "signup" ? "Create account" : "Sign in"}
+              {signup ? (saving ? "Setting up…" : "Add Company & Create Login") : "Sign in"}
             </Button>
           </form>
+          {signup ? (
+            <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted">
+              {PLANS.map((item) => (
+                <Link
+                  key={item.tier}
+                  href={`/signup?plan=${item.tier}`}
+                  onClick={() => setPlan(item)}
+                  className={`rounded-full border px-3 py-1 ${plan?.tier === item.tier ? "border-pine text-pine-deep" : "border-line"}`}
+                >
+                  {item.name} · ${item.monthlyPrice.toFixed(0)}/mo
+                </Link>
+              ))}
+            </div>
+          ) : null}
           <button
             type="button"
             className="mt-3 text-sm text-pine"
             onClick={() => {
-              setMode(mode === "signup" ? "signin" : "signup");
+              setMode(signup ? "signin" : "signup");
               setError("");
               setNotice("");
             }}
           >
-            {mode === "signup" ? "Already have an account? Sign in" : "Need an account? Create one"}
+            {signup ? "Already have an account? Sign in" : "New company? Add your company"}
           </button>
           {configured === false ? (
             <p className="mt-4 rounded-2xl bg-paper px-4 py-3 text-sm leading-6 text-muted">
@@ -124,7 +204,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
               configured ? "border border-line bg-white text-ink hover:bg-paper" : "pointer-events-none bg-line text-muted"
             }`}
           >
-            Sign in with Google
+            {signup ? "Continue with Google" : "Sign in with Google"}
           </a>
         </div>
       </section>
