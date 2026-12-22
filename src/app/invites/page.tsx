@@ -85,8 +85,8 @@ function InvitesDesk() {
     <div>
       <PageHeader
         eyebrow={access.companyName}
-        title="Branded invites"
-        description="Invite someone to sign in with email and password, or with Google. New hires can also receive an offer letter and onboarding link so they can create their own password."
+        title="Invites and offer letters"
+        description="Invite someone to sign in with email and password. New hires can also receive an offer letter and onboarding link so they can create their own password."
       />
       <ErrorBanner message={error} />
       <section className="mb-4 grid gap-3 rounded-3xl border border-line bg-card p-4">
@@ -126,12 +126,12 @@ function InvitesDesk() {
         <section className="mb-4 overflow-hidden rounded-[2rem] border border-line bg-white">
           <div className="h-2 bg-[linear-gradient(90deg,#1a6fe0,#e2558a)]" />
           <div className="p-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll Services</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll</p>
             <h2 className="mt-2 font-display text-3xl text-pine-deep">You are invited to {access.companyName}</h2>
             <p className="mt-3 text-sm leading-6 text-muted">
-              Sign in with email and password, or with Google, using {latest.email}. After the company confirms a new password account, that email opens your {latest.role === "admin" ? "company admin" : latest.role} access.
+              Sign in with email and password using {latest.email}. After the company confirms a new password account, that email opens your {latest.role === "admin" ? "company admin" : latest.role} access.
               {latest.role === "admin"
-                ? " You keep ownership of the company. Blossom Payroll Services stays linked as the payroll specialist."
+                ? " You keep ownership of the company. Blossom Payroll stays linked as the payroll specialist."
                 : " Your company records stay separate from every other company."}
             </p>
           </div>

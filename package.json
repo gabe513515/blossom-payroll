@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test tests/**/*.test.ts",
+    "test": "NODE_ENV=test tsx --test --test-concurrency=1 tests/**/*.test.ts",
     "cap:sync": "npx cap sync"
   },
   "dependencies": {

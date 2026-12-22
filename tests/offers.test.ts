@@ -14,6 +14,7 @@ import { listJobRoles } from "../src/lib/roles";
 async function companyFixture() {
   const company = (await sql<{ id: number; name: string }>("select id, name from companies order by id limit 1"))[0];
   assert.ok(company);
+  await sql("update companies set subscription_status = 'active', billing_exempt = true, plan_tier = 'scale' where id = $1", [company.id]);
   const roles = await listJobRoles(company.id);
   const departments = await sql<{ id: number }>("select id from departments where company_id = $1 order by id limit 1", [company.id]);
   assert.ok(roles[0] && departments[0]);

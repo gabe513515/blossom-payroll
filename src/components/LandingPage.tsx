@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { formatPlanPrice, PLANS } from "@/lib/plans";
+import { formatPlanPrice, planEmployeeLimitLabel, PLANS } from "@/lib/plans";
 import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
 import { OpsBonusCallout } from "@/components/OpsBonusCallout";
 import { PublicFooter } from "@/components/PublicFooter";
@@ -30,7 +30,7 @@ export function LandingPage() {
   const annualSave = monthlySave * 12;
   const comparison = useMemo(
     () => [
-      ["Published flat pricing", "Yes, $49 / $99 / $199", "Often quoted after a sales call"],
+      ["Clear flat pricing", "Yes, $49 / $99 / $199", "Often quoted after a sales call"],
       ["Time tracking and shift tools", "Included", "Often sold as add-ons"],
       ["Same-day self-serve setup", "Yes", "Implementation projects are common"],
       ["Direct human support", "432-994-5563 · gabeespinoza66@gmail.com", "Ticket queues vary"],
@@ -76,7 +76,7 @@ export function LandingPage() {
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#ffd0e0]">For small businesses</p>
               <h1 className="mt-3 font-display text-4xl leading-tight sm:text-6xl">Payroll pricing you can see before you sign up.</h1>
               <p className="mt-4 max-w-2xl text-base leading-7 text-white/85 sm:text-lg">
-                Flat monthly plans at $49, $99, and $199. Geofenced time clock, breaks, scheduling, shift swaps and drops, offer letters, and handbooks are included. No setup fees and no long-term contract.
+                Flat monthly plans at $49, $99, and $199. Time clock, breaks, scheduling, shift swaps and drops, offer letters, and handbooks are included. Worksite location checks turn on once you add your worksite location. No setup fees and no long-term contract.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full bg-white px-6 text-sm font-semibold text-pine-deep">
@@ -147,7 +147,10 @@ export function LandingPage() {
       <section id="pricing" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">Plans &amp; pricing</h2>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-muted">
-          Pay monthly, or choose annual billing and save 2 months. Starter is $49/mo or $490/yr, Growth is $99/mo or $990/yr, and Scale is $199/mo or $1,990/yr. Cancel anytime from Billing → Manage billing or by contacting 432-994-5563. There are no hidden setup fees.
+          Pay monthly, or choose annual billing and save 2 months. Starter is $49/mo or $490/yr, Growth is $99/mo or $990/yr, and Scale is $199/mo or $1,990/yr. Cancel anytime from Billing, Manage billing, or by contacting 432-994-5563.
+        </p>
+        <p className="mt-3 max-w-3xl text-base font-medium text-pine-deep">
+          What you see is what you pay. No hidden fees.
         </p>
         <div className="mt-4">
           <BillingIntervalToggle value={interval} onChange={setInterval} id="pricing-interval" />
@@ -165,7 +168,8 @@ export function LandingPage() {
                 <p className="mt-1 text-sm text-muted">
                   {formatPlanPrice(item.monthlyPrice)}/mo or {formatPlanPrice(item.annualPrice)}/yr
                 </p>
-                <p className="mt-3 text-sm text-muted">{item.summary}</p>
+                <p className="mt-3 text-sm font-medium text-pine-deep">{planEmployeeLimitLabel(item)}</p>
+                <p className="mt-2 text-sm text-muted">{item.summary}</p>
                 <Link href={`/signup?plan=${item.tier}&interval=${interval}`} className="mt-6 inline-flex min-h-12 items-center rounded-full bg-pine px-5 text-sm font-semibold text-white">
                   Choose {item.name}
                 </Link>
@@ -203,6 +207,7 @@ export function LandingPage() {
                 {annual ? row.annualTotalLabel : row.totalLabel}
                 <span className="text-base text-muted"> {annual ? "/ year" : "/ month"}</span>
               </p>
+              <p className="mt-2 text-sm font-medium text-pine-deep">{row.employeeLimitLabel}</p>
               <p className="mt-3 text-sm text-muted">
                 {annual
                   ? `${row.annualPayrollLabel} payroll + $1,000 POS`

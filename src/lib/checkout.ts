@@ -68,8 +68,8 @@ export function checkoutSessionCreateParams(
         recurring: { interval },
         product_data: {
           name: input.customPrice
-            ? `Blossom Payroll ${input.plan.name} custom price — ${payrollPriceLabel}`
-            : `Blossom Payroll ${input.plan.name} — ${payrollPriceLabel}`,
+            ? `Blossom Payroll ${input.plan.name} custom price · ${payrollPriceLabel}`
+            : `Blossom Payroll ${input.plan.name} · ${payrollPriceLabel}`,
           description: input.customPrice
             ? input.customPricingNote ||
               (interval === "year"
@@ -89,7 +89,7 @@ export function checkoutSessionCreateParams(
         unit_amount: posAmount,
         recurring: { interval },
         product_data: {
-          name: `${POS_ADDON_NAME} + Food Waste Bin Charts — ${posPriceLabel}`,
+          name: `${POS_ADDON_NAME} + Food Waste Bin Charts · ${posPriceLabel}`,
           description:
             "Point of sale, live profit and loss, daily restock, and Food Waste Bin Charts that pay for themselves by cutting over-prepping.",
           tax_code: SAAS_BUSINESS_TAX_CODE,

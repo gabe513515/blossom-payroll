@@ -99,7 +99,7 @@ export function HomeDashboard() {
       {error ? <p className="mb-4 text-sm text-alert">{error}</p> : null}
       {access.role === "admin" ? <PosUpsellCard /> : null}
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <Kpi label="Next payday" value={teamData ? formatDayLabel(teamData.payday) : "—"} hint="Upcoming deposit date" />
+        <Kpi label="Next payday" value={teamData ? formatDayLabel(teamData.payday) : "—"} hint="Company payday" />
         <Kpi label="Current-period hours" value={hoursLabel(teamData?.hours ?? 0)} hint="All recorded hours this period" />
         {teamData?.showPay ? <Kpi label="Current-period gross" value={money(teamData.gross ?? 0)} hint="Preview from approved hours" /> : null}
         <Kpi label="Pending timesheets" value={String(teamData?.pendingTimesheets ?? 0)} hint="Waiting for approval" />

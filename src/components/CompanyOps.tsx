@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { UseCurrentLocationButton } from "@/components/UseCurrentLocationButton";
 import { Button, Field, inputClass } from "@/components/ui";
 
 type Timekeeping = {
@@ -130,6 +131,7 @@ export function CompanyOps() {
         <Field label="Tax state">
           <input className={inputClass} value={payrollSettings.taxState} onChange={(event) => setPayrollSettings({ ...payrollSettings, taxState: event.target.value })} maxLength={2} />
         </Field>
+        <p className="-mt-2 text-xs text-muted">Two-letter state, like TX.</p>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={payrollSettings.require2faPayroll} onChange={(event) => setPayrollSettings({ ...payrollSettings, require2faPayroll: event.target.checked })} />
           Require 2FA to run payroll
@@ -275,13 +277,21 @@ export function CompanyOps() {
           <input className={inputClass} value={address} onChange={(event) => setAddress(event.target.value)} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Latitude">
+          <Field label="Worksite latitude (optional, needed for location check)">
             <input className={inputClass} value={latitude} onChange={(event) => setLatitude(event.target.value)} />
           </Field>
-          <Field label="Longitude">
+          <Field label="Worksite longitude (optional, needed for location check)">
             <input className={inputClass} value={longitude} onChange={(event) => setLongitude(event.target.value)} />
           </Field>
         </div>
+        <UseCurrentLocationButton
+          onLocated={(nextLatitude, nextLongitude) => {
+            setLatitude(nextLatitude);
+            setLongitude(nextLongitude);
+            setError("");
+          }}
+          onError={setError}
+        />
         <Field label="Perimeter radius (meters)">
           <input className={inputClass} value={radius} onChange={(event) => setRadius(event.target.value)} />
         </Field>

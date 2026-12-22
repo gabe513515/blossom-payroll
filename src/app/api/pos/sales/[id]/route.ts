@@ -32,14 +32,21 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       throw new HttpError(400, "Choose refund, void, or email.");
     }
     const sale = await getPosSale(viewer.companyId, saleId);
-    if (action === "refund" && sale.paymentMethod === "card" && sale.stripePaymentIntentId) {
+    if (action === "refund" && sale.paymentMethod === "card") {
+      if (!sale.stripePaymentIntentId) {
+        throw new HttpError(400, "This card sale is missing a Stripe payment, so it cannot be marked refunded.");
+      }
       const company = await readPosCompany(viewer.companyId);
       const stripe = stripeClient();
-      if (stripe && company.posStripeAccountId) {
-        await stripe.refunds.create(
-          { payment_intent: sale.stripePaymentIntentId },
-          { stripeAccount: company.posStripeAccountId },
-        );
+      if (!stripe || !company.posStripeAccountId) {
+        throw new HttpError(503, "Card refunds need Stripe to confirm the refund first. Please call 432-994-5563.");
+      }
+      const refund = await stripe.refunds.create(
+        { payment_intent: sale.stripePaymentIntentId },
+        { stripeAccount: company.posStripeAccountId },
+      );
+      if (refund.status !== "succeeded" && refund.status !== "pending") {
+        throw new HttpError(502, "Stripe did not confirm the refund. This sale was not marked refunded.");
       }
     }
     const updated = await refundOrVoidSale({

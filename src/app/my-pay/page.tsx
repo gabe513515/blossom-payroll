@@ -31,7 +31,7 @@ export default function MyPayPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="My Pay" title="My Pay" description="Your own pay, W-4, stubs, W-2, deposit, and documents." />
+      <PageHeader eyebrow="My Pay" title="My Pay" description="Your own pay, W-4, pay stubs and year-end totals, deposit, and documents." />
       <ErrorBanner message={error} />
       {data ? (
         <div className="grid gap-4">
@@ -67,7 +67,7 @@ export default function MyPayPage() {
             </ul>
           </section>
           <section className="rounded-3xl border border-line bg-card p-4">
-            <h2 className="mb-3 font-medium">Year-End Wage & Tax Summary (For CPA / Filing Preparation — Not an Official IRS Form W-2)</h2>
+            <h2 className="mb-3 font-medium">Year-end wage and tax summary your CPA can use for W-2s</h2>
             {data.w2ByYear.map((row) => (
               <p key={row.year} className="text-sm">
                 {row.year}: wages {money(row.wages)} · withheld {money(row.withheld)}

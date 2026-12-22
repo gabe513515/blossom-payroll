@@ -208,7 +208,7 @@ function PayrollRegister() {
       <PageHeader
         eyebrow="Payroll"
         title="Pay register"
-        description="Approved hours become gross pay, with overtime and tips. Federal, state, Social Security, and Medicare withholding come off each stub. External tax filing and remittance stay separate unless a filing integration is connected."
+        description="Approved hours become gross pay, with overtime and tips. Federal, state, Social Security, and Medicare withholding come off each stub. Blossom does not file or pay payroll taxes. Your business or your CPA files and pays them."
         actions={
           <a
             href={`/api/payroll/export?start=${start}&end=${end}&frequency=${frequency}`}
@@ -252,7 +252,7 @@ function PayrollRegister() {
           </div>
           <p className="text-sm text-muted">
             {data?.autoPayroll?.enabled
-              ? `Automatic Payroll is on. Next scheduled auto-run: ${data.autoPayroll.nextRunOn ?? "after the current period closes"}. It runs when a pay period ends and there are zero blocking timesheet, I-9, or W-4 exceptions.`
+              ? `Automatic Payroll is on. The next time you open Payroll on or after ${data.autoPayroll.nextRunOn ?? "the day the current period closes"}, Blossom prepares the closed pay period for you if there are no timesheet, I-9, or W-4 issues. You still send payment through your bank.`
               : "Manual payroll stays click-to-run. Review the register, then run payroll after the period closes."}
           </p>
           {data?.autoPayroll?.enabled && data.autoPayroll.pausedReason ? (
@@ -261,9 +261,9 @@ function PayrollRegister() {
         </div>
         <p className="mt-3 text-sm text-muted">
           {paySchedule === "weekly"
-            ? "This company pays every week. Pay periods run Monday through Sunday, and deposits land the following Friday."
-            : "This company pays every other week. Pay periods cover two weeks, Monday through Sunday, and deposits land the Friday after the period closes."}{" "}
-          Change the schedule here or in Company settings.
+            ? "This company pays every week. Pay periods run Monday through Sunday, and payday is the following Friday."
+            : "This company pays every other week. Pay periods cover two weeks, Monday through Sunday, and payday is the Friday after the period closes."}{" "}
+          Employers pay their team by uploading the generated bank ACH file, or by paying however they normally pay. Change the schedule here or in Company settings.
         </p>
         {frequency !== paySchedule ? (
           <p className="mt-2 text-sm text-muted">
@@ -321,7 +321,7 @@ function PayrollRegister() {
 
           {currentRun ? (
             <p className="-mt-2 mb-4 text-sm text-muted">
-              Upload this standard NACHA file to your bank&apos;s ACH portal to pay employees by direct deposit.
+              Payday is the following Friday. Upload this bank ACH file to your bank, or pay your team however you normally pay.
             </p>
           ) : data.status === "preview" ? (
             <p className="-mt-2 mb-4 text-sm text-muted">
@@ -344,7 +344,7 @@ function PayrollRegister() {
                 {data.warnings.map((warning) => (
                   <li key={`${warning.employeeId}-${warning.detail}`}>
                     <a href={warning.href} className="text-pine">
-                      {warning.employeeName}: {warning.detail}
+                      {warning.employeeId ? `${warning.employeeName}: ${warning.detail}` : warning.detail}
                     </a>
                   </li>
                 ))}
@@ -357,7 +357,7 @@ function PayrollRegister() {
               href={`/api/payroll/export?year=${end.slice(0, 4)}`}
               className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm font-medium"
             >
-              Year-End Wage & Tax Summary (For CPA / Filing Preparation — Not an Official IRS Form W-2)
+              Year-end wage and tax summary your CPA can use for W-2s
             </a>
             <a
               href={`/api/payroll/export?year=${end.slice(0, 4)}&checklist=1`}

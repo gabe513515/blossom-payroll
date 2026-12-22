@@ -1,5 +1,6 @@
 import { requireOwner, viewerJson } from "@/lib/access";
 import {
+  BILLING_UNAVAILABLE_MESSAGE,
   employeeCount,
   publicPlans,
   readCompanyBilling,
@@ -32,7 +33,7 @@ export async function GET(request: Request) {
       publishableKeyConfigured: Boolean(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() || process.env.STRIPE_PUBLISHABLE_KEY?.trim()),
       setupNote: ready || paidAccess
         ? null
-        : "Billing is not configured. Contact support or add STRIPE_SECRET_KEY before this company can open payroll.",
+        : BILLING_UNAVAILABLE_MESSAGE,
       employeeCount: await employeeCount(owner.companyId),
       customMonthlyPrice:
         billing.customMonthlyPriceCents == null ? null : Math.round(billing.customMonthlyPriceCents) / 100,

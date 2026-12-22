@@ -321,7 +321,7 @@ export function BillingDesk() {
         return;
       }
       if (result.applied && result.promoCode && result.percentOff != null) {
-        const message = result.message || `Code ${result.promoCode} applied — ${result.percentOff}% off will be included at checkout`;
+        const message = result.message || `Code ${result.promoCode} applied. ${result.percentOff}% off will be included at checkout.`;
         setAppliedPromo({
           promoCode: result.promoCode,
           percentOff: result.percentOff,
@@ -367,6 +367,9 @@ export function BillingDesk() {
         title="Billing and subscription"
         description="Choose a plan and complete card payment before payroll opens. Enter card details in Stripe Checkout. Access stays locked until the charge succeeds."
       />
+      <p className="mb-4 rounded-2xl border border-line bg-white px-4 py-3 text-base font-medium text-pine-deep">
+        What you see is what you pay. No hidden fees.
+      </p>
       <div ref={errorRef} className="sticky top-[5.75rem] z-10 scroll-mt-28 lg:top-4">
         {error ? <ErrorBanner message={error} /> : null}
       </div>
@@ -534,11 +537,11 @@ export function BillingDesk() {
       {billing?.posAddon ? (
         <section id="pos-addon" className="mb-5 scroll-mt-28 rounded-3xl border border-line bg-white p-5">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Add-on</p>
-          <h2 className="mt-2 font-display text-2xl text-pine-deep">Blossom POS + P&L + Daily Restock — $100/mo or $1,000/yr</h2>
+          <h2 className="mt-2 font-display text-2xl text-pine-deep">Blossom POS + P&L + Daily Restock · $100/mo or $1,000/yr</h2>
           <p className="mt-2 text-sm leading-6 text-muted">
             Touch-friendly register, live profit and loss, and a daily restock sheet. Each business is the Merchant of
             Record. Card payouts go to the merchant through Stripe Connect. Cash POS works on day one.
-            {billing.posAddon.billingExempt ? " This company is billing-exempt, so POS can be unlocked with no card charge." : ""}
+            {billing.posAddon.billingExempt ? " This is a complimentary account, so POS can be unlocked with no card charge." : ""}
           </p>
           <p className="mt-2 font-display text-3xl text-pine-deep">
             {money(interval === "year" ? billing.posAddon.annualPrice : billing.posAddon.monthlyPrice)}

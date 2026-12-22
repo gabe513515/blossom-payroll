@@ -28,7 +28,7 @@ export function emailLogoHeader(): string {
             </td>
             <td style="vertical-align:middle;">
               <p style="margin:0;font-size:12px;letter-spacing:0.16em;text-transform:uppercase;color:#b4235a;font-weight:700;">Blossom Payroll</p>
-              <p style="margin:4px 0 0;font-size:20px;line-height:1.3;color:#0d3f8f;font-weight:700;">Payroll Services</p>
+              <p style="margin:4px 0 0;font-size:20px;line-height:1.3;color:#0d3f8f;font-weight:700;">Payroll</p>
             </td>
           </tr>
         </table>

@@ -60,7 +60,7 @@ function ClientsDesk() {
         body: JSON.stringify({ name, ownerEmail, industry, paySchedule }),
       });
       setNotice(
-        `Invite ready for ${result.ownerEmail}. ${result.company.name} keeps ownership. Blossom stays linked as the payroll specialist. They sign in with email and password, or with Google. Confirm the password account before that email opens the company.`,
+        `Invite ready for ${result.ownerEmail}. ${result.company.name} keeps ownership. Blossom stays linked as the payroll specialist. They sign in with email and password. Confirm the password account before that email opens the company.`,
       );
       setName("");
       setIndustry("");

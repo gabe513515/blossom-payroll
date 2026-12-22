@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { AccessProvider, canRunPayroll, useAccess } from "@/components/AccessProvider";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { api } from "@/lib/api";
+import { canRenderWithoutAccessCheck } from "@/lib/public-paths";
 import {
   Banknote,
   BarChart3,
@@ -122,7 +123,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         ];
   const moreNav = nav.filter((item) => !mobileNav.some((mobile) => mobile.href === item.href && mobile.label === item.label));
   const [moreOpen, setMoreOpen] = useState(false);
-  const publicPath = pathname === "/" || pathname === "/pos" || pathname === "/templates" || pathname.startsWith("/templates/") || pathname === "/signin" || pathname === "/signup" || pathname === "/verify" || pathname === "/forgot-password" || pathname === "/reset-password" || pathname === "/privacy" || pathname === "/terms" || pathname.startsWith("/careers/") || pathname.startsWith("/apply/");
+  const publicPath = canRenderWithoutAccessCheck(pathname);
   if (pathname.startsWith("/onboarding/") || pathname.startsWith("/careers/") || pathname.startsWith("/apply/")) return children;
   if (publicPath && !access.email) return children;
   if (access.superAdmin) {
@@ -140,7 +141,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             <div className="min-w-0 flex-1">
               <p className="text-[11px] uppercase tracking-[0.16em] text-copper">Blossom Payroll</p>
               <div className="flex flex-wrap items-center gap-2">
-                <p className="font-display text-2xl text-pine-deep">Payroll Services</p>
+                <p className="font-display text-2xl text-pine-deep">Payroll</p>
                 <span className="rounded-full bg-[#e7f1ff] px-2.5 py-1 text-xs font-medium text-pine">Super Admin</span>
               </div>
             </div>
@@ -175,7 +176,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           />
           <span>
             <span className="block text-xs uppercase tracking-[0.16em] text-[#ffd0e0]">Blossom</span>
-            <span className="mt-1 block font-display text-2xl leading-none">Payroll Services</span>
+            <span className="mt-1 block font-display text-2xl leading-none">Payroll</span>
           </span>
         </Link>
         <CompanyBadge />
@@ -234,7 +235,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           </Link>
           <div className="min-w-0 flex-1">
             <p className="text-[11px] uppercase tracking-[0.16em] text-copper">Blossom</p>
-            <p className="font-display text-2xl text-pine-deep">Payroll Services</p>
+            <p className="font-display text-2xl text-pine-deep">Payroll</p>
             {access.firm ? <MobileCompanySwitch /> : <p className="text-xs text-muted">{access.companyName}</p>}
           </div>
           <button

@@ -115,8 +115,7 @@ export default function TermsPage() {
             Billing → Manage billing or by contacting support at 432-994-5563 or gabeespinoza66@gmail.com. Cancel before
             the next renewal date to avoid the next month&apos;s charge. Access continues through the paid period unless
             access is revoked for a terms violation. Native app stores are not used for B2B subscription checkout.
-            Complimentary or billing-exempt companies, including founder test companies, may use paid features without a
-            card charge while that exemption remains in place.
+            Complimentary accounts may use paid features without a card charge while that exemption remains in place.
           </p>
 
           <h2 className="font-display text-2xl text-pine-deep">Warranty disclaimer</h2>

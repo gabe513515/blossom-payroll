@@ -1,6 +1,6 @@
-import { PLANS, formatPlanPrice } from "@/lib/plans";
+import { PLANS, formatPlanPrice, planEmployeeLimitLabel } from "@/lib/plans";
 
-/** Published POS add-on price. Keep in sync with POS_ADDON_PRICE_CENTS in pos-billing. */
+/** Standard POS add-on price. Keep in sync with POS_ADDON_PRICE_CENTS in pos-billing. */
 export const POS_ADDON_MONTHLY = 100;
 export const POS_ADDON_ANNUAL = 1000;
 
@@ -21,7 +21,7 @@ export const BIN_CHARTS_PROFIT_POINTS = [
   {
     title: "Stop over-prepping",
     detail:
-      "The prep log shows the recommended par beside the quantity the kitchen actually built, and flags over-prep such as 15 sandwiches against a 5 AM par of 4.",
+      "The prep log shows the recommended par beside the quantity the kitchen actually built, and flags over-prep when the kitchen builds more than the hour needs.",
   },
   {
     title: "Food cost variance vs profit",
@@ -64,7 +64,7 @@ export const POS_FEATURES = [
   {
     title: "Optional Bin Charts & Food Waste Control",
     detail:
-      "Food shops can opt in to hourly bin charts built from completed POS sales. If a cafe sells 4 breakfast sandwiches at 5:00 AM, the 5:00 AM bin can follow that count. Managers log prep and waste, then review food cost variance against profit.",
+      "Food shops can opt in to hourly bin charts built from completed POS sales. Managers log prep and waste, then review food cost, including logged waste, against profit.",
   },
 ] as const;
 
@@ -107,7 +107,7 @@ export const POS_FAQS = [
   },
   {
     q: "Can restaurants use Bin Charts to control food waste?",
-    a: "Yes. Bin Charts & Food Waste Control is optional. After a manager turns it on, Blossom POS builds hourly bin counts from completed sales, records prep and waste, and shows food cost variance against profit. If sales average 4 sandwiches at 5 AM, the 5 AM bin par is 4 instead of prepping 15 and throwing away 11.",
+    a: "Yes. Bin Charts & Food Waste Control is optional. After a manager turns it on, Blossom POS builds hourly bin counts from completed sales, records prep and waste, and shows food cost, including logged waste, against profit.",
   },
 ] as const;
 
@@ -133,6 +133,7 @@ export function planPosTotals() {
     annualTotal: payrollPosAnnualTotal(plan.annualPrice),
     annualPayrollLabel: formatPlanPrice(plan.annualPrice),
     annualTotalLabel: formatPlanPrice(payrollPosAnnualTotal(plan.annualPrice)),
+    employeeLimitLabel: planEmployeeLimitLabel(plan),
   }));
 }
 

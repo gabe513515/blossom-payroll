@@ -73,7 +73,7 @@ export async function yearEndSummaryCsv(companyId: number, year: string): Promis
   );
   const header = ["Employee", "Year", "Wages", "Federal", "State", "Social Security", "Medicare", "Net pay"];
   return [
-    "Year-End Wage & Tax Summary (For CPA / Filing Preparation — Not an Official IRS Form W-2)",
+    "Year-end wage and tax summary your CPA can use for W-2s. This is not an official IRS Form W-2.",
     header.join(","),
     ...rows.map((row) =>
       [

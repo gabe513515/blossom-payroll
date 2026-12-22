@@ -8,6 +8,7 @@ import {
   stripeCheckoutReady,
   stripeClient,
   stripePublishableKey,
+  BILLING_UNAVAILABLE_MESSAGE,
 } from "@/lib/billing";
 import {
   checkoutSessionCreateParams,
@@ -65,14 +66,14 @@ export async function POST(request: Request) {
     if (!stripeCheckoutReady()) {
       throw new HttpError(
         503,
-        "Billing is not configured. Contact support or add STRIPE_SECRET_KEY before this company can open payroll.",
+        BILLING_UNAVAILABLE_MESSAGE,
       );
     }
     const stripe = stripeClient();
     if (!stripe) {
       throw new HttpError(
         503,
-        "Billing is not configured. Contact support or add STRIPE_SECRET_KEY before this company can open payroll.",
+        BILLING_UNAVAILABLE_MESSAGE,
       );
     }
 

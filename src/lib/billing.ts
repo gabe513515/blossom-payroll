@@ -79,9 +79,11 @@ export async function companyHasPaidAccess(companyId: number): Promise<boolean> 
   return paidSubscriptionStatus(row.subscription_status);
 }
 
+export const BILLING_UNAVAILABLE_MESSAGE = "Billing is temporarily unavailable. Please call 432-994-5563.";
+
 export function billingRequiredMessage(): string {
   if (!stripeCheckoutReady()) {
-    return "Billing is not configured. Contact support or add STRIPE_SECRET_KEY before this company can open payroll.";
+    return BILLING_UNAVAILABLE_MESSAGE;
   }
   return "Payment is required before this company can open payroll. Choose a plan and complete checkout.";
 }

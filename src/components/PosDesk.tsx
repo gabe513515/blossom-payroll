@@ -390,7 +390,7 @@ export function PosDesk() {
         />
         <ErrorBanner message={error} />
         <article className="rounded-3xl border border-line bg-white p-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom POS + P&L + Daily Restock — $100/mo or $1,000/yr</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom POS + P&L + Daily Restock · $100/mo or $1,000/yr</p>
           <div className="mt-3">
             <BillingIntervalToggle value={interval} onChange={setInterval} id="pos-desk-interval" />
           </div>
@@ -400,7 +400,7 @@ export function PosDesk() {
           </p>
           <p className="mt-3 text-sm leading-6 text-muted">
             Each business is the Merchant of Record. Card processing, KYC, and payouts are provided by Stripe. Complimentary
-            and billing-exempt companies can unlock POS immediately.
+            accounts can unlock POS immediately.
           </p>
           {access.role === "admin" ? (
             <div className="mt-4">

@@ -1,4 +1,5 @@
 import { createHash, randomInt } from "node:crypto";
+import { AUTH_EMAIL_UNAVAILABLE, allowAuthPreviewFallback } from "./auth-preview";
 import { decryptSecret, encryptSecret, isEncryptedSecret } from "./crypto-secret";
 import { sql } from "./db";
 import { sendMail, mailConfigured } from "./mail";
@@ -110,7 +111,10 @@ export async function createLoginChallenge(input: {
       text: `Your Blossom Payroll verification code is ${emailCode}. It expires in 10 minutes.`,
       html: `<p style="margin:0;font-size:15px;line-height:1.7;color:#10233f;">Your Blossom Payroll verification code is <strong>${emailCode}</strong>. It expires in 10 minutes.</p>`,
     });
-    if (result.status !== "sent") previewCode = emailCode;
+    if (result.status !== "sent" || !mailConfigured()) {
+      if (allowAuthPreviewFallback()) previewCode = emailCode;
+      else throw new HttpError(503, AUTH_EMAIL_UNAVAILABLE);
+    }
   }
   return { challengeId, method, previewCode };
 }
@@ -127,7 +131,9 @@ export async function sendEmailChallenge(challengeId: string, email: string): Pr
     text: `Your Blossom Payroll verification code is ${emailCode}. It expires in 10 minutes.`,
     html: `<p style="margin:0;font-size:15px;line-height:1.7;color:#10233f;">Your Blossom Payroll verification code is <strong>${emailCode}</strong>. It expires in 10 minutes.</p>`,
   });
-  return result.status === "sent" || mailConfigured() ? {} : { previewCode: emailCode };
+  if (result.status === "sent" && mailConfigured()) return {};
+  if (allowAuthPreviewFallback()) return { previewCode: emailCode };
+  throw new HttpError(503, AUTH_EMAIL_UNAVAILABLE);
 }
 
 export async function verifyLoginChallenge(challengeId: string, code: string): Promise<{ sub: string; email: string }> {

@@ -132,7 +132,10 @@ export function PosPublicPage() {
       <section id="pricing" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">Payroll plans plus the POS add-on</h2>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-muted">
-          Blossom POS is $100/mo or $1,000/yr on top of Starter, Growth, or Scale. Annual billing saves 2 months. There is no setup fee for the published prices below.
+          Blossom POS is $100/mo or $1,000/yr on top of Starter, Growth, or Scale. Annual billing saves 2 months. There is no setup fee for the prices below.
+        </p>
+        <p className="mt-3 max-w-3xl text-base font-medium text-pine-deep">
+          What you see is what you pay. No hidden fees.
         </p>
         <div className="mt-4">
           <BillingIntervalToggle value={interval} onChange={setInterval} id="pos-pricing-interval" />
@@ -149,6 +152,7 @@ export function PosPublicPage() {
                 {annual ? row.annualTotalLabel : row.totalLabel}
                 <span className="text-base text-muted"> {annual ? "/ year" : "/ month"}</span>
               </p>
+              <p className="mt-2 text-sm font-medium text-pine-deep">{row.employeeLimitLabel}</p>
               <p className="mt-3 text-sm text-muted">
                 {annual
                   ? `${row.annualPayrollLabel} payroll + $1,000 POS`
