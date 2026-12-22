@@ -16,6 +16,7 @@ import {
   CalendarDays,
   CalendarOff,
   ClipboardCheck,
+  Clock,
   CreditCard,
   HeartHandshake,
   Home,
@@ -46,7 +47,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   const access = useAccess();
   const payroll = canRunPayroll(access);
   const manager = access.role === "manager";
-  const payHref = access.employeeId ? `/directory/${access.employeeId}` : "/";
+  const payHref = "/my-pay";
   const nav: NavItem[] = payroll
     ? [
         { href: "/", label: "Home", icon: Home },
@@ -76,12 +77,14 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           { href: "/hiring", label: "Hiring", icon: UserPlus },
           { href: "/directory", label: "People", icon: Users },
           { href: payHref, label: "Pay", icon: Banknote },
+          { href: "/clock", label: "Clock", icon: Clock },
           { href: "/benefits", label: "Benefits", icon: HeartHandshake },
           { href: "/policies", label: "HR", icon: BookOpen },
           { href: "/security", label: "Security", icon: Users },
         ]
       : [
           { href: "/", label: "Home", icon: Home },
+          { href: "/clock", label: "Clock", icon: Clock },
           { href: "/schedule", label: "Schedule", icon: CalendarDays },
           { href: "/timesheets", label: "Hours", icon: ClipboardCheck },
           { href: "/pto", label: "PTO", icon: CalendarOff },
@@ -97,12 +100,19 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         { href: "/payroll", label: "Payroll", icon: Banknote },
         { href: "/directory", label: "People", icon: Users },
       ]
-    : [
-        { href: "/", label: "Home", icon: Home },
-        { href: "/schedule", label: "Schedule", icon: CalendarDays },
-        { href: "/timesheets", label: "Hours", icon: ClipboardCheck },
-        { href: manager ? "/pto" : payHref, label: manager ? "PTO" : "Pay", icon: manager ? CalendarOff : Banknote },
-      ];
+    : manager
+      ? [
+          { href: "/", label: "Home", icon: Home },
+          { href: "/schedule", label: "Schedule", icon: CalendarDays },
+          { href: "/timesheets", label: "Hours", icon: ClipboardCheck },
+          { href: "/pto", label: "PTO", icon: CalendarOff },
+        ]
+      : [
+          { href: "/", label: "Home", icon: Home },
+          { href: "/clock", label: "Clock", icon: Clock },
+          { href: "/my-pay", label: "Pay", icon: Banknote },
+          { href: "/schedule", label: "Schedule", icon: CalendarDays },
+        ];
   const moreNav = nav.filter((item) => !mobileNav.some((mobile) => mobile.href === item.href && mobile.label === item.label));
   const [moreOpen, setMoreOpen] = useState(false);
   const publicPath = pathname === "/" || pathname === "/signin" || pathname === "/signup" || pathname === "/verify" || pathname === "/forgot-password" || pathname === "/reset-password" || pathname === "/privacy" || pathname === "/terms";

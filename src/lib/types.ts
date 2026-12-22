@@ -131,6 +131,7 @@ export type PayStub = {
   retirementRate: number;
   retirementEmployee: number;
   retirementEmployer: number;
+  otherDeductions?: number;
   netPay: number;
 };
 

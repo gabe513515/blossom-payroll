@@ -11,7 +11,7 @@ type PunchState = {
   onBreak: boolean;
 };
 
-export function ClockPanel() {
+export function ClockPanel({ large = false }: { large?: boolean }) {
   const [state, setState] = useState<PunchState | null>(null);
   const [mealCopy, setMealCopy] = useState("");
   const [error, setError] = useState("");
@@ -94,8 +94,8 @@ export function ClockPanel() {
       </p>
       {locationNote ? <p className="mt-2 text-sm text-muted">{locationNote}</p> : null}
       {error ? <p className="mt-2 text-sm text-alert">{error}</p> : null}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button disabled={busy || Boolean(state?.clockedIn)} onClick={() => void punch("clock_in")}>
+      <div className={`mt-3 flex flex-wrap gap-2 ${large ? "grid grid-cols-2" : ""}`}>
+        <Button className={large ? "min-h-14 text-base" : ""} disabled={busy || Boolean(state?.clockedIn)} onClick={() => void punch("clock_in")}>
           Clock in
         </Button>
         <Button variant="secondary" disabled={busy || !state?.clockedIn || state.onMeal} onClick={() => void punch("meal_start")}>
@@ -110,7 +110,7 @@ export function ClockPanel() {
         <Button variant="secondary" disabled={busy || !state?.onBreak} onClick={() => void punch("break_end")}>
           End break
         </Button>
-        <Button disabled={busy || !state?.clockedIn} onClick={() => void punch("clock_out")}>
+        <Button className={large ? "min-h-14 text-base" : ""} disabled={busy || !state?.clockedIn} onClick={() => void punch("clock_out")}>
           Clock out
         </Button>
       </div>

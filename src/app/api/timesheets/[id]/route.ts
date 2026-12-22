@@ -32,8 +32,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       throw new HttpError(403, "You cannot approve or flag your own timesheet.");
     }
     const payroll = manager.role === "admin" || manager.role === "specialist";
-    const clockIn = !payroll || body.clockIn == null ? existing.clockIn : requiredTime(body.clockIn, "Clock in");
-    const clockOut = !payroll || body.clockOut == null ? existing.clockOut : requiredTime(body.clockOut, "Clock out");
+    const missedFix = Boolean(existing.missedPunch) || !existing.clockOut;
+    const canEditPunches = payroll || missedFix;
+    const clockIn = !canEditPunches || body.clockIn == null ? existing.clockIn : requiredTime(body.clockIn, "Clock in");
+    const clockOut = !canEditPunches || body.clockOut == null ? existing.clockOut : requiredTime(body.clockOut, "Clock out");
     assertTimeOrder(clockIn, clockOut);
     const overnight = clockOut < clockIn;
     const breakMinutes =

@@ -39,6 +39,21 @@ export function CompanyOps() {
   const [radius, setRadius] = useState("150");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [payrollSettings, setPayrollSettings] = useState({
+    paydayOffsetDays: 5,
+    payrollDisplayName: "",
+    payrollFooter: "",
+    taxState: "",
+    require2faPayroll: false,
+    timezone: "America/Chicago",
+  });
+  const [shiftSwapEnabled, setShiftSwapEnabled] = useState(false);
+  const [shiftSwapRequiresManager, setShiftSwapRequiresManager] = useState(true);
+  const [ptoAnnualHours, setPtoAnnualHours] = useState("80");
+  const [ptoHoursPerDay, setPtoHoursPerDay] = useState("8");
+  const [deductionCode, setDeductionCode] = useState("");
+  const [deductionName, setDeductionName] = useState("");
+  const [deductionAmount, setDeductionAmount] = useState("0");
 
   async function load() {
     const [time, sites, permission] = await Promise.all([
@@ -49,6 +64,30 @@ export function CompanyOps() {
     setConfig(time.config);
     setWorksites(sites.worksites);
     setRoles(permission.roles);
+    const settings = await api<{
+      company: {
+        payday_offset_days: number;
+        payroll_display_name: string;
+        payroll_footer: string;
+        tax_state: string;
+        require_2fa_payroll: boolean | number;
+        timezone: string;
+      };
+    }>("/api/payroll-settings");
+    setPayrollSettings({
+      paydayOffsetDays: Number(settings.company.payday_offset_days ?? 5),
+      payrollDisplayName: settings.company.payroll_display_name ?? "",
+      payrollFooter: settings.company.payroll_footer ?? "",
+      taxState: settings.company.tax_state ?? "",
+      require2faPayroll: Boolean(settings.company.require_2fa_payroll),
+      timezone: settings.company.timezone ?? "America/Chicago",
+    });
+    const company = await api<{ company: { shiftSwapEnabled?: boolean; shiftSwapRequiresManager?: boolean } }>("/api/company");
+    setShiftSwapEnabled(Boolean(company.company.shiftSwapEnabled));
+    setShiftSwapRequiresManager(company.company.shiftSwapRequiresManager !== false);
+    const pto = await api<{ policy: { annualHours: number; hoursPerDay: number } }>("/api/pto");
+    setPtoAnnualHours(String(pto.policy.annualHours));
+    setPtoHoursPerDay(String(pto.policy.hoursPerDay));
   }
 
   useEffect(() => {
@@ -59,6 +98,98 @@ export function CompanyOps() {
     <div className="mt-5 grid gap-5">
       {error ? <p className="text-sm text-alert">{error}</p> : null}
       {notice ? <p className="text-sm text-muted">{notice}</p> : null}
+      <form
+        className="grid gap-3 rounded-3xl border border-line bg-card p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void api("/api/payroll-settings", {
+            method: "PATCH",
+            body: JSON.stringify({
+              ...payrollSettings,
+              deductionCode,
+              deductionName,
+              deductionAmount: Number(deductionAmount),
+            }),
+          })
+            .then(() => setNotice("Payroll settings saved."))
+            .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not save payroll settings."));
+        }}
+      >
+        <h2 className="font-medium">Payroll settings</h2>
+        <Field label="Payday offset days">
+          <input className={inputClass} value={payrollSettings.paydayOffsetDays} onChange={(event) => setPayrollSettings({ ...payrollSettings, paydayOffsetDays: Number(event.target.value) })} />
+        </Field>
+        <Field label="Payroll display name">
+          <input className={inputClass} value={payrollSettings.payrollDisplayName} onChange={(event) => setPayrollSettings({ ...payrollSettings, payrollDisplayName: event.target.value })} />
+        </Field>
+        <Field label="Pay stub footer">
+          <input className={inputClass} value={payrollSettings.payrollFooter} onChange={(event) => setPayrollSettings({ ...payrollSettings, payrollFooter: event.target.value })} />
+        </Field>
+        <Field label="Tax state">
+          <input className={inputClass} value={payrollSettings.taxState} onChange={(event) => setPayrollSettings({ ...payrollSettings, taxState: event.target.value })} maxLength={2} />
+        </Field>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={payrollSettings.require2faPayroll} onChange={(event) => setPayrollSettings({ ...payrollSettings, require2faPayroll: event.target.checked })} />
+          Require 2FA to run payroll
+        </label>
+        <Field label="Deduction code">
+          <input className={inputClass} value={deductionCode} onChange={(event) => setDeductionCode(event.target.value)} />
+        </Field>
+        <Field label="Deduction name">
+          <input className={inputClass} value={deductionName} onChange={(event) => setDeductionName(event.target.value)} />
+        </Field>
+        <Field label="Deduction amount">
+          <input className={inputClass} value={deductionAmount} onChange={(event) => setDeductionAmount(event.target.value)} />
+        </Field>
+        <Button type="submit">Save payroll settings</Button>
+      </form>
+
+      <form
+        className="grid gap-3 rounded-3xl border border-line bg-card p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void api("/api/shift-board", {
+            method: "POST",
+            body: JSON.stringify({ action: "settings", enabled: shiftSwapEnabled, requiresManager: shiftSwapRequiresManager }),
+          })
+            .then(() => setNotice("Shift swap and drop settings saved."))
+            .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not save shift settings."));
+        }}
+      >
+        <h2 className="font-medium">Shift swap and shift drop</h2>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={shiftSwapEnabled} onChange={(event) => setShiftSwapEnabled(event.target.checked)} />
+          Allow employees to swap or drop shifts
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={shiftSwapRequiresManager} onChange={(event) => setShiftSwapRequiresManager(event.target.checked)} />
+          Require manager approval after a teammate accepts a swap
+        </label>
+        <Button type="submit">Save shift settings</Button>
+      </form>
+
+      <form
+        className="grid gap-3 rounded-3xl border border-line bg-card p-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void api("/api/pto", {
+            method: "PATCH",
+            body: JSON.stringify({ annualHours: Number(ptoAnnualHours), hoursPerDay: Number(ptoHoursPerDay) }),
+          })
+            .then(() => setNotice("PTO policy saved."))
+            .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not save the PTO policy."));
+        }}
+      >
+        <h2 className="font-medium">PTO policy</h2>
+        <Field label="Annual PTO hours">
+          <input className={inputClass} value={ptoAnnualHours} onChange={(event) => setPtoAnnualHours(event.target.value)} />
+        </Field>
+        <Field label="Hours per PTO day">
+          <input className={inputClass} value={ptoHoursPerDay} onChange={(event) => setPtoHoursPerDay(event.target.value)} />
+        </Field>
+        <Button type="submit">Save PTO policy</Button>
+      </form>
+
       {config ? (
         <form
           className="grid gap-3 rounded-3xl border border-line bg-card p-4"

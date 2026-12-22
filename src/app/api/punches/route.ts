@@ -1,4 +1,6 @@
 import { requireCompany, viewerJson } from "@/lib/access";
+import { businessToday } from "@/lib/dates";
+import { sql } from "@/lib/db";
 import { currentPunchState, recordPunch, type PunchType } from "@/lib/punches";
 import { getTimekeepingConfig, mealCopy } from "@/lib/timekeeping";
 import { asRecord, HttpError, jsonError } from "@/lib/validate";
@@ -16,7 +18,21 @@ export async function GET(request: Request) {
       currentPunchState(viewer.companyId, viewer.employeeId),
       getTimekeepingConfig(viewer.companyId),
     ]);
-    return viewerJson({ state, config, mealCopy: mealCopy(config) });
+    const today = businessToday(config.timezone);
+    const punches = await sql<{ punch_type: string; punched_at: string }>(
+      `select punch_type, punched_at::text as punched_at
+       from time_punches
+       where company_id = $1 and employee_id = $2 and work_date = $3
+       order by punched_at, id`,
+      [viewer.companyId, viewer.employeeId, today],
+    );
+    return viewerJson({
+      state,
+      config,
+      mealCopy: mealCopy(config),
+      today,
+      punches: punches.map((row) => ({ type: row.punch_type, at: row.punched_at })),
+    });
   } catch (error) {
     return jsonError(error);
   }

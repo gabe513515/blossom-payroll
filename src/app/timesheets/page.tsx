@@ -14,8 +14,9 @@ const FILTERS: Array<"all" | TimesheetStatus> = ["all", "pending", "approved", "
 
 export default function TimesheetsPage() {
   const access = useAccess();
-  const manager = access.level === "manager";
+  const manager = access.role === "admin" || access.role === "specialist";
   const approver = manager || access.role === "manager";
+  const [alerts, setAlerts] = useState<Array<{ id: string; title: string; detail: string }>>([]);
   const showPay = manager;
   const initial = payPeriodFor(businessToday());
   const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
@@ -59,6 +60,8 @@ export default function TimesheetsPage() {
         `/api/timesheets?start=${nextStart}&end=${nextEnd}`,
       );
       setRows(result.timesheets);
+      const alertResult = await api<{ alerts: Array<{ id: string; title: string; detail: string }> }>("/api/alerts").catch(() => ({ alerts: [] }));
+      setAlerts(alertResult.alerts);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load timesheets.");
@@ -110,6 +113,7 @@ export default function TimesheetsPage() {
           managerNote: patch.managerNote ?? editing.managerNote,
           tips: patch.tips ?? editing.tips,
           status: patch.status ?? editing.status,
+          correctionReason: patch.correctionReason ?? editing.correctionReason ?? "Timesheet updated",
         }),
       });
       setEditing(null);
@@ -153,6 +157,18 @@ export default function TimesheetsPage() {
         }
       />
       <ErrorBanner message={error} />
+      {alerts.length > 0 ? (
+        <section className="mb-4 rounded-3xl border border-line bg-card p-4">
+          <h2 className="mb-2 font-medium">Pre-payday alerts</h2>
+          <ul className="grid gap-2 text-sm">
+            {alerts.map((alert) => (
+              <li key={alert.id}>
+                <span className="font-medium">{alert.title}.</span> {alert.detail}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {access.employeeId ? <ClockPanel /> : null}
 
       <div className="mb-4 flex items-center justify-between gap-3 rounded-3xl border border-line bg-card px-3 py-3">
@@ -229,6 +245,8 @@ export default function TimesheetsPage() {
                 </p>
               ) : null}
             </div>
+            {row.missedPunch || !row.clockOut ? <p className="mt-2 text-sm text-alert">Missed clock-out</p> : null}
+            {row.geofenceFlagged ? <p className="mt-1 text-sm text-alert">Geofence flag</p> : null}
             {row.managerNote ? <p className="mt-3 text-sm text-muted">{row.managerNote}</p> : null}
           </button>
         ))}
@@ -281,10 +299,11 @@ function TimesheetEditor({
   saving: boolean;
   canEditPay: boolean;
   onClose: () => void;
-  onSave: (patch: Partial<Timesheet> & { status?: TimesheetStatus }) => Promise<void>;
+  onSave: (patch: Partial<Timesheet> & { status?: TimesheetStatus; correctionReason?: string }) => Promise<void>;
 }) {
+  const canFixMissed = canEditPay || Boolean(row.missedPunch) || !row.clockOut;
   const [clockIn, setClockIn] = useState(row.clockIn);
-  const [clockOut, setClockOut] = useState(row.clockOut);
+  const [clockOut, setClockOut] = useState(row.clockOut || "17:00");
   const [breakMinutes, setBreakMinutes] = useState(String(row.breakMinutes));
   const [tips, setTips] = useState(String(row.tips));
   const [managerNote, setManagerNote] = useState(row.managerNote);
@@ -309,7 +328,7 @@ function TimesheetEditor({
           });
         }}
       >
-        {canEditPay ? (
+        {canFixMissed ? (
           <>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Clock in">
@@ -347,7 +366,7 @@ function TimesheetEditor({
           />
         </Field>
         <div className="mt-2 flex flex-wrap gap-2">
-          {canEditPay ? (
+          {canFixMissed ? (
             <Button type="submit" disabled={saving}>
               Save changes
             </Button>

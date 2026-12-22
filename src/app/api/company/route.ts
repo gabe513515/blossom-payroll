@@ -22,6 +22,8 @@ function companyPayload(company: Awaited<ReturnType<typeof getCompanyProfile>>) 
     payrollFooter: company.payroll_footer,
     taxState: company.tax_state,
     require2faPayroll: company.require_2fa_payroll,
+    shiftSwapEnabled: company.shift_swap_enabled,
+    shiftSwapRequiresManager: company.shift_swap_requires_manager,
   };
 }
 

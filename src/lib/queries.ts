@@ -283,6 +283,8 @@ export async function getCompanyProfile(
   payroll_footer: string;
   tax_state: string;
   require_2fa_payroll: boolean;
+  shift_swap_enabled: boolean;
+  shift_swap_requires_manager: boolean;
 }> {
   const rows = await sql<{
     id: number;
@@ -295,13 +297,21 @@ export async function getCompanyProfile(
     payroll_footer: string;
     tax_state: string;
     require_2fa_payroll: boolean | number;
+    shift_swap_enabled: boolean | number;
+    shift_swap_requires_manager: boolean | number;
   }>(
-    `select id, name, industry, pay_schedule, timezone, payday_offset_days, payroll_display_name, payroll_footer, tax_state, require_2fa_payroll
+    `select id, name, industry, pay_schedule, timezone, payday_offset_days, payroll_display_name, payroll_footer, tax_state, require_2fa_payroll,
+            shift_swap_enabled, shift_swap_requires_manager
      from companies where id = $1 and deleted_at is null`,
     [companyId],
   );
   if (!rows[0]) throw new Error("Company was not found.");
-  return { ...rows[0], require_2fa_payroll: Boolean(rows[0].require_2fa_payroll) };
+  return {
+    ...rows[0],
+    require_2fa_payroll: Boolean(rows[0].require_2fa_payroll),
+    shift_swap_enabled: Boolean(rows[0].shift_swap_enabled),
+    shift_swap_requires_manager: rows[0].shift_swap_requires_manager == null ? true : Boolean(rows[0].shift_swap_requires_manager),
+  };
 }
 
 export async function listShifts(companyId: number, start: string, end: string): Promise<Shift[]> {

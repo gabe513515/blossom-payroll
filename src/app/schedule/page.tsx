@@ -48,11 +48,20 @@ export default function SchedulePage() {
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
+  const [board, setBoard] = useState<{
+    settings: { enabled: boolean };
+    openDrops: Array<{ id: number; shiftId: number; fromEmployeeName: string; shiftDate: string; startTime: string; endTime: string; fromEmployeeId: number }>;
+    pendingSwaps: Array<{ id: number; fromEmployeeName: string; toEmployeeName: string; status: string; toEmployeeId: number | null }>;
+    responsibilityNotice: string;
+  } | null>(null);
+  const [dropShiftId, setDropShiftId] = useState<number | null>(null);
 
   async function load(nextWeek = week) {
     try {
       const result = await api<ScheduleResponse>(`/api/schedule?week=${nextWeek}`);
       setData(result);
+      const shiftBoard = await api<NonNullable<typeof board>>("/api/shift-board").catch(() => null);
+      setBoard(shiftBoard);
       setError("");
       if (!result.days.includes(day)) setDay(result.days.includes(businessToday()) ? businessToday() : result.days[0]);
     } catch (err) {
@@ -124,6 +133,108 @@ export default function SchedulePage() {
         }
       />
       <ErrorBanner message={error} />
+      {board?.settings.enabled ? (
+        <section className="mb-4 rounded-3xl border border-line bg-card p-4">
+          <h2 className="font-medium">Shift swap and open shifts</h2>
+          <p className="mt-2 text-sm text-muted">{board.responsibilityNotice}</p>
+          {access.employeeId
+            ? data?.shifts
+                .filter((shift) => shift.employeeId === access.employeeId)
+                .map((shift) => (
+                  <div key={shift.id} className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+                    <span>
+                      {formatDayLabel(shift.date)} {formatTime(shift.startTime)}–{formatTime(shift.endTime)}
+                    </span>
+                    <Button variant="secondary" onClick={() => setDropShiftId(shift.id)}>
+                      Drop shift
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        const teammate = data.employees.find((employee) => employee.id !== access.employeeId);
+                        if (!teammate) return;
+                        void api("/api/shift-board", {
+                          method: "POST",
+                          body: JSON.stringify({ action: "swap", shiftId: shift.id, toEmployeeId: teammate.id }),
+                        })
+                          .then(() => load())
+                          .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not request the swap."));
+                      }}
+                    >
+                      Request swap
+                    </Button>
+                    {board.openDrops.some((drop) => drop.shiftId === shift.id) ? (
+                      <p className="w-full text-sm text-alert">{board.responsibilityNotice}</p>
+                    ) : null}
+                  </div>
+                ))
+            : null}
+          <h3 className="mt-4 font-medium">Open-shift board</h3>
+          {board.openDrops.length === 0 ? <p className="text-sm text-muted">No open shifts.</p> : null}
+          {board.openDrops.map((drop) => (
+            <div key={drop.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-paper px-3 py-2 text-sm">
+              <span>
+                {drop.fromEmployeeName} · {formatDayLabel(drop.shiftDate)} {formatTime(drop.startTime)}–{formatTime(drop.endTime)}
+              </span>
+              {access.employeeId && drop.fromEmployeeId !== access.employeeId ? (
+                <Button
+                  onClick={() =>
+                    void api("/api/shift-board", { method: "POST", body: JSON.stringify({ action: "pickup", requestId: drop.id }) })
+                      .then(() => load())
+                      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not pick up the shift."))
+                  }
+                >
+                  Pick up
+                </Button>
+              ) : null}
+            </div>
+          ))}
+          {board.pendingSwaps.map((swap) => (
+            <div key={swap.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>
+                Swap: {swap.fromEmployeeName} → {swap.toEmployeeName} ({swap.status})
+              </span>
+              {swap.status === "pending" && swap.toEmployeeId === access.employeeId ? (
+                <span className="flex gap-2">
+                  <Button onClick={() => void api("/api/shift-board", { method: "POST", body: JSON.stringify({ action: "respond", requestId: swap.id, accept: true }) }).then(() => load())}>
+                    Accept
+                  </Button>
+                  <Button variant="secondary" onClick={() => void api("/api/shift-board", { method: "POST", body: JSON.stringify({ action: "respond", requestId: swap.id, accept: false }) }).then(() => load())}>
+                    Decline
+                  </Button>
+                </span>
+              ) : null}
+              {teamView && (swap.status === "pending" || swap.status === "accepted") ? (
+                <Button onClick={() => void api("/api/shift-board", { method: "POST", body: JSON.stringify({ action: "decide", requestId: swap.id, approve: true }) }).then(() => load())}>
+                  Approve swap
+                </Button>
+              ) : null}
+            </div>
+          ))}
+        </section>
+      ) : null}
+      {dropShiftId ? (
+        <Modal title="Drop this shift?" onClose={() => setDropShiftId(null)}>
+          <p className="text-sm font-medium text-alert">You are still held responsible to work this shift unless another team member picks it up.</p>
+          <div className="mt-4 flex gap-2">
+            <Button
+              onClick={() =>
+                void api("/api/shift-board", { method: "POST", body: JSON.stringify({ action: "drop", shiftId: dropShiftId }) })
+                  .then(() => {
+                    setDropShiftId(null);
+                    return load();
+                  })
+                  .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not drop the shift."))
+              }
+            >
+              Drop shift
+            </Button>
+            <Button variant="secondary" onClick={() => setDropShiftId(null)}>
+              Keep shift
+            </Button>
+          </div>
+        </Modal>
+      ) : null}
 
       <div className="mb-4 flex items-center justify-between gap-3 rounded-3xl border border-line bg-card px-3 py-3">
         <Button variant="secondary" onClick={() => setWeek(addDays(week, -7))} aria-label="Previous week">

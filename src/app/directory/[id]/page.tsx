@@ -52,6 +52,7 @@ export default function EmployeeRecordPage() {
   const [accountType, setAccountType] = useState<"checking" | "savings">("checking");
   const [depositNote, setDepositNote] = useState("");
   const payroll = access.role === "admin" || access.role === "specialist";
+  const [progress, setProgress] = useState<{ percent: number; completed: number; total: number } | null>(null);
 
   useEffect(() => {
     api<RecordResponse>(`/api/employees/${params.id}/record`)
@@ -63,6 +64,12 @@ export default function EmployeeRecordPage() {
         setError("");
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load this record."));
+    api<{ progress: Array<{ employeeId: number; percent: number; completed: number; total: number }> }>("/api/onboarding-progress")
+      .then((result) => {
+        const row = result.progress.find((item) => item.employeeId === Number(params.id));
+        setProgress(row ?? null);
+      })
+      .catch(() => setProgress(null));
   }, [params.id]);
 
   const stub = data?.stubs[stubIndex];
@@ -216,6 +223,18 @@ export default function EmployeeRecordPage() {
               <Row label="Company 401(k) contribution" value={money(data.w2.employerRetirement)} />
             </dl>
           </section>
+
+          {progress ? (
+            <section className="rounded-3xl border border-line bg-card p-4">
+              <h2 className="mb-2 font-medium">Onboarding progress</h2>
+              <p className="text-sm text-muted">
+                {progress.completed} of {progress.total} steps complete
+              </p>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-paper">
+                <div className="h-full bg-pine" style={{ width: `${progress.percent}%` }} />
+              </div>
+            </section>
+          ) : null}
 
           {canManageHiring(access) ? <VerificationPanel employeeId={data.employee.id} /> : null}
 

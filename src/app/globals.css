@@ -60,3 +60,15 @@ textarea {
   outline: 2px solid var(--copper);
   outline-offset: 2px;
 }
+
+@media print {
+  aside,
+  header,
+  nav,
+  .print-hidden {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+}

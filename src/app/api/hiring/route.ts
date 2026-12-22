@@ -1,5 +1,6 @@
 import { requireHiring, runsPayroll, viewerJson } from "@/lib/access";
 import { listOnboardingRecords, listOffers } from "@/lib/offers";
+import { onboardingProgressForCompany } from "@/lib/onboarding-progress";
 import { listCandidates, listOnboarding, listOpenings } from "@/lib/people";
 import { asPayFrequency } from "@/lib/pay-schedule";
 import { getCompanyProfile, listDepartments } from "@/lib/queries";
@@ -12,7 +13,7 @@ export async function GET(request: Request) {
   try {
     const manager = await requireHiring(request);
     if (manager instanceof Response) return manager;
-    const [openings, candidates, onboarding, departments, roles, offers, records, company] = await Promise.all([
+    const [openings, candidates, onboarding, departments, roles, offers, records, company, progress] = await Promise.all([
       listOpenings(manager.companyId),
       listCandidates(manager.companyId),
       listOnboarding(manager.companyId),
@@ -21,6 +22,7 @@ export async function GET(request: Request) {
       listOffers(manager.companyId),
       listOnboardingRecords(manager.companyId),
       getCompanyProfile(manager.companyId),
+      onboardingProgressForCompany(manager.companyId),
     ]);
     const hidePay = !runsPayroll(manager.role);
     return viewerJson({
@@ -34,6 +36,7 @@ export async function GET(request: Request) {
         ? records.map((record) => ({ ...record, payRate: 0, bankAccountLast4: "", bankRoutingLast4: "" }))
         : records,
       paySchedule: asPayFrequency(company.pay_schedule),
+      progress,
     });
   } catch (error) {
     return jsonError(error);

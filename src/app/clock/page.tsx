@@ -1,0 +1,34 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { ClockPanel } from "@/components/ClockPanel";
+import { api } from "@/lib/api";
+import { PageHeader } from "@/components/ui";
+
+export default function ClockPage() {
+  const [punches, setPunches] = useState<Array<{ type: string; at: string }>>([]);
+
+  useEffect(() => {
+    api<{ punches?: Array<{ type: string; at: string }> }>("/api/punches")
+      .then((result) => setPunches(result.punches ?? []))
+      .catch(() => setPunches([]));
+  }, []);
+
+  return (
+    <div>
+      <PageHeader eyebrow="Time clock" title="Clock" description="Clock in, take meals and breaks, and review today's punches." />
+      <ClockPanel large />
+      <section className="rounded-3xl border border-line bg-card p-4">
+        <h2 className="mb-3 font-medium">Today&apos;s punches</h2>
+        {punches.length === 0 ? <p className="text-sm text-muted">No punches yet today.</p> : null}
+        <ul className="grid gap-2 text-sm">
+          {punches.map((punch) => (
+            <li key={`${punch.type}-${punch.at}`} className="rounded-2xl bg-paper px-3 py-2">
+              {punch.type.replaceAll("_", " ")} · {punch.at}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
