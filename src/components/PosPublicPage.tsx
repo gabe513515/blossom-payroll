@@ -3,7 +3,16 @@ import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
 import { PosBillCalculator } from "@/components/PosBillCalculator";
 import { PublicFooter } from "@/components/PublicFooter";
-import { planPosTotals, POS_FAQS, POS_FEATURES, POS_STEPS } from "@/lib/pos-public";
+import {
+  BIN_CHARTS_EYEBROW,
+  BIN_CHARTS_PROFIT_POINTS,
+  BIN_CHARTS_SUMMARY,
+  BIN_CHARTS_TITLE,
+  planPosTotals,
+  POS_FAQS,
+  POS_FEATURES,
+  POS_STEPS,
+} from "@/lib/pos-public";
 import { posJsonLd } from "@/lib/seo";
 
 export function PosPublicPage() {
@@ -48,12 +57,16 @@ export function PosPublicPage() {
               <h1 className="mt-3 font-display text-4xl leading-tight sm:text-6xl">Blossom POS, profit and loss, and daily restock.</h1>
               <p className="mt-4 max-w-2xl text-base leading-7 text-white/85 sm:text-lg">
                 A $100/month register for companies on a Blossom Payroll plan. Cash sales can be recorded in the register.
-                Card payments require Stripe setup for that merchant.
+                Card payments require Stripe setup for that merchant. Food shops can opt in to Bin Charts & Food Waste
+                Control to match hourly prep to completed sales and track waste against profit.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full bg-white px-6 text-sm font-semibold text-pine-deep">
                   Create an account
                 </Link>
+                <a href="#bin-charts" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
+                  See Bin Charts
+                </a>
                 <a href="#pricing" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
                   See plan totals
                 </a>
@@ -62,6 +75,31 @@ export function PosPublicPage() {
             <div className="grid place-items-center">
               <Image src="/blossom-logo.jpg" alt="Cherry blossom tree" width={300} height={300} className="h-48 w-48 rounded-[1.75rem] object-cover sm:h-64 sm:w-64" />
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="bin-charts" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
+        <div className="overflow-hidden rounded-[2rem] border border-line bg-white">
+          <div className="bg-pine-deep px-6 py-8 text-white sm:px-10">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#ffd0e0]">{BIN_CHARTS_EYEBROW}</p>
+            <h2 className="mt-3 font-display text-3xl leading-tight sm:text-5xl">{BIN_CHARTS_TITLE}</h2>
+            <p className="mt-4 max-w-3xl text-base leading-7 text-white/85 sm:text-lg">{BIN_CHARTS_SUMMARY}</p>
+          </div>
+          <div className="grid gap-4 p-6 sm:p-8 md:grid-cols-3">
+            {BIN_CHARTS_PROFIT_POINTS.map((point) => (
+              <article key={point.title} className="rounded-3xl bg-paper p-5">
+                <h3 className="font-display text-2xl text-pine-deep">{point.title}</h3>
+                <p className="mt-2 text-sm leading-6 text-muted">{point.detail}</p>
+              </article>
+            ))}
+          </div>
+          <div className="border-t border-line px-6 py-5 sm:px-8">
+            <p className="text-sm leading-6 text-muted">
+              Bin Charts stays off until a company admin or manager opts in. Cashiers keep the register only. The kitchen
+              sheet, prep and waste log, and variance totals use the same completed POS sales and item costs already stored
+              in Blossom POS.
+            </p>
           </div>
         </div>
       </section>

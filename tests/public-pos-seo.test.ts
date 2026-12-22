@@ -157,6 +157,19 @@ describe("public POS copy", () => {
   it("describes cash sales and Stripe setup without promo or unlock codes", () => {
     assert.match(POS_PUBLIC_DESCRIPTION, /Cash sales can be recorded/);
     assert.match(POS_PUBLIC_DESCRIPTION, /Card payments require Stripe setup/);
+    assert.match(POS_PUBLIC_DESCRIPTION, /Bin Charts/);
+    const features = readFileSync("src/lib/pos-public.ts", "utf8");
+    const publicPage = readFileSync("src/components/PosPublicPage.tsx", "utf8");
+    const landing = readFileSync("src/components/LandingPage.tsx", "utf8");
+    const site = readFileSync("src/lib/site.ts", "utf8");
+    assert.match(features, /Optional Bin Charts & Food Waste Control/);
+    assert.match(features, /your 5 AM bin par is 4 instead of prepping 15 and throwing away 11/);
+    assert.match(publicPage, /id="bin-charts"/);
+    assert.match(publicPage, /BIN_CHARTS_TITLE/);
+    assert.match(landing, /BIN_CHARTS_TITLE/);
+    assert.match(landing, /\/pos#bin-charts/);
+    assert.match(site, /Bin Charts & Food Waste Control/);
+    assert.equal(LANDING_FAQS.some((item) => item.q.includes("Bin Charts")), true);
     for (const file of PUBLIC_COPY_FILES) {
       const text = readFileSync(file, "utf8");
       assert.equal(/promo/i.test(text), false, file);

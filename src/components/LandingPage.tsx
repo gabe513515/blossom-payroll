@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { formatPlanPrice, PLANS } from "@/lib/plans";
 import { PublicFooter } from "@/components/PublicFooter";
 import { LANDING_FAQS, LANDING_FEATURES } from "@/lib/landing-content";
-import { planPosTotals } from "@/lib/pos-public";
+import { BIN_CHARTS_PROFIT_POINTS, BIN_CHARTS_SUMMARY, BIN_CHARTS_TITLE, planPosTotals } from "@/lib/pos-public";
 
 function planForTeam(size: number) {
   if (size <= 15) return PLANS[0];
@@ -158,8 +158,23 @@ export function LandingPage() {
       <section id="pos" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">Blossom POS add-on</h2>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-muted">
-          Add a register, profit and loss, and daily restock for $100/month on top of a payroll plan. Cash sales can be recorded in the register. Card payments require Stripe setup.
+          Add a register, profit and loss, and daily restock for $100/month on top of a payroll plan. Cash sales can be recorded in the register. Card payments require Stripe setup. Restaurants, cafes, bakeries, and food trucks can also opt in to Bin Charts & Food Waste Control.
         </p>
+        <div className="mt-5 overflow-hidden rounded-[2rem] border border-line bg-white">
+          <div className="bg-pine-deep px-6 py-7 text-white sm:px-8">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#ffd0e0]">Optional food-service profit control</p>
+            <h3 className="mt-2 font-display text-3xl leading-tight sm:text-4xl">{BIN_CHARTS_TITLE}</h3>
+            <p className="mt-3 max-w-3xl text-sm leading-7 text-white/85 sm:text-base">{BIN_CHARTS_SUMMARY}</p>
+          </div>
+          <div className="grid gap-3 p-5 md:grid-cols-3">
+            {BIN_CHARTS_PROFIT_POINTS.map((point) => (
+              <article key={point.title} className="rounded-3xl bg-paper p-4">
+                <h4 className="font-medium text-pine-deep">{point.title}</h4>
+                <p className="mt-2 text-sm leading-6 text-muted">{point.detail}</p>
+              </article>
+            ))}
+          </div>
+        </div>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           {planPosTotals().map((row) => (
             <article key={row.tier} className="rounded-3xl border border-line bg-white p-6">
@@ -174,9 +189,14 @@ export function LandingPage() {
             </article>
           ))}
         </div>
-        <Link href="/pos" className="mt-6 inline-flex min-h-12 items-center rounded-full bg-pine px-5 text-sm font-semibold text-white">
-          See Blossom POS
-        </Link>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href="/pos#bin-charts" className="inline-flex min-h-12 items-center rounded-full bg-pine px-5 text-sm font-semibold text-white">
+            See Bin Charts
+          </Link>
+          <Link href="/pos" className="inline-flex min-h-12 items-center rounded-full border border-line bg-white px-5 text-sm font-semibold text-pine-deep">
+            See Blossom POS
+          </Link>
+        </div>
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
