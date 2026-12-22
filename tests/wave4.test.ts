@@ -62,7 +62,7 @@ async function paidCompany(label: string) {
 }
 
 describe("Wave 4 compliance safeguards", () => {
-  it("rejects signup and onboarding account creation without Terms consent and records version 2026-12-22", async () => {
+  it("rejects signup and onboarding account creation without Terms consent and records version 2026-12-22-v2", async () => {
     const denied = await signup(
       jsonRequest("http://127.0.0.1/api/auth/signup", { name: "No Terms", email: `noterms-${Date.now()}@example.com`, password: "correct-horse-battery" }, "203.0.113.40"),
     );
@@ -81,6 +81,7 @@ describe("Wave 4 compliance safeguards", () => {
       "select terms_version, terms_accepted_at::text as terms_accepted_at from password_accounts where email = $1",
       [email],
     );
+    assert.equal(TERMS_VERSION, "2026-12-22-v2");
     assert.equal(stored[0]?.terms_version, TERMS_VERSION);
     assert.ok(stored[0]?.terms_accepted_at);
     assert.equal((await termsConsentForEmail(email)).version, TERMS_VERSION);

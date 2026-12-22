@@ -1,7 +1,7 @@
 import { sql } from "./db";
 import { HttpError } from "./validate";
 
-export const TERMS_VERSION = "2026-12-22";
+export const TERMS_VERSION = "2026-12-22-v2";
 
 export function termsAccepted(value: unknown): boolean {
   return value === true || value === "true" || value === "on" || value === 1;

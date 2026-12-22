@@ -5,6 +5,7 @@ import {
   readCompanyBilling,
   stripeCheckoutReady,
 } from "@/lib/billing";
+import { companyHasPosAccess, POS_ADDON_NAME, POS_ADDON_PRICE_CENTS, readPosCompany } from "@/lib/pos-billing";
 import { jsonError } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ export async function GET(request: Request) {
     const owner = await requireOwner(request);
     if (owner instanceof Response) return owner;
     const billing = await readCompanyBilling(owner.companyId);
+    const pos = await readPosCompany(owner.companyId);
     const ready = stripeCheckoutReady();
     const paidAccess =
       billing.billingExempt || billing.subscriptionStatus === "active" || billing.subscriptionStatus === "trialing";
@@ -35,6 +37,13 @@ export async function GET(request: Request) {
         currentPeriodEnd: billing.currentPeriodEnd,
         canManage: Boolean(billing.stripeCustomerId),
         paidAccess,
+      },
+      posAddon: {
+        name: POS_ADDON_NAME,
+        monthlyPrice: POS_ADDON_PRICE_CENTS / 100,
+        active: companyHasPosAccess(pos),
+        billingExempt: pos.billingExempt,
+        subscriptionId: pos.posStripeSubscriptionId,
       },
     });
   } catch (error) {

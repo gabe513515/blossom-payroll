@@ -8,6 +8,10 @@ import {
   subscriptionPeriodEnd,
 } from "@/lib/billing";
 import { planByTier } from "@/lib/plans";
+import { companyIdForPosSubscription, savePosSubscription } from "@/lib/pos-billing";
+import { companyIdForConnectAccount, saveConnectFlags } from "@/lib/pos-connect";
+import { completePendingCardSale, getPosSaleByCheckoutSession } from "@/lib/pos";
+import { readPosCompany } from "@/lib/pos-billing";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -23,6 +27,18 @@ async function persistSubscription(
   planTier: string | null,
 ) {
   const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  if (subscription.metadata.addon === "pos") {
+    const metadataCompany = Number(subscription.metadata.companyId);
+    await savePosSubscription({
+      companyId:
+        companyId ??
+        (Number.isInteger(metadataCompany) && metadataCompany > 0 ? metadataCompany : null) ??
+        (await companyIdForPosSubscription(subscription.id)),
+      subscriptionId: subscription.id,
+      status: subscription.status,
+    });
+    return;
+  }
   const customerId = stripeId(subscription.customer);
   const metadataCompany = Number(subscription.metadata.companyId);
   const resolvedCompany =
@@ -38,6 +54,27 @@ async function persistSubscription(
     status: subscription.status,
     periodEnd: subscriptionPeriodEnd(subscription),
   });
+}
+
+async function fulfillPosCardSale(stripe: Stripe, session: Stripe.Checkout.Session, accountId: string | null) {
+  const companyId = Number(session.metadata?.companyId);
+  if (!Number.isInteger(companyId) || companyId <= 0) return;
+  const company = await readPosCompany(companyId);
+  const connected = accountId || company.posStripeAccountId;
+  const paid = session.status === "complete" && session.payment_status === "paid";
+  if (!paid) return;
+  const sale =
+    (await getPosSaleByCheckoutSession(companyId, session.id)) ??
+    (session.metadata?.saleId ? await getPosSaleByCheckoutSession(companyId, session.id) : null);
+  if (!sale) return;
+  await completePendingCardSale({
+    companyId,
+    saleId: sale.id,
+    paymentIntentId: stripeId(session.payment_intent),
+    checkoutSessionId: session.id,
+  });
+  void connected;
+  void stripe;
 }
 
 export async function POST(request: Request) {
@@ -61,7 +98,12 @@ export async function POST(request: Request) {
   try {
     if (event.type === "checkout.session.completed") {
       let session = event.data.object as Stripe.Checkout.Session;
-      if (session.mode === "subscription") {
+      if (session.metadata?.kind === "pos_card_sale") {
+        if (event.account) {
+          session = await stripe.checkout.sessions.retrieve(session.id, {}, { stripeAccount: event.account });
+        }
+        await fulfillPosCardSale(stripe, session, event.account ?? null);
+      } else if (session.mode === "subscription") {
         let subscriptionId = stripeId(session.subscription);
         if (!subscriptionId) {
           session = await stripe.checkout.sessions.retrieve(session.id);
@@ -69,12 +111,20 @@ export async function POST(request: Request) {
         }
         const companyId = Number(session.metadata?.companyId || session.client_reference_id);
         if (subscriptionId) {
-          await persistSubscription(
-            stripe,
-            subscriptionId,
-            Number.isInteger(companyId) && companyId > 0 ? companyId : null,
-            session.metadata?.planTier ?? null,
-          );
+          if (session.metadata?.addon === "pos") {
+            await savePosSubscription({
+              companyId: Number.isInteger(companyId) && companyId > 0 ? companyId : null,
+              subscriptionId,
+              status: "active",
+            });
+          } else {
+            await persistSubscription(
+              stripe,
+              subscriptionId,
+              Number.isInteger(companyId) && companyId > 0 ? companyId : null,
+              session.metadata?.planTier ?? null,
+            );
+          }
         }
       }
     }
@@ -85,18 +135,42 @@ export async function POST(request: Request) {
       event.type === "customer.subscription.deleted"
     ) {
       const subscription = event.data.object as Stripe.Subscription;
-      const customerId = stripeId(subscription.customer);
-      const companyId = Number(subscription.metadata.companyId);
-      await saveSubscription({
-        companyId:
-          (Number.isInteger(companyId) && companyId > 0 ? companyId : null) ??
-          (customerId ? await companyIdForCustomer(customerId) : null),
-        customerId,
-        subscriptionId: subscription.id,
-        planTier: subscription.metadata.planTier ?? null,
-        status: event.type === "customer.subscription.deleted" ? "canceled" : subscription.status,
-        periodEnd: subscriptionPeriodEnd(subscription),
-      });
+      if (subscription.metadata.addon === "pos") {
+        const companyId = Number(subscription.metadata.companyId);
+        await savePosSubscription({
+          companyId:
+            (Number.isInteger(companyId) && companyId > 0 ? companyId : null) ??
+            (await companyIdForPosSubscription(subscription.id)),
+          subscriptionId: subscription.id,
+          status: event.type === "customer.subscription.deleted" ? "canceled" : subscription.status,
+        });
+      } else {
+        const customerId = stripeId(subscription.customer);
+        const companyId = Number(subscription.metadata.companyId);
+        await saveSubscription({
+          companyId:
+            (Number.isInteger(companyId) && companyId > 0 ? companyId : null) ??
+            (customerId ? await companyIdForCustomer(customerId) : null),
+          customerId,
+          subscriptionId: subscription.id,
+          planTier: subscription.metadata.planTier ?? null,
+          status: event.type === "customer.subscription.deleted" ? "canceled" : subscription.status,
+          periodEnd: subscriptionPeriodEnd(subscription),
+        });
+      }
+    }
+
+    if (event.type === "account.updated") {
+      const account = event.data.object as Stripe.Account;
+      const companyId = await companyIdForConnectAccount(account.id);
+      if (companyId) {
+        await saveConnectFlags({
+          companyId,
+          accountId: account.id,
+          chargesEnabled: Boolean(account.charges_enabled),
+          payoutsEnabled: Boolean(account.payouts_enabled),
+        });
+      }
     }
 
     return json({ received: true }, 200);
