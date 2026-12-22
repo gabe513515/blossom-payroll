@@ -212,6 +212,8 @@ async function signedInPerson(request: Request): Promise<SignedIn | Response> {
     if (!account || account.email !== session.email.trim().toLowerCase()) {
       return Response.json({ error: "unauthorized" }, { status: 401, headers: privateHeaders });
     }
+    // Always trust the live password_accounts row. Session cookies can stay
+    // emailVerified:false after the user confirms in another browser or in-app mail view.
     return {
       sub: session.sub,
       email: account.email,

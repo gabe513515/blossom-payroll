@@ -1,5 +1,7 @@
+import { passwordAccountForSub } from "@/lib/accounts";
 import { publicViewer, requireViewer, viewerJson } from "@/lib/access";
 import { billingRequiredMessage, companyHasPaidAccess, stripeCheckoutReady } from "@/lib/billing";
+import { readSession, resealSessionCookie } from "@/lib/session";
 import { isSuperAdminViewer } from "@/lib/super-admin";
 import { jsonError } from "@/lib/validate";
 
@@ -13,13 +15,25 @@ export async function GET(request: Request) {
       return viewer;
     }
     const billingActive = viewer.companyId == null ? false : await companyHasPaidAccess(viewer.companyId);
-    return viewerJson({
+    const response = viewerJson({
       ...publicViewer(viewer),
       superAdmin: isSuperAdminViewer(viewer),
       billingActive,
       billingConfigured: stripeCheckoutReady(),
       billingMessage: viewer.companyId != null && !billingActive ? billingRequiredMessage() : null,
     });
+    const session = await readSession(request);
+    if (session?.sub.startsWith("password:")) {
+      const account = await passwordAccountForSub(session.sub);
+      const liveVerified = Boolean(account && (account.emailVerified || account.companyConfirmed));
+      if (account && session.emailVerified !== liveVerified) {
+        response.headers.append(
+          "set-cookie",
+          await resealSessionCookie(request, session, { emailVerified: liveVerified, name: account.name, email: account.email }),
+        );
+      }
+    }
+    return response;
   } catch (error) {
     return jsonError(error);
   }

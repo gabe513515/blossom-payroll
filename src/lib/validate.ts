@@ -3,9 +3,11 @@ import type { AccessLevel, EmployeeStatus, PayFrequency, TimesheetStatus } from 
 
 export class HttpError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -117,7 +119,10 @@ export function isUniqueViolation(error: unknown): boolean {
 
 export function jsonError(error: unknown): Response {
   if (error instanceof HttpError) {
-    return Response.json({ error: error.message }, { status: error.status });
+    return Response.json(
+      { error: error.message, ...(error.code ? { code: error.code } : {}) },
+      { status: error.status },
+    );
   }
   console.error(error);
   return Response.json({ error: "Something went wrong." }, { status: 500 });
