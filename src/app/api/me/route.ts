@@ -1,4 +1,5 @@
 import { publicViewer, requireViewer, viewerJson } from "@/lib/access";
+import { billingRequiredMessage, companyHasPaidAccess, stripeCheckoutReady } from "@/lib/billing";
 import { isSuperAdminViewer } from "@/lib/super-admin";
 import { jsonError } from "@/lib/validate";
 
@@ -8,7 +9,14 @@ export async function GET(request: Request) {
   try {
     const viewer = await requireViewer(request);
     if (viewer instanceof Response) return viewer;
-    return viewerJson({ ...publicViewer(viewer), superAdmin: isSuperAdminViewer(viewer) });
+    const billingActive = viewer.companyId == null ? false : await companyHasPaidAccess(viewer.companyId);
+    return viewerJson({
+      ...publicViewer(viewer),
+      superAdmin: isSuperAdminViewer(viewer),
+      billingActive,
+      billingConfigured: stripeCheckoutReady(),
+      billingMessage: viewer.companyId != null && !billingActive ? billingRequiredMessage() : null,
+    });
   } catch (error) {
     return jsonError(error);
   }

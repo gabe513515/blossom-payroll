@@ -57,9 +57,13 @@ export function requiredTime(value: unknown, label: string): string {
 }
 
 export function assertTimeOrder(start: string, end: string) {
-  if (minutesFromTime(end) <= minutesFromTime(start)) {
-    throw new HttpError(400, "End time must be after start time.");
+  if (minutesFromTime(end) === minutesFromTime(start)) {
+    throw new HttpError(400, "End time must be different from start time.");
   }
+}
+
+export function isOvernightShift(start: string, end: string): boolean {
+  return minutesFromTime(end) < minutesFromTime(start);
 }
 
 export function accessLevel(value: unknown): AccessLevel {

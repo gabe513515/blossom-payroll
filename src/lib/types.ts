@@ -53,7 +53,14 @@ export type Employee = {
   bankAccount?: string;
   bankAccountType?: "checking" | "savings";
   bankAccountLast4?: string;
-  onboardingStatus?: "offer_sent" | "offer_accepted" | "in_progress" | "pending_verification" | "verified";
+  taxState?: string;
+  federalWithholdingOverride?: number | null;
+  stateWithholdingOverride?: number | null;
+  ssWithholdingOverride?: number | null;
+  medicareWithholdingOverride?: number | null;
+  permissionRoleId?: number | null;
+  worksiteId?: number | null;
+  onboardingStatus?: "offer_sent" | "offer_accepted" | "offer_declined" | "in_progress" | "pending_verification" | "verified";
   i9Status?: "not_started" | "section_1_complete" | "verified";
   offerId?: number | null;
 };
@@ -65,6 +72,8 @@ export type Shift = {
   date: string;
   startTime: string;
   endTime: string;
+  overnight?: boolean;
+  worksiteId?: number | null;
   notes: string;
   employeeName: string;
   role: string;
@@ -82,6 +91,10 @@ export type Timesheet = {
   workDate: string;
   clockIn: string;
   clockOut: string;
+  overnight?: boolean;
+  missedPunch?: boolean;
+  correctionReason?: string;
+  geofenceFlagged?: boolean;
   breakMinutes: number;
   paidHours: number;
   laborCost: number;
@@ -107,6 +120,10 @@ export type PayStub = {
   grossPay: number;
   withholdingRate: number;
   withholding: number;
+  federalWithholding?: number;
+  stateWithholding?: number;
+  socialSecurity?: number;
+  medicare?: number;
   eligibleWages: number;
   retirementRate: number;
   retirementEmployee: number;

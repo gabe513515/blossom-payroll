@@ -22,6 +22,9 @@ export type Access = {
   linked: boolean;
   emailVerified: boolean;
   superAdmin: boolean;
+  billingActive: boolean;
+  billingConfigured: boolean;
+  billingMessage: string | null;
 };
 
 const AccessContext = createContext<Access | null>(null);
@@ -32,6 +35,10 @@ function isPublicPath(pathname: string): boolean {
     pathname === "/signin" ||
     pathname === "/signup" ||
     pathname === "/verify" ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password" ||
+    pathname === "/privacy" ||
+    pathname === "/terms" ||
     pathname.startsWith("/onboarding/")
   );
 }
@@ -85,7 +92,7 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll</p>
           <h1 className="mt-2 font-display text-3xl text-pine-deep">Confirm your email</h1>
           <p className="mt-3 text-sm leading-6 text-muted">
-            {access.email} is signed in, but this email is already on a company record. Payroll stays closed until the company admin or payroll specialist confirms the account. You can also confirm it by signing in with Google using the same email.
+            {access.email} is signed in, but this email is not confirmed yet. Open the confirmation link from your email. If this address is already on a company record, the company admin or payroll specialist can also confirm the account. You can confirm it by signing in with Google using the same email.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             <button
@@ -124,6 +131,13 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
   if (access.companyId == null) {
     return <CompanySetup access={access} onReady={() => void load()} />;
   }
+  if (!access.billingActive) {
+    if (pathname !== "/billing") {
+      if (typeof window !== "undefined") window.location.replace("/billing");
+      return <p className="px-4 py-8 text-sm text-muted">Payment is required before payroll opens…</p>;
+    }
+    return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
+  }
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     if (typeof window !== "undefined") window.location.replace("/");
     return <p className="px-4 py-8 text-sm text-muted">This page is not available.</p>;
@@ -135,6 +149,11 @@ function CompanySetup({ access, onReady }: { access: Access; onReady: () => void
   const [name, setName] = useState("");
   const [industry, setIndustry] = useState<IndustryId | "">("");
   const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
+  const [address, setAddress] = useState("");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
+  const [radiusMeters, setRadiusMeters] = useState("150");
+  const [timezone, setTimezone] = useState("America/Chicago");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [companies, setCompanies] = useState<Array<{ id: number; name: string }>>([]);
   const [error, setError] = useState("");
@@ -176,7 +195,11 @@ function CompanySetup({ access, onReady }: { access: Access; onReady: () => void
       if (!industry) throw new Error("Choose the company industry.");
       await api("/api/companies", {
         method: "POST",
-        body: JSON.stringify(access.firm ? { name, ownerEmail, industry, paySchedule } : { name, industry, paySchedule }),
+        body: JSON.stringify(
+          access.firm
+            ? { name, ownerEmail, industry, paySchedule, address, latitude: latitude ? Number(latitude) : undefined, longitude: longitude ? Number(longitude) : undefined, radiusMeters: Number(radiusMeters) || 150, timezone }
+            : { name, industry, paySchedule, address, latitude: latitude ? Number(latitude) : undefined, longitude: longitude ? Number(longitude) : undefined, radiusMeters: Number(radiusMeters) || 150, timezone },
+        ),
       });
       onReady();
     } catch (err) {
@@ -249,6 +272,23 @@ function CompanySetup({ access, onReady }: { access: Access; onReady: () => void
         </Field>
         <IndustrySelect value={industry} onChange={setIndustry} />
         <PayScheduleSelect value={paySchedule} onChange={setPaySchedule} />
+        <Field label="Worksite address">
+          <input className={inputClass} value={address} onChange={(event) => setAddress(event.target.value)} />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Latitude">
+            <input className={inputClass} value={latitude} onChange={(event) => setLatitude(event.target.value)} />
+          </Field>
+          <Field label="Longitude">
+            <input className={inputClass} value={longitude} onChange={(event) => setLongitude(event.target.value)} />
+          </Field>
+        </div>
+        <Field label="Perimeter radius (meters)">
+          <input className={inputClass} value={radiusMeters} onChange={(event) => setRadiusMeters(event.target.value)} />
+        </Field>
+        <Field label="Timezone">
+          <input className={inputClass} value={timezone} onChange={(event) => setTimezone(event.target.value)} />
+        </Field>
         {access.firm ? (
           <Field label="Company owner email">
             <input className={inputClass} type="email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} />
@@ -285,6 +325,9 @@ export function useAccess(): Access {
       linked: false,
       emailVerified: false,
       superAdmin: false,
+      billingActive: false,
+      billingConfigured: false,
+      billingMessage: null,
     };
   }
   return access;

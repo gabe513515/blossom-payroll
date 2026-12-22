@@ -1,4 +1,5 @@
 import { hidePay, requireApprover, runsPayroll, viewerJson } from "@/lib/access";
+import { writeAudit } from "@/lib/audit";
 import { sql } from "@/lib/db";
 import { getTimesheet } from "@/lib/queries";
 import {
@@ -34,8 +35,14 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const clockIn = !payroll || body.clockIn == null ? existing.clockIn : requiredTime(body.clockIn, "Clock in");
     const clockOut = !payroll || body.clockOut == null ? existing.clockOut : requiredTime(body.clockOut, "Clock out");
     assertTimeOrder(clockIn, clockOut);
+    const overnight = clockOut < clockIn;
     const breakMinutes =
       !payroll || body.breakMinutes == null ? existing.breakMinutes : requiredNumber(body.breakMinutes, "Break");
+    const correctionReason =
+      body.correctionReason == null ? existing.correctionReason ?? "" : optionalString(body.correctionReason, "Correction reason", 300);
+    if ((clockIn !== existing.clockIn || clockOut !== existing.clockOut || breakMinutes !== existing.breakMinutes) && !correctionReason) {
+      throw new HttpError(400, "Enter a correction reason when changing punches.");
+    }
     if (!Number.isInteger(breakMinutes) || breakMinutes < 0 || breakMinutes > 240) {
       throw new HttpError(400, "Break must be a whole number of minutes from 0 to 240.");
     }
@@ -47,11 +54,35 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 
     await sql(
       `update timesheets
-       set clock_in = $1, clock_out = $2, break_minutes = $3, status = $4, manager_note = $5, tips = $6, updated_at = now()
-       where id = $7
-         and employee_id in (select id from employees where company_id = $8)`,
-      [clockIn, clockOut, breakMinutes, status, managerNote, tips, id, manager.companyId],
+       set clock_in = $1, clock_out = $2, break_minutes = $3, status = $4, manager_note = $5, tips = $6,
+           overnight = $7, correction_reason = $8, missed_punch = false, updated_at = now()
+       where id = $9
+         and employee_id in (select id from employees where company_id = $10)`,
+      [clockIn, clockOut, breakMinutes, status, managerNote, tips, overnight, correctionReason, id, manager.companyId],
     );
+    await sql(
+      `insert into timesheet_corrections (company_id, timesheet_id, actor_sub, actor_email, reason, old_values, new_values)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        manager.companyId,
+        id,
+        manager.sub,
+        manager.email,
+        correctionReason || managerNote || "Timesheet updated",
+        JSON.stringify(existing),
+        JSON.stringify({ clockIn, clockOut, breakMinutes, status, managerNote, tips }),
+      ],
+    );
+    await writeAudit({
+      companyId: manager.companyId,
+      actorSub: manager.sub,
+      actorEmail: manager.email,
+      action: "correct",
+      entityType: "timesheet",
+      entityId: id,
+      oldValues: existing,
+      newValues: { clockIn, clockOut, breakMinutes, status },
+    });
     const timesheet = await getTimesheet(manager.companyId, id);
     const visible =
       timesheet && manager.role === "manager" ? { ...hidePay(timesheet), tips: 0 } : timesheet && !runsPayroll(manager.role) ? hidePay(timesheet) : timesheet;

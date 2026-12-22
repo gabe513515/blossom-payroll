@@ -1,4 +1,5 @@
-import { paidHours } from "./dates";
+import { decryptSecret, last4 } from "./crypto-secret";
+import { isOvernight, paidHours } from "./dates";
 import { sql } from "./db";
 import { roundHours, roundMoney } from "./labor";
 import type { Department, Employee, Policy, Shift, Timesheet } from "./types";
@@ -33,6 +34,14 @@ type EmployeeRow = {
   bank_routing: string;
   bank_account: string;
   bank_account_type: string;
+  bank_last4: string;
+  tax_state: string;
+  federal_withholding_override: string | number | null;
+  state_withholding_override: string | number | null;
+  ss_withholding_override: string | number | null;
+  medicare_withholding_override: string | number | null;
+  permission_role_id: number | null;
+  worksite_id: number | null;
 };
 
 type ShiftRow = {
@@ -42,6 +51,8 @@ type ShiftRow = {
   shift_date: string;
   start_time: string;
   end_time: string;
+  overnight: boolean | number;
+  worksite_id: number | null;
   notes: string;
   employee_name: string;
   role: string;
@@ -58,7 +69,11 @@ type TimesheetRow = {
   pay_rate: string | number;
   work_date: string;
   clock_in: string;
-  clock_out: string;
+  clock_out: string | null;
+  overnight: boolean | number;
+  missed_punch: boolean | number;
+  correction_reason: string;
+  geofence_flagged: boolean | number;
   break_minutes: number;
   tips: string | number;
   status: Timesheet["status"];
@@ -107,17 +122,31 @@ export function mapEmployee(row: EmployeeRow): Employee {
     email: row.email,
     hireDate: String(row.hire_date).slice(0, 10),
     status: row.status,
-    bankAccountLast4: row.bank_account ? row.bank_account.slice(-4) : "",
+    bankAccountLast4: row.bank_last4 || last4(row.bank_account) || "",
+    taxState: row.tax_state ?? "",
+    federalWithholdingOverride: row.federal_withholding_override == null ? null : num(row.federal_withholding_override),
+    stateWithholdingOverride: row.state_withholding_override == null ? null : num(row.state_withholding_override),
+    ssWithholdingOverride: row.ss_withholding_override == null ? null : num(row.ss_withholding_override),
+    medicareWithholdingOverride: row.medicare_withholding_override == null ? null : num(row.medicare_withholding_override),
+    permissionRoleId: row.permission_role_id,
+    worksiteId: row.worksite_id,
   };
 }
 
 export function withBankDetails(employee: Employee, row: { bank_routing: string; bank_account: string; bank_account_type: string }): Employee {
+  const routing = decryptSecret(row.bank_routing);
+  const account = decryptSecret(row.bank_account);
   return {
     ...employee,
-    bankRouting: row.bank_routing,
-    bankAccount: row.bank_account,
+    bankRouting: routing ? `••••${routing.slice(-4)}` : "",
+    bankAccount: account ? `••••${account.slice(-4)}` : "",
     bankAccountType: row.bank_account_type === "savings" ? "savings" : "checking",
+    bankAccountLast4: account.slice(-4) || employee.bankAccountLast4,
   };
+}
+
+export function decryptedBank(row: { bank_routing: string; bank_account: string }): { routing: string; account: string } {
+  return { routing: decryptSecret(row.bank_routing), account: decryptSecret(row.bank_account) };
 }
 
 export function mapShift(row: ShiftRow): Shift {
@@ -128,6 +157,8 @@ export function mapShift(row: ShiftRow): Shift {
     date: String(row.shift_date).slice(0, 10),
     startTime: clock(String(row.start_time)),
     endTime: clock(String(row.end_time)),
+    overnight: Boolean(row.overnight) || isOvernight(clock(String(row.start_time)), clock(String(row.end_time))),
+    worksiteId: row.worksite_id,
     notes: row.notes,
     employeeName: row.employee_name,
     role: row.role,
@@ -138,8 +169,8 @@ export function mapShift(row: ShiftRow): Shift {
 
 export function mapTimesheet(row: TimesheetRow): Timesheet {
   const clockIn = clock(String(row.clock_in));
-  const clockOut = clock(String(row.clock_out));
-  const hours = paidHours(clockIn, clockOut, Number(row.break_minutes));
+  const clockOut = row.clock_out ? clock(String(row.clock_out)) : "";
+  const hours = clockOut ? paidHours(clockIn, clockOut, Number(row.break_minutes)) : 0;
   const payRate = num(row.pay_rate);
   return {
     id: row.id,
@@ -151,6 +182,10 @@ export function mapTimesheet(row: TimesheetRow): Timesheet {
     workDate: String(row.work_date).slice(0, 10),
     clockIn,
     clockOut,
+    overnight: Boolean(row.overnight) || (clockOut ? isOvernight(clockIn, clockOut) : false),
+    missedPunch: Boolean(row.missed_punch) || !clockOut,
+    correctionReason: row.correction_reason ?? "",
+    geofenceFlagged: Boolean(row.geofence_flagged),
     breakMinutes: Number(row.break_minutes),
     paidHours: roundHours(hours),
     laborCost: roundMoney(hours * payRate),
@@ -176,14 +211,16 @@ const employeeSelect = `
   select e.id, e.first_name, e.last_name, e.role, e.role_id, e.department_id,
          d.name as department_name, d.color as department_color,
          e.pay_rate, e.withholding_rate, e.retirement_rate, e.pay_frequency, e.access_level, e.app_role, e.phone, e.email, e.hire_date::text as hire_date, e.status,
-         e.bank_routing, e.bank_account, e.bank_account_type
+         e.bank_routing, e.bank_account, e.bank_account_type, e.bank_last4, e.tax_state,
+         e.federal_withholding_override, e.state_withholding_override, e.ss_withholding_override, e.medicare_withholding_override,
+         e.permission_role_id, e.worksite_id
   from employees e
   join departments d on d.id = e.department_id
 `;
 
 const shiftSelect = `
   select s.id, s.employee_id, s.department_id, s.shift_date::text as shift_date,
-         s.start_time::text as start_time, s.end_time::text as end_time, s.notes,
+         s.start_time::text as start_time, s.end_time::text as end_time, s.overnight, s.worksite_id, s.notes,
          e.first_name || ' ' || e.last_name as employee_name, e.role,
          d.name as department_name, d.color as department_color
   from shifts s
@@ -195,6 +232,7 @@ const timesheetSelect = `
   select t.id, t.employee_id, e.first_name || ' ' || e.last_name as employee_name,
          e.role, d.name as department_name, e.pay_rate,
          t.work_date::text as work_date, t.clock_in::text as clock_in, t.clock_out::text as clock_out,
+         t.overnight, t.missed_punch, t.correction_reason, t.geofence_flagged,
          t.break_minutes, t.tips, t.status, t.manager_note, t.shift_id
   from timesheets t
   join employees e on e.id = t.employee_id
@@ -226,13 +264,36 @@ export async function getEmployee(companyId: number, id: number): Promise<Employ
 
 export async function getCompanyProfile(
   companyId: number,
-): Promise<{ id: number; name: string; industry: string; pay_schedule: string }> {
-  const rows = await sql<{ id: number; name: string; industry: string; pay_schedule: string }>(
-    "select id, name, industry, pay_schedule from companies where id = $1",
+): Promise<{
+  id: number;
+  name: string;
+  industry: string;
+  pay_schedule: string;
+  timezone: string;
+  payday_offset_days: number;
+  payroll_display_name: string;
+  payroll_footer: string;
+  tax_state: string;
+  require_2fa_payroll: boolean;
+}> {
+  const rows = await sql<{
+    id: number;
+    name: string;
+    industry: string;
+    pay_schedule: string;
+    timezone: string;
+    payday_offset_days: number;
+    payroll_display_name: string;
+    payroll_footer: string;
+    tax_state: string;
+    require_2fa_payroll: boolean | number;
+  }>(
+    `select id, name, industry, pay_schedule, timezone, payday_offset_days, payroll_display_name, payroll_footer, tax_state, require_2fa_payroll
+     from companies where id = $1 and deleted_at is null`,
     [companyId],
   );
   if (!rows[0]) throw new Error("Company was not found.");
-  return rows[0];
+  return { ...rows[0], require_2fa_payroll: Boolean(rows[0].require_2fa_payroll) };
 }
 
 export async function listShifts(companyId: number, start: string, end: string): Promise<Shift[]> {

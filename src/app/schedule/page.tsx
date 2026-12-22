@@ -109,7 +109,7 @@ export default function SchedulePage() {
         title={teamView ? "Weekly floor" : "My schedule"}
         description={
           manager
-            ? "Shifts are grouped by department. Hours include a 30-minute unpaid meal on shifts of six hours or more."
+            ? "Shifts are grouped by department. Overnight shifts that end after midnight are allowed. Meal rules come from company timekeeping settings."
             : teamView
               ? "See the team schedule. Pay rates stay with the company admin."
               : "Your shifts for the week. The admin adds, moves, and removes shifts."

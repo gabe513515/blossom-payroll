@@ -39,13 +39,13 @@ export async function createPasswordAccount(input: Record<string, unknown>): Pro
   if (problem) throw new HttpError(400, problem);
   const existing = await sql<{ id: number }>("select id from password_accounts where email = $1", [email]);
   if (existing[0]) throw new HttpError(409, "An account already exists for that email.");
-  const reserved = await emailOpensExistingAccess(email);
-  const verifyToken = reserved ? randomToken() : null;
+  await emailOpensExistingAccess(email);
+  const verifyToken = randomToken();
   const inserted = await sql<{ id: number; email: string; name: string; email_verified: boolean; company_confirmed: boolean }>(
     `insert into password_accounts (email, name, password_hash, email_verified, company_confirmed, verify_token_hash, verify_expires_at)
-     values ($1, $2, $3, $4, false, $5, case when $4 then null else now() + interval '2 days' end)
+     values ($1, $2, $3, false, false, $4, now() + interval '2 days')
      returning id, email, name, email_verified, company_confirmed`,
-    [email, name, await hashPassword(input.password), !reserved, verifyToken ? tokenHash(verifyToken) : null],
+    [email, name, await hashPassword(input.password), tokenHash(verifyToken)],
   );
   return {
     account: {
@@ -163,6 +163,39 @@ export async function createOnboardingPasswordAccount(input: {
     emailVerified: true,
     companyConfirmed: true,
   };
+}
+
+export async function requestPasswordReset(emailValue: string): Promise<{ token: string | null; email: string }> {
+  const email = emailAddress(emailValue);
+  const rows = await sql<{ id: number }>("select id from password_accounts where email = $1", [email]);
+  if (!rows[0]) return { token: null, email };
+  const token = randomToken();
+  await sql(
+    `insert into password_reset_tokens (account_id, token_hash, expires_at)
+     values ($1, $2, now() + interval '2 hours')`,
+    [rows[0].id, tokenHash(token)],
+  );
+  return { token, email };
+}
+
+export async function resetPasswordWithToken(token: string, password: string): Promise<PasswordAccount> {
+  if (!token) throw new HttpError(400, "That reset link is invalid.");
+  const problem = passwordProblem(password);
+  if (problem) throw new HttpError(400, problem);
+  const rows = await sql<{ id: number; account_id: number }>(
+    `select id, account_id from password_reset_tokens
+     where token_hash = $1 and used_at is null and expires_at > now()`,
+    [tokenHash(token)],
+  );
+  if (!rows[0]) throw new HttpError(400, "That reset link is invalid or expired.");
+  await sql("update password_accounts set password_hash = $1, session_version = session_version + 1 where id = $2", [
+    await hashPassword(password),
+    rows[0].account_id,
+  ]);
+  await sql("update password_reset_tokens set used_at = now() where id = $1", [rows[0].id]);
+  const account = await passwordAccountForSub(`password:${rows[0].account_id}`);
+  if (!account) throw new HttpError(400, "That reset link is invalid or expired.");
+  return account;
 }
 
 export async function passwordAccountForSub(sub: string): Promise<PasswordAccount | null> {

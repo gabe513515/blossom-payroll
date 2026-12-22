@@ -28,12 +28,14 @@ export async function POST(request: Request) {
     const endTime = requiredTime(body.endTime, "End time");
     assertTimeOrder(startTime, endTime);
     const notes = optionalString(body.notes, "Notes", 400);
+    const overnight = endTime < startTime;
+    const worksiteId = body.worksiteId == null || body.worksiteId === "" ? employee.worksiteId ?? null : Number(body.worksiteId);
 
     const inserted = await sql<{ id: number }>(
-      `insert into shifts (employee_id, department_id, shift_date, start_time, end_time, notes)
-       values ($1, $2, $3, $4, $5, $6)
+      `insert into shifts (employee_id, department_id, shift_date, start_time, end_time, notes, overnight, worksite_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)
        returning id`,
-      [employeeId, employee.departmentId, date, startTime, endTime, notes],
+      [employeeId, employee.departmentId, date, startTime, endTime, notes, overnight, worksiteId],
     );
     return Response.json({ shift: await getShift(manager.companyId, inserted[0].id) }, { status: 201 });
   } catch (error) {

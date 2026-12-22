@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import type { Benefit, BenefitEnrollment, Employee } from "@/lib/types";
 import { canRunPayroll, useAccess } from "@/components/AccessProvider";
+import { DocumentDesk } from "@/components/DocumentDesk";
 import { Badge, Button, ErrorBanner, PageHeader } from "@/components/ui";
 
 export default function BenefitsPage() {
@@ -56,6 +57,7 @@ export default function BenefitsPage() {
         description="Medical, dental, vision, paid time off, workplace benefits, and a 401(k). If an employee contributes, Blossom adds 3% of eligible wages."
       />
       <ErrorBanner message={error} />
+      <DocumentDesk category="benefits" canUpload={canRunPayroll(access)} />
 
       <section id="retirement" className="mb-4 rounded-3xl border border-line bg-pine-deep p-5 text-white">
         <p className="text-xs uppercase tracking-[0.16em] text-[#ffd0e0]">401(k) match</p>

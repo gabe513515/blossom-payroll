@@ -1,6 +1,8 @@
 import { discardUnconfirmedPasswordAccounts } from "@/lib/accounts";
 import { grantedDirectoryRole, recordDirectoryGrant, requireManager } from "@/lib/access";
 import { sql } from "@/lib/db";
+import { revokeSessionsForEmail } from "@/lib/session";
+import { writeAudit } from "@/lib/audit";
 import { getEmployee, listDepartments } from "@/lib/queries";
 import { resolveAssignedRole } from "@/lib/roles";
 import {
@@ -77,6 +79,19 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     );
     await discardUnconfirmedPasswordAccounts(emailAddress(body.email));
     await recordDirectoryGrant(manager.companyId, emailAddress(body.email), grantedRole, manager.sub);
+    if (employeeStatus(body.status) === "inactive") {
+      await revokeSessionsForEmail(emailAddress(body.email));
+    }
+    await writeAudit({
+      companyId: manager.companyId,
+      actorSub: manager.sub,
+      actorEmail: manager.email,
+      action: "update",
+      entityType: existing.payRate !== payRate ? "pay_rate" : "employee",
+      entityId: id,
+      oldValues: { payRate: existing.payRate, status: existing.status, appRole: existing.appRole },
+      newValues: { payRate, status: body.status, appRole },
+    });
     return Response.json({ employee: await getEmployee(manager.companyId, id) });
   } catch (error) {
     if (isUniqueViolation(error)) {

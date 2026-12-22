@@ -1,4 +1,6 @@
 import { requireManager } from "@/lib/access";
+import { writeAudit } from "@/lib/audit";
+import { assertBillingAllowsPayroll } from "@/lib/billing-guard";
 import { businessToday, isIsoDate } from "@/lib/dates";
 import { sql } from "@/lib/db";
 import { roundMoney } from "@/lib/labor";
@@ -14,6 +16,7 @@ export async function POST(request: Request) {
   try {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
+    await assertBillingAllowsPayroll(manager.companyId);
     const body = asRecord(await request.json());
     const start = requiredDate(body.start, "Period start");
     const end = requiredDate(body.end, "Period end");
@@ -51,7 +54,7 @@ export async function POST(request: Request) {
     const runId = inserted[0].id;
     const values: unknown[] = [];
     const placeholders = stubs.map((stub, index) => {
-      const offset = index * 15;
+      const offset = index * 19;
       values.push(
         runId,
         stub.employeeId,
@@ -68,15 +71,28 @@ export async function POST(request: Request) {
         stub.retirementRate,
         stub.retirementEmployee,
         stub.retirementEmployer,
+        stub.federalWithholding ?? 0,
+        stub.stateWithholding ?? 0,
+        stub.socialSecurity ?? 0,
+        stub.medicare ?? 0,
       );
-      return `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9}, $${offset + 10}, $${offset + 11}, $${offset + 12}, $${offset + 13}, $${offset + 14}, $${offset + 15})`;
+      return `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9}, $${offset + 10}, $${offset + 11}, $${offset + 12}, $${offset + 13}, $${offset + 14}, $${offset + 15}, $${offset + 16}, $${offset + 17}, $${offset + 18}, $${offset + 19})`;
     });
     await sql(
       `insert into pay_stubs
-        (pay_run_id, employee_id, regular_hours, overtime_hours, pay_rate, regular_pay, overtime_pay, tips, gross_pay, withholding, net_pay, eligible_wages, retirement_rate, retirement_employee, retirement_employer)
+        (pay_run_id, employee_id, regular_hours, overtime_hours, pay_rate, regular_pay, overtime_pay, tips, gross_pay, withholding, net_pay, eligible_wages, retirement_rate, retirement_employee, retirement_employer, federal_withholding, state_withholding, social_security, medicare)
        values ${placeholders.join(", ")}`,
       values,
     );
+    await writeAudit({
+      companyId: manager.companyId,
+      actorSub: manager.sub,
+      actorEmail: manager.email,
+      action: "run",
+      entityType: "payroll",
+      entityId: runId,
+      newValues: { start, end, grossTotal, netTotal },
+    });
     return Response.json({ ok: true, runId, grossTotal, netTotal });
   } catch (error) {
     return jsonError(error);

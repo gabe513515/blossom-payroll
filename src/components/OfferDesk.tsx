@@ -24,6 +24,7 @@ export type HireOffer = {
   emailStatus: string;
   emailSubject: string;
   emailBody: string;
+  declineReason?: string;
   tokenExpiresAt: string;
 };
 
@@ -78,6 +79,7 @@ export function emptyOfferDraft(
 export function onboardingLabel(status: string | undefined): string {
   if (status === "offer_sent") return "Offer Sent";
   if (status === "offer_accepted") return "Offer Accepted";
+  if (status === "offer_declined") return "Offer Declined";
   if (status === "in_progress") return "In Progress";
   if (status === "pending_verification") return "Pending Verification";
   if (status === "verified") return "Verified";
@@ -94,6 +96,7 @@ export function statusTone(status: string | undefined): "neutral" | "good" | "wa
   if (status === "verified") return "good";
   if (status === "pending_verification" || status === "section_1_complete") return "warn";
   if (status === "offer_sent" || status === "not_started") return "pine";
+  if (status === "offer_declined") return "bad";
   return "neutral";
 }
 

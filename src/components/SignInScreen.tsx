@@ -36,6 +36,14 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
+  const [needs2fa, setNeeds2fa] = useState(false);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [previewCode, setPreviewCode] = useState("");
+  const [address, setAddress] = useState("");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
+  const [radiusMeters, setRadiusMeters] = useState("150");
+  const [timezone, setTimezone] = useState("America/Chicago");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -65,15 +73,43 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
         headers: { "content-type": "application/json" },
         body: JSON.stringify(mode === "signup" ? { name, email, password } : { email, password }),
       });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        needs2fa?: boolean;
+        previewCode?: string | null;
+        previewUrl?: string | null;
+        verificationRequired?: boolean;
+      };
       if (!response.ok) throw new Error(data.error || "Could not sign in.");
+      if (data.needs2fa) {
+        setNeeds2fa(true);
+        setPreviewCode(data.previewCode ?? "");
+        setSaving(false);
+        return;
+      }
+      if (data.verificationRequired) {
+        setNotice(
+          data.previewUrl
+            ? `Confirm this email before payroll opens. Email is not configured on this host, so use this link: ${data.previewUrl}`
+            : "Check your email for a confirmation link before payroll opens.",
+        );
+      }
       if (mode === "signup" && companyName.trim()) {
         if (!industry) throw new Error("Choose the company industry.");
         // Create the company right away so the employer lands in their own workspace.
         const created = await fetch("/api/companies", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name: companyName.trim(), industry, paySchedule }),
+          body: JSON.stringify({
+            name: companyName.trim(),
+            industry,
+            paySchedule,
+            address,
+            latitude: latitude ? Number(latitude) : undefined,
+            longitude: longitude ? Number(longitude) : undefined,
+            radiusMeters: Number(radiusMeters) || 150,
+            timezone,
+          }),
         }).catch(() => null);
         if (!created || !created.ok) {
           // Fall back to the "Create your company" step, pre-filled with the name.
@@ -89,8 +125,9 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
       const me = await fetch("/api/me").then((response) => response.json().catch(() => ({}))) as {
         superAdmin?: boolean;
         companyId?: number | null;
+        billingActive?: boolean;
       };
-      window.location.href = me.superAdmin ? "/admin" : "/";
+      window.location.href = me.superAdmin ? "/admin" : me.companyId && !me.billingActive ? "/billing" : "/";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not sign in.");
     } finally {
@@ -158,6 +195,33 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
             {signup ? <IndustrySelect value={industry} onChange={setIndustry} required={companyName.trim() !== ""} /> : null}
             {signup ? <PayScheduleSelect value={paySchedule} onChange={setPaySchedule} required={companyName.trim() !== ""} /> : null}
             {signup ? (
+              <>
+                <Field label="Worksite address">
+                  <input className={inputClass} value={address} onChange={(event) => setAddress(event.target.value)} />
+                </Field>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Latitude">
+                    <input className={inputClass} value={latitude} onChange={(event) => setLatitude(event.target.value)} />
+                  </Field>
+                  <Field label="Longitude">
+                    <input className={inputClass} value={longitude} onChange={(event) => setLongitude(event.target.value)} />
+                  </Field>
+                </div>
+                <Field label="Perimeter radius (meters)">
+                  <input className={inputClass} value={radiusMeters} onChange={(event) => setRadiusMeters(event.target.value)} />
+                </Field>
+                <Field label="Company timezone">
+                  <input className={inputClass} value={timezone} onChange={(event) => setTimezone(event.target.value)} />
+                </Field>
+              </>
+            ) : null}
+            {needs2fa ? (
+              <Field label="Two-factor code">
+                <input className={inputClass} value={twoFactorCode} onChange={(event) => setTwoFactorCode(event.target.value)} />
+              </Field>
+            ) : null}
+            {previewCode ? <p className="text-sm text-muted">Email is not configured. Use code {previewCode}.</p> : null}
+            {signup ? (
               <Field label="Your name">
                 <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" required />
               </Field>
@@ -180,10 +244,42 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
                 Use at least 10 characters. Joining a company as an employee? Leave the company name blank and use the email on your invite.
               </p>
             ) : null}
-            <Button type="submit" disabled={saving}>
-              {signup ? (saving ? "Setting up…" : "Add Company & Create Login") : "Sign in"}
-            </Button>
+            {needs2fa ? (
+              <Button
+                type="button"
+                disabled={saving}
+                onClick={() => {
+                  void fetch("/api/auth/2fa/verify", {
+                    method: "POST",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({ code: twoFactorCode }),
+                  })
+                    .then(async (response) => {
+                      const data = (await response.json().catch(() => ({}))) as { error?: string };
+                      if (!response.ok) throw new Error(data.error || "Could not verify that code.");
+                      window.location.href = "/";
+                    })
+                    .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not verify that code."));
+                }}
+              >
+                Verify code
+              </Button>
+            ) : (
+              <Button type="submit" disabled={saving}>
+                {signup ? (saving ? "Setting up…" : "Add Company & Create Login") : "Sign in"}
+              </Button>
+            )}
           </form>
+          {!signup ? (
+            <Link href="/forgot-password" className="mt-3 inline-block text-sm text-pine">
+              Forgot password?
+            </Link>
+          ) : null}
+          <p className="mt-3 text-xs text-muted">
+            <Link href="/privacy" className="underline">Privacy Policy</Link>
+            {" · "}
+            <Link href="/terms" className="underline">Terms of Service</Link>
+          </p>
           {signup ? (
             <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted">
               {PLANS.map((item) => (

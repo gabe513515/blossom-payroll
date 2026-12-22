@@ -3,8 +3,10 @@ import { sql } from "./db";
 
 export const SESSION_COOKIE = "blossom_session";
 export const OAUTH_COOKIE = "blossom_oauth";
+export const PENDING_2FA_COOKIE = "blossom_2fa";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 const OAUTH_TTL_SECONDS = 60 * 10;
+const PENDING_TTL_SECONDS = 60 * 10;
 
 export type SessionUser = {
   sub: string;
@@ -12,6 +14,7 @@ export type SessionUser = {
   name: string;
   emailVerified: boolean;
   exp: number;
+  sid?: string;
 };
 
 type OauthState = {
@@ -21,7 +24,16 @@ type OauthState = {
   exp: number;
 };
 
-const cache = globalThis as unknown as { blossomSessionSecret?: Promise<string> };
+type PendingTwoFactor = {
+  sub: string;
+  email: string;
+  name: string;
+  emailVerified: boolean;
+  challengeId: string;
+  exp: number;
+};
+
+const cache = globalThis as unknown as { blossomSessionSecret?: string };
 
 export function googleConfigured(): boolean {
   return Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
@@ -38,26 +50,18 @@ export function cookieSecure(request: Request): boolean {
   return appOrigin(request).startsWith("https://") || process.env.NODE_ENV === "production";
 }
 
-async function sessionSecret(): Promise<string> {
-  cache.blossomSessionSecret ??= loadSessionSecret().catch((error: unknown) => {
-    cache.blossomSessionSecret = undefined;
-    throw error;
-  });
+function sessionSecret(): string {
+  if (cache.blossomSessionSecret) return cache.blossomSessionSecret;
+  const configured = process.env.SESSION_SECRET?.trim() ?? "";
+  if (configured) {
+    cache.blossomSessionSecret = configured;
+    return configured;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("SESSION_SECRET is required in production.");
+  }
+  cache.blossomSessionSecret = "blossom-local-dev-session-secret";
   return cache.blossomSessionSecret;
-}
-
-async function loadSessionSecret(): Promise<string> {
-  const existing = await sql<{ value: string }>("select value from app_secrets where name = $1", ["session"]);
-  if (existing[0]?.value) return existing[0].value;
-  const created = randomBytes(32).toString("base64url");
-  await sql(
-    `insert into app_secrets (name, value) values ('session', $1)
-     on conflict (name) do nothing`,
-    [created],
-  );
-  const stored = await sql<{ value: string }>("select value from app_secrets where name = $1", ["session"]);
-  if (!stored[0]?.value) throw new Error("Could not create the session secret.");
-  return stored[0].value;
 }
 
 function encode(value: unknown): string {
@@ -72,22 +76,22 @@ function decode<T>(value: string): T | null {
   }
 }
 
-async function sign(payload: string): Promise<string> {
-  return createHmac("sha256", await sessionSecret()).update(payload).digest("base64url");
+function sign(payload: string): string {
+  return createHmac("sha256", sessionSecret()).update(payload).digest("base64url");
 }
 
-async function seal(value: unknown): Promise<string> {
+function seal(value: unknown): string {
   const payload = encode(value);
-  return `${payload}.${await sign(payload)}`;
+  return `${payload}.${sign(payload)}`;
 }
 
-async function unseal<T>(token: string | undefined): Promise<T | null> {
+function unseal<T>(token: string | undefined): T | null {
   if (!token) return null;
   const split = token.lastIndexOf(".");
   if (split <= 0) return null;
   const payload = token.slice(0, split);
   const signature = token.slice(split + 1);
-  const expected = await sign(payload);
+  const expected = sign(payload);
   const left = Buffer.from(signature);
   const right = Buffer.from(expected);
   if (left.length !== right.length || !timingSafeEqual(left, right)) return null;
@@ -125,15 +129,61 @@ export function clearCookieHeader(request: Request, name: string): string {
   return cookieHeader(request, name, "", 0);
 }
 
-export async function createSessionCookie(request: Request, user: Omit<SessionUser, "exp">): Promise<string> {
-  const session: SessionUser = { ...user, exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS };
-  return cookieHeader(request, SESSION_COOKIE, await seal(session), SESSION_TTL_SECONDS);
+export async function createSessionCookie(request: Request, user: Omit<SessionUser, "exp" | "sid">): Promise<string> {
+  const sid = randomToken();
+  const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
+  await sql(
+    `insert into auth_sessions (id, sub, email, expires_at) values ($1, $2, $3, $4)`,
+    [sid, user.sub, user.email, new Date(exp * 1000).toISOString()],
+  );
+  const session: SessionUser = { ...user, sid, exp };
+  return cookieHeader(request, SESSION_COOKIE, seal(session), SESSION_TTL_SECONDS);
 }
 
 export async function readSession(request: Request): Promise<SessionUser | null> {
-  const session = await unseal<SessionUser>(readCookie(request, SESSION_COOKIE));
+  const session = unseal<SessionUser>(readCookie(request, SESSION_COOKIE));
   if (!session?.sub || !session.email || session.exp * 1000 <= Date.now()) return null;
+  if (session.sid) {
+    const rows = await sql<{ id: string; revoked_at: string | null; expires_at: string }>(
+      "select id, revoked_at::text as revoked_at, expires_at::text as expires_at from auth_sessions where id = $1 and sub = $2",
+      [session.sid, session.sub],
+    );
+    const row = rows[0];
+    if (!row || row.revoked_at || new Date(row.expires_at).getTime() <= Date.now()) return null;
+  }
   return { ...session, emailVerified: session.emailVerified !== false };
+}
+
+export async function revokeSession(request: Request): Promise<void> {
+  const session = unseal<SessionUser>(readCookie(request, SESSION_COOKIE));
+  if (session?.sid) {
+    await sql("update auth_sessions set revoked_at = now() where id = $1", [session.sid]);
+  }
+}
+
+export async function revokeSessionsForSub(sub: string): Promise<void> {
+  if (!sub) return;
+  await sql("update auth_sessions set revoked_at = now() where sub = $1 and revoked_at is null", [sub]);
+}
+
+export async function revokeSessionsForEmail(email: string): Promise<void> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return;
+  await sql("update auth_sessions set revoked_at = now() where lower(email) = $1 and revoked_at is null", [normalized]);
+}
+
+export async function createPendingTwoFactorCookie(
+  request: Request,
+  pending: Omit<PendingTwoFactor, "exp">,
+): Promise<string> {
+  const payload: PendingTwoFactor = { ...pending, exp: Math.floor(Date.now() / 1000) + PENDING_TTL_SECONDS };
+  return cookieHeader(request, PENDING_2FA_COOKIE, seal(payload), PENDING_TTL_SECONDS);
+}
+
+export function readPendingTwoFactor(request: Request): PendingTwoFactor | null {
+  const pending = unseal<PendingTwoFactor>(readCookie(request, PENDING_2FA_COOKIE));
+  if (!pending?.sub || !pending.challengeId || pending.exp * 1000 <= Date.now()) return null;
+  return pending;
 }
 
 export async function createOauthCookie(
@@ -141,11 +191,11 @@ export async function createOauthCookie(
   state: Omit<OauthState, "exp">,
 ): Promise<string> {
   const payload: OauthState = { ...state, exp: Math.floor(Date.now() / 1000) + OAUTH_TTL_SECONDS };
-  return cookieHeader(request, OAUTH_COOKIE, await seal(payload), OAUTH_TTL_SECONDS);
+  return cookieHeader(request, OAUTH_COOKIE, seal(payload), OAUTH_TTL_SECONDS);
 }
 
 export async function readOauthState(request: Request): Promise<OauthState | null> {
-  const state = await unseal<OauthState>(readCookie(request, OAUTH_COOKIE));
+  const state = unseal<OauthState>(readCookie(request, OAUTH_COOKIE));
   if (!state?.state || !state.nonce || !state.verifier || state.exp * 1000 <= Date.now()) return null;
   return state;
 }
@@ -161,4 +211,8 @@ export function redirectWithCookies(location: string | URL, cookies: string[]): 
   });
   for (const cookie of cookies) headers.append("set-cookie", cookie);
   return new Response(null, { status: 302, headers });
+}
+
+export function hashToken(token: string): string {
+  return createHmac("sha256", sessionSecret()).update(token).digest("base64url");
 }

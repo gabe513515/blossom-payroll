@@ -64,6 +64,8 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         { href: "/benefits", label: "Benefits", icon: HeartHandshake },
         { href: "/policies", label: "HR", icon: BookOpen },
         { href: "/stats", label: "Labor", icon: BarChart3 },
+        { href: "/audit", label: "Audit", icon: ClipboardCheck },
+        { href: "/security", label: "Security", icon: Users },
       ]
     : manager
       ? [
@@ -76,6 +78,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           { href: payHref, label: "Pay", icon: Banknote },
           { href: "/benefits", label: "Benefits", icon: HeartHandshake },
           { href: "/policies", label: "HR", icon: BookOpen },
+          { href: "/security", label: "Security", icon: Users },
         ]
       : [
           { href: "/", label: "Home", icon: Home },
@@ -85,6 +88,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           { href: payHref, label: "Pay", icon: Banknote },
           { href: "/benefits", label: "Benefits", icon: HeartHandshake },
           { href: "/policies", label: "HR", icon: BookOpen },
+          { href: "/security", label: "Security", icon: Users },
         ];
   const mobileNav = payroll
     ? [
@@ -101,7 +105,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
       ];
   const moreNav = nav.filter((item) => !mobileNav.some((mobile) => mobile.href === item.href && mobile.label === item.label));
   const [moreOpen, setMoreOpen] = useState(false);
-  const publicPath = pathname === "/" || pathname === "/signin" || pathname === "/signup" || pathname === "/verify";
+  const publicPath = pathname === "/" || pathname === "/signin" || pathname === "/signup" || pathname === "/verify" || pathname === "/forgot-password" || pathname === "/reset-password" || pathname === "/privacy" || pathname === "/terms";
   if (pathname.startsWith("/onboarding/")) return children;
   if (publicPath && !access.email) return children;
   if (access.superAdmin) {

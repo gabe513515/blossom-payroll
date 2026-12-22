@@ -130,7 +130,7 @@ function planKey(tier: string | null | undefined): keyof AdminOverview["plans"] 
 
 export async function readAdminOverview(): Promise<AdminOverview> {
   const [companies, users, employees, payrollRuns, billing] = await Promise.all([
-    sql<{ count: string | number }>("select count(*) as count from companies"),
+    sql<{ count: string | number }>("select count(*) as count from companies where deleted_at is null"),
     sql<{ count: string | number }>(
       `select count(*) as count from (
          select lower(email) as email from password_accounts where email <> ''
@@ -242,6 +242,7 @@ export async function listAdminCompanies(): Promise<AdminCompanyRow[]> {
       `select id, name, industry, created_at, plan_tier, subscription_status,
               custom_monthly_price_cents, custom_pricing_note
        from companies
+       where deleted_at is null
        order by name, id`,
     ),
     ownerAccountsByCompany(),
@@ -537,11 +538,22 @@ export async function terminateCompany(
   const notice = terminationEmailBody(company.name, reason);
 
   await cancelStripeSubscription(company.stripe_subscription_id);
-  await deleteCompanyRecords(companyId);
+  await sql(
+    `update companies
+     set deleted_at = now(), retention_until = now() + interval '90 days', deletion_reason = $2
+     where id = $1`,
+    [companyId, reason],
+  );
+  void deleteCompanyRecords;
 
   const emails: TerminationEmail[] = [];
   for (const to of ownerEmails) {
-    const result = await sendMail({ to, subject: notice.subject, text: notice.body });
+    const result = await sendMail({
+      to,
+      subject: notice.subject,
+      text: notice.body,
+      html: `<p style="margin:0;font-size:15px;line-height:1.7;color:#10233f;white-space:pre-wrap;">${notice.body.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p>`,
+    });
     emails.push({
       to,
       subject: notice.subject,

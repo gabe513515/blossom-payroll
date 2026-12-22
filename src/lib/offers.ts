@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { discardUnconfirmedPasswordAccounts } from "./accounts";
 import { sql } from "./db";
+import { blossomLogoUrl, BLOSSOM_LOGO_ALT } from "./email-template";
 import { canonicalOnboardingUrl, sendMail, type MailResult } from "./mail";
 import { startOnboarding } from "./people";
 import { asPayFrequency } from "./pay-schedule";
@@ -20,7 +21,7 @@ import {
   requiredString,
 } from "./validate";
 
-export type OnboardingStatus = "offer_sent" | "offer_accepted" | "in_progress" | "pending_verification" | "verified";
+export type OnboardingStatus = "offer_sent" | "offer_accepted" | "offer_declined" | "in_progress" | "pending_verification" | "verified";
 export type I9Status = "not_started" | "section_1_complete" | "verified";
 export type CitizenshipStatus = "us_citizen" | "noncitizen_national" | "lawful_permanent_resident" | "alien_authorized";
 export type W4FilingStatus = "single" | "married" | "married_higher" | "head_of_household";
@@ -47,6 +48,9 @@ export type HireOffer = {
   emailBody: string;
   offerSignature: string;
   offerSignedAt: string | null;
+  declineReason: string;
+  declinedAt: string | null;
+  decidedAt: string | null;
   tokenExpiresAt: string;
   createdAt: string;
 };
@@ -132,6 +136,7 @@ export type OfferEmailPreview = {
 const ONBOARDING_LABELS: Record<OnboardingStatus, string> = {
   offer_sent: "Offer Sent",
   offer_accepted: "Offer Accepted",
+  offer_declined: "Offer Declined",
   in_progress: "In Progress",
   pending_verification: "Pending Verification",
   verified: "Verified",
@@ -183,6 +188,7 @@ function asOnboardingStatus(value: string): OnboardingStatus {
   if (
     value === "offer_sent" ||
     value === "offer_accepted" ||
+    value === "offer_declined" ||
     value === "in_progress" ||
     value === "pending_verification" ||
     value === "verified"
@@ -219,6 +225,9 @@ type OfferRow = {
   email_body: string;
   offer_signature: string;
   offer_signed_at: string | null;
+  decline_reason: string;
+  declined_at: string | null;
+  decided_at: string | null;
   token_expires_at: string;
   created_at: string;
 };
@@ -246,6 +255,9 @@ function mapOffer(row: OfferRow): HireOffer {
     emailBody: row.email_body,
     offerSignature: row.offer_signature,
     offerSignedAt: stamp(row.offer_signed_at),
+    declineReason: row.decline_reason ?? "",
+    declinedAt: stamp(row.declined_at),
+    decidedAt: stamp(row.decided_at),
     tokenExpiresAt: text(row.token_expires_at),
     createdAt: text(row.created_at),
   };
@@ -255,7 +267,8 @@ const offerSelect = `
   select o.id, o.company_id, o.employee_id, o.candidate_id, o.first_name, o.last_name, o.email, o.role, o.role_id,
          o.department_id, d.name as department_name, o.pay_rate, o.pay_frequency, o.start_date::text as start_date,
          o.custom_message, o.status, o.email_status, o.email_subject, o.email_body, o.offer_signature,
-         o.offer_signed_at::text as offer_signed_at, o.token_expires_at::text as token_expires_at, o.created_at::text as created_at
+         o.offer_signed_at::text as offer_signed_at, o.decline_reason, o.declined_at::text as declined_at, o.decided_at::text as decided_at,
+         o.token_expires_at::text as token_expires_at, o.created_at::text as created_at
   from hire_offers o
   join departments d on d.id = o.department_id
 `;
@@ -389,10 +402,19 @@ export function offerLetterHtml(input: OfferLetterInput, url: string): string {
         <td align="center">
           <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:24px;overflow:hidden;border:1px solid #d5e4f6;">
             <tr>
-              <td style="background:#0d3f8f;padding:28px 32px;">
-                <p style="margin:0;font-size:12px;letter-spacing:0.16em;text-transform:uppercase;color:#f4c2d4;">Blossom Payroll</p>
-                <h1 style="margin:8px 0 0;font-size:26px;line-height:1.3;color:#ffffff;font-weight:700;">${company}</h1>
-                <p style="margin:8px 0 0;font-size:15px;color:#d5e4f6;">Offer letter and onboarding</p>
+              <td style="background:#fff7fb;padding:24px 32px;border-bottom:1px solid #f0d5e0;">
+                <table role="presentation" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td style="vertical-align:middle;padding-right:14px;">
+                      <img src="${escapeHtml(blossomLogoUrl())}" width="72" height="72" alt="${BLOSSOM_LOGO_ALT}" style="display:block;width:72px;height:72px;border:0;border-radius:16px;background:#fff7fb;" />
+                    </td>
+                    <td style="vertical-align:middle;">
+                      <p style="margin:0;font-size:12px;letter-spacing:0.16em;text-transform:uppercase;color:#b4235a;font-weight:700;">Blossom Payroll</p>
+                      <h1 style="margin:6px 0 0;font-size:26px;line-height:1.3;color:#0d3f8f;font-weight:700;">${company}</h1>
+                      <p style="margin:8px 0 0;font-size:15px;color:#3d5270;">Offer letter and onboarding</p>
+                    </td>
+                  </tr>
+                </table>
               </td>
             </tr>
             <tr>
@@ -697,13 +719,18 @@ export async function createOfferForExistingEmployee(
 export async function resendOffer(companyId: number, companyName: string, offerId: number): Promise<{ offer: HireOffer; email: OfferEmailPreview }> {
   const offer = await getOffer(companyId, offerId);
   if (!offer) throw new HttpError(404, "Offer was not found.");
+  if (offer.status !== "offer_sent" && offer.status !== "offer_declined") {
+    throw new HttpError(409, "This offer already has a decision. Send a new offer if the candidate should respond again.");
+  }
   const token = randomToken();
   await sql(
     `update hire_offers
-     set token_hash = $1, token_expires_at = now() + interval '14 days', updated_at = now()
+     set token_hash = $1, token_expires_at = now() + interval '14 days', status = 'offer_sent',
+         decline_reason = '', declined_at = null, decided_at = null, offer_signature = '', offer_signed_at = null, updated_at = now()
      where id = $2 and company_id = $3`,
     [hashOnboardingToken(token), offerId, companyId],
   );
+  if (offer.status === "offer_declined") await reopenDeclinedOffer(offer);
   const email = await deliverOfferEmail(offer, companyName, token);
   const refreshed = await getOffer(companyId, offerId);
   return { offer: refreshed ?? offer, email };
@@ -715,7 +742,8 @@ export async function offerByToken(token: string): Promise<(HireOffer & { compan
     `select o.id, o.company_id, o.employee_id, o.candidate_id, o.first_name, o.last_name, o.email, o.role, o.role_id,
             o.department_id, d.name as department_name, o.pay_rate, o.pay_frequency, o.start_date::text as start_date,
             o.custom_message, o.status, o.email_status, o.email_subject, o.email_body, o.offer_signature,
-            o.offer_signed_at::text as offer_signed_at, o.token_expires_at::text as token_expires_at, o.created_at::text as created_at,
+            o.offer_signed_at::text as offer_signed_at, o.decline_reason, o.declined_at::text as declined_at, o.decided_at::text as decided_at,
+            o.token_expires_at::text as token_expires_at, o.created_at::text as created_at,
             c.name as company_name,
             case when o.token_expires_at > now() then false else true end as expired
      from hire_offers o
@@ -732,7 +760,7 @@ export async function offerByToken(token: string): Promise<(HireOffer & { compan
 export async function publicOnboardingState(token: string) {
   const offer = await offerByToken(token);
   if (!offer) throw new HttpError(404, "This onboarding link is invalid.");
-  if (offer.expired) throw new HttpError(410, "This onboarding link has expired. Ask the company to resend it.");
+  if (offer.expired && offer.status === "offer_sent") throw new HttpError(410, "This onboarding link has expired. Ask the company to resend it.");
   if (!offer.employeeId) throw new HttpError(404, "This onboarding link is invalid.");
   const record = await getOnboardingRecord(offer.companyId, offer.employeeId);
   const account = await sql<{ id: number }>("select id from password_accounts where email = $1", [offer.email]);
@@ -761,6 +789,10 @@ export async function publicOnboardingState(token: string) {
     letter,
     offerSignature: offer.offerSignature,
     offerSignedAt: offer.offerSignedAt,
+    declineReason: offer.declineReason,
+    declinedAt: offer.declinedAt,
+    decided: offer.status !== "offer_sent",
+    expired: offer.expired,
     accountExists: Boolean(account[0]),
     onboardingStatus: record?.onboardingStatus ?? offer.status,
     i9Status: record?.i9Status ?? "not_started",
@@ -793,28 +825,80 @@ async function requireOpenOffer(token: string) {
   if (!offer) throw new HttpError(404, "This onboarding link is invalid.");
   if (offer.expired) throw new HttpError(410, "This onboarding link has expired. Ask the company to resend it.");
   if (!offer.employeeId) throw new HttpError(404, "This onboarding link is invalid.");
+  if (offer.status === "offer_declined") throw new HttpError(409, "This offer was already declined.");
   return offer as HireOffer & { companyName: string; expired: boolean; employeeId: number };
+}
+
+function assertOfferUndecided(offer: HireOffer) {
+  if (offer.status !== "offer_sent") {
+    throw new HttpError(409, "This offer already has a decision and cannot be changed.");
+  }
 }
 
 export async function acceptOffer(token: string, signatureValue: unknown) {
   const offer = await requireOpenOffer(token);
+  assertOfferUndecided(offer);
   const signature = requiredString(signatureValue, "Full legal name", 120);
   if (signature.trim().split(/\s+/).length < 2) {
     throw new HttpError(400, "Type your full legal name to sign the offer.");
   }
   await sql(
     `update hire_offers
-     set offer_signature = $1, offer_signed_at = now(), status = case when status = 'offer_sent' then 'offer_accepted' else status end, updated_at = now()
-     where id = $2 and company_id = $3`,
+     set offer_signature = $1, offer_signed_at = now(), decided_at = now(), status = 'offer_accepted', updated_at = now()
+     where id = $2 and company_id = $3 and status = 'offer_sent'`,
     [signature, offer.id, offer.companyId],
   );
   await sql(
     `update employee_onboarding
-     set onboarding_status = case when onboarding_status = 'offer_sent' then 'offer_accepted' else onboarding_status end, updated_at = now()
+     set onboarding_status = 'offer_accepted', updated_at = now()
      where employee_id = $1 and company_id = $2`,
     [offer.employeeId, offer.companyId],
   );
+  if (offer.candidateId) {
+    await sql("update candidates set stage = 'hired' where id = $1", [offer.candidateId]);
+  }
   return publicOnboardingState(token);
+}
+
+export async function declineOffer(token: string, reasonValue: unknown) {
+  const offer = await requireOpenOffer(token);
+  assertOfferUndecided(offer);
+  const reason = optionalString(reasonValue, "Decline reason", 500);
+  await sql(
+    `update hire_offers
+     set status = 'offer_declined', decline_reason = $1, declined_at = now(), decided_at = now(), updated_at = now()
+     where id = $2 and company_id = $3 and status = 'offer_sent'`,
+    [reason, offer.id, offer.companyId],
+  );
+  await sql(
+    `update employee_onboarding
+     set onboarding_status = 'offer_declined', decline_reason = $1, updated_at = now()
+     where employee_id = $2 and company_id = $3`,
+    [reason, offer.employeeId, offer.companyId],
+  );
+  await sql("update employees set status = 'inactive', updated_at = now() where id = $1 and company_id = $2", [
+    offer.employeeId,
+    offer.companyId,
+  ]);
+  if (offer.candidateId) {
+    await sql("update candidates set stage = 'declined' where id = $1", [offer.candidateId]);
+  }
+  return publicOnboardingState(token);
+}
+
+async function reopenDeclinedOffer(offer: HireOffer) {
+  if (offer.employeeId) {
+    await sql("update employees set status = 'active', updated_at = now() where id = $1 and company_id = $2", [
+      offer.employeeId,
+      offer.companyId,
+    ]);
+    await sql(
+      `update employee_onboarding
+       set onboarding_status = 'offer_sent', decline_reason = '', updated_at = now()
+       where employee_id = $1 and company_id = $2`,
+      [offer.employeeId, offer.companyId],
+    );
+  }
 }
 
 export async function markAccountCreated(token: string) {
@@ -871,11 +955,12 @@ export async function saveOnboardingDetails(token: string, input: Record<string,
     if (!/^\d{9}$/.test(routing)) throw new HttpError(400, "Routing number must be 9 digits.");
     if (!/^\d{4,17}$/.test(account)) throw new HttpError(400, "Account number must be 4 to 17 digits.");
     if (!accountType) throw new HttpError(400, "Choose checking or savings.");
+    const { encryptSecret, last4 } = await import("./crypto-secret");
     await sql(
       `update employees
-       set phone = $1, withholding_rate = $2, bank_routing = $3, bank_account = $4, bank_account_type = $5, updated_at = now()
-       where id = $6 and company_id = $7`,
-      [phone, filingRate(filing, extra), routing, account, accountType, offer.employeeId, offer.companyId],
+       set phone = $1, withholding_rate = $2, bank_routing = $3, bank_account = $4, bank_account_type = $5, bank_last4 = $6, updated_at = now()
+       where id = $7 and company_id = $8`,
+      [phone, filingRate(filing, extra), encryptSecret(routing), encryptSecret(account), accountType, last4(account), offer.employeeId, offer.companyId],
     );
   } else {
     await sql(

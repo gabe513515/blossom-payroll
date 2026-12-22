@@ -30,13 +30,14 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const endTime = requiredTime(body.endTime, "End time");
     assertTimeOrder(startTime, endTime);
     const notes = optionalString(body.notes, "Notes", 400);
+    const overnight = endTime < startTime;
 
     await sql(
       `update shifts
        set employee_id = $1, department_id = $2, shift_date = $3, start_time = $4, end_time = $5,
-           notes = $6, updated_at = now()
-       where id = $7`,
-      [employeeId, employee.departmentId, date, startTime, endTime, notes, id],
+           notes = $6, overnight = $7, updated_at = now()
+       where id = $8`,
+      [employeeId, employee.departmentId, date, startTime, endTime, notes, overnight, id],
     );
     return Response.json({ shift: await getShift(manager.companyId, id) });
   } catch (error) {
