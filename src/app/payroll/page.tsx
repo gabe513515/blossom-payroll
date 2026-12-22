@@ -27,8 +27,12 @@ type PayrollResponse = {
     tips: number;
     grossTotal: number;
     withholdingTotal: number;
+    employeeTaxTotal?: number;
+    employerTaxTotal?: number;
+    cashNeeded?: number;
     netTotal: number;
   };
+  warnings?: Array<{ employeeId: number; employeeName: string; detail: string; href: string }>;
   history: {
     id: number;
     start: string;
@@ -60,6 +64,7 @@ function PayrollRegister() {
   const [achError, setAchError] = useState("");
   const [achNote, setAchNote] = useState("");
   const [achSettingsOpen, setAchSettingsOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   async function load(nextStart = start, nextEnd = end, nextFrequency = frequency) {
     try {
@@ -217,8 +222,8 @@ function PayrollRegister() {
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <StatusBadge status={data.status} />
             {data.canRun ? (
-              <Button onClick={() => void runPayroll()} disabled={busy}>
-                Run payroll
+              <Button onClick={() => setReviewOpen(true)} disabled={busy}>
+                Review and run payroll
               </Button>
             ) : null}
             {data.canMarkPaid ? (
@@ -262,6 +267,35 @@ function PayrollRegister() {
             <Kpi label="Net pay" value={money(data.totals.netTotal)} hint={`Withheld ${money(data.totals.withholdingTotal)}`} />
             <Kpi label="Overtime" value={hoursLabel(data.totals.overtimeHours)} hint={`Regular ${hoursLabel(data.totals.regularHours)}`} />
             <Kpi label="Tips" value={money(data.totals.tips)} hint="Included in gross pay" />
+          </div>
+
+          {data.warnings && data.warnings.length > 0 ? (
+            <section className="mb-4 rounded-3xl border border-line bg-card p-4">
+              <h2 className="mb-2 font-medium">Payroll warnings</h2>
+              <ul className="grid gap-2 text-sm">
+                {data.warnings.map((warning) => (
+                  <li key={`${warning.employeeId}-${warning.detail}`}>
+                    <a href={warning.href} className="text-pine">
+                      {warning.employeeName}: {warning.detail}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          <div className="mb-4 flex flex-wrap gap-2">
+            <a href={`/api/payroll/export?year=${end.slice(0, 4)}`}>
+              <Button variant="secondary">Year-end summary CSV</Button>
+            </a>
+            <a href={`/api/payroll/export?year=${end.slice(0, 4)}&checklist=1`}>
+              <Button variant="secondary">W-2 readiness checklist</Button>
+            </a>
+            {currentRun ? (
+              <a href={`/paystubs/${currentRun.id}`}>
+                <Button variant="secondary">Print all stubs</Button>
+              </a>
+            ) : null}
           </div>
 
           {data.exceptions.length > 0 ? (
@@ -353,6 +387,44 @@ function PayrollRegister() {
       )}
 
       {achSettingsOpen ? <AchSettingsModal onClose={() => setAchSettingsOpen(false)} /> : null}
+
+      {reviewOpen && data ? (
+        <Modal title="Review payroll" onClose={() => setReviewOpen(false)}>
+          <dl className="grid gap-2 text-sm">
+            <Row label="Total gross" value={money(data.totals.grossTotal)} />
+            <Row label="Employee taxes" value={money(data.totals.employeeTaxTotal ?? data.totals.withholdingTotal)} />
+            <Row label="Employer taxes and match" value={money(data.totals.employerTaxTotal ?? 0)} />
+            <Row label="Total cash needed" value={money(data.totals.cashNeeded ?? data.totals.netTotal)} />
+          </dl>
+          {data.warnings && data.warnings.length > 0 ? (
+            <ul className="mt-3 grid gap-2 text-sm">
+              {data.warnings.map((warning) => (
+                <li key={`${warning.employeeId}-${warning.detail}`}>
+                  <a href={warning.href} className="text-pine">
+                    {warning.employeeName}: {warning.detail}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-muted">No missing direct deposit, W-4, or geofence warnings.</p>
+          )}
+          <div className="mt-4 flex gap-2">
+            <Button
+              disabled={busy}
+              onClick={() => {
+                setReviewOpen(false);
+                void runPayroll();
+              }}
+            >
+              Finalize payroll
+            </Button>
+            <Button variant="secondary" onClick={() => setReviewOpen(false)}>
+              Back
+            </Button>
+          </div>
+        </Modal>
+      ) : null}
 
       {stub ? (
         <Modal title={stub.employeeName} onClose={() => setStub(null)}>

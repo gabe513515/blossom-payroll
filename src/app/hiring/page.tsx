@@ -77,6 +77,7 @@ function HiringDesk() {
   const [reviewId, setReviewId] = useState<number | null>(null);
   const [savingOffer, setSavingOffer] = useState(false);
   const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
+  const [progress, setProgress] = useState<Array<{ employeeId: number; employeeName: string; percent: number; completed: number; total: number }>>([]);
   const [draft, setDraft] = useState({
     openingId: 0,
     firstName: "",
@@ -97,6 +98,7 @@ function HiringDesk() {
         offers: HireOffer[];
         records: VerificationRecord[];
         paySchedule?: PayFrequency;
+        progress?: Array<{ employeeId: number; employeeName: string; percent: number; completed: number; total: number }>;
       }>("/api/hiring");
       setOpenings(result.openings);
       setDepartments(result.departments);
@@ -106,6 +108,7 @@ function HiringDesk() {
       setOffers(result.offers ?? []);
       setRecords(result.records ?? []);
       setPaySchedule(result.paySchedule === "weekly" ? "weekly" : "biweekly");
+      setProgress(result.progress ?? []);
       setError("");
       const firstOpen = result.openings.find((opening) => opening.status === "open");
       setDraft((current) => ({
@@ -430,6 +433,26 @@ function HiringDesk() {
             })}
           </div>
         )}
+      </section>
+
+      <section className="mb-5 rounded-3xl border border-line bg-card p-4">
+        <h2 className="mb-3 font-medium">Automatic onboarding checklist</h2>
+        {progress.length === 0 ? <p className="text-sm text-muted">No employee onboarding records yet.</p> : null}
+        <div className="grid gap-3">
+          {progress.map((row) => (
+            <article key={row.employeeId}>
+              <div className="mb-1 flex justify-between text-sm">
+                <span>{row.employeeName}</span>
+                <span>
+                  {row.completed}/{row.total}
+                </span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-paper">
+                <div className="h-full bg-pine" style={{ width: `${row.percent}%` }} />
+              </div>
+            </article>
+          ))}
+        </div>
       </section>
 
       <section className="mb-5 rounded-3xl border border-line bg-card p-4">

@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     const runId = inserted[0].id;
     const values: unknown[] = [];
     const placeholders = stubs.map((stub, index) => {
-      const offset = index * 19;
+      const offset = index * 20;
       values.push(
         runId,
         stub.employeeId,
@@ -75,12 +75,13 @@ export async function POST(request: Request) {
         stub.stateWithholding ?? 0,
         stub.socialSecurity ?? 0,
         stub.medicare ?? 0,
+        stub.otherDeductions ?? 0,
       );
-      return `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9}, $${offset + 10}, $${offset + 11}, $${offset + 12}, $${offset + 13}, $${offset + 14}, $${offset + 15}, $${offset + 16}, $${offset + 17}, $${offset + 18}, $${offset + 19})`;
+      return `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9}, $${offset + 10}, $${offset + 11}, $${offset + 12}, $${offset + 13}, $${offset + 14}, $${offset + 15}, $${offset + 16}, $${offset + 17}, $${offset + 18}, $${offset + 19}, $${offset + 20})`;
     });
     await sql(
       `insert into pay_stubs
-        (pay_run_id, employee_id, regular_hours, overtime_hours, pay_rate, regular_pay, overtime_pay, tips, gross_pay, withholding, net_pay, eligible_wages, retirement_rate, retirement_employee, retirement_employer, federal_withholding, state_withholding, social_security, medicare)
+        (pay_run_id, employee_id, regular_hours, overtime_hours, pay_rate, regular_pay, overtime_pay, tips, gross_pay, withholding, net_pay, eligible_wages, retirement_rate, retirement_employee, retirement_employer, federal_withholding, state_withholding, social_security, medicare, other_deductions)
        values ${placeholders.join(", ")}`,
       values,
     );

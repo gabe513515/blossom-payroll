@@ -2,8 +2,18 @@ import { addDays, businessToday, startOfWeek } from "./dates";
 import { sql } from "./db";
 import { roundMoney } from "./labor";
 import { asPayFrequency } from "./pay-schedule";
-import { assertPayWindow, buildPayStubs, paidKey, paydayFor, payrollExceptions } from "./payroll";
+import {
+  assertPayWindow,
+  buildPayStubs,
+  employerTaxTotals,
+  paidKey,
+  paydayFor,
+  payrollCashNeeded,
+  payrollExceptions,
+  type CompanyDeduction,
+} from "./payroll";
 import { getCompanyProfile, listEmployees, listTimesheets } from "./queries";
+import { getTimekeepingConfig } from "./timekeeping";
 import type { PayFrequency, PayStub } from "./types";
 
 type RunRow = {
@@ -41,10 +51,31 @@ type StubRow = {
   state_withholding?: string | number;
   social_security?: string | number;
   medicare?: string | number;
+  other_deductions?: string | number;
+};
+
+export type PayrollWarning = {
+  employeeId: number;
+  employeeName: string;
+  kind: "direct_deposit" | "w4" | "geofence";
+  detail: string;
+  href: string;
 };
 
 function num(value: string | number): number {
   return typeof value === "number" ? value : Number(value);
+}
+
+async function companyDeductions(companyId: number): Promise<CompanyDeduction[]> {
+  const rows = await sql<{ amount: string | number; percent: string | number; pretax: boolean | number }>(
+    "select amount, percent, pretax from company_deductions where company_id = $1",
+    [companyId],
+  );
+  return rows.map((row) => ({
+    amount: num(row.amount),
+    percent: num(row.percent),
+    pretax: row.pretax === true || row.pretax === 1,
+  }));
 }
 
 export async function listPaidDates(companyId: number): Promise<Set<string>> {
@@ -59,7 +90,6 @@ export async function listPaidDates(companyId: number): Promise<Set<string>> {
   for (const row of rows) {
     const start = row.period_start.slice(0, 10);
     const end = row.period_end.slice(0, 10);
-    // Pay windows are at most 14 days, so expanding each covered date stays small.
     let cursor = start;
     while (cursor <= end) {
       paid.add(paidKey(row.employee_id, cursor));
@@ -72,7 +102,7 @@ export async function listPaidDates(companyId: number): Promise<Set<string>> {
 export async function previewPayroll(companyId: number, start: string, end: string, frequency: PayFrequency) {
   assertPayWindow(start, end, frequency);
   const year = end.slice(0, 4);
-  const [employees, timesheets, weekTimesheets, alreadyPaid, company, ytdRows] = await Promise.all([
+  const [employees, timesheets, weekTimesheets, alreadyPaid, company, ytdRows, timekeeping, deductions] = await Promise.all([
     listEmployees(companyId),
     listTimesheets(companyId, start, end),
     listTimesheets(companyId, startOfWeek(start), end),
@@ -88,6 +118,8 @@ export async function previewPayroll(companyId: number, start: string, end: stri
        group by s.employee_id`,
       [companyId, `${year}-01-01`, `${Number(year) + 1}-01-01`],
     ),
+    getTimekeepingConfig(companyId),
+    companyDeductions(companyId),
   ]);
   const ytdSocialSecurityWages = new Map<number, number>();
   for (const row of ytdRows) ytdSocialSecurityWages.set(row.employee_id, num(row.wages));
@@ -99,8 +131,55 @@ export async function previewPayroll(companyId: number, start: string, end: stri
   const stubs = buildPayStubs(included, unpaidRows, weekTimesheets, alreadyPaid, end, {
     companyTaxState: company.tax_state,
     ytdSocialSecurityWages,
+    overtime: {
+      weeklyHours: timekeeping.overtimeWeeklyHours,
+      dailyHours: timekeeping.overtimeDailyHours,
+      multiplier: timekeeping.overtimeMultiplier,
+    },
+    deductions,
   });
-  return { employees: included, exceptions, stubs, alreadyPaid };
+  return { employees: included, exceptions, stubs, alreadyPaid, timesheets: unpaidRows };
+}
+
+async function payrollWarnings(companyId: number, stubs: PayStub[], timesheets: { employeeId: number; geofenceFlagged?: boolean }[]): Promise<PayrollWarning[]> {
+  const employees = await listEmployees(companyId);
+  const byId = new Map(employees.map((employee) => [employee.id, employee]));
+  const warnings: PayrollWarning[] = [];
+  for (const stub of stubs) {
+    const employee = byId.get(stub.employeeId);
+    if (!employee) continue;
+    if (!employee.bankAccountLast4) {
+      warnings.push({
+        employeeId: employee.id,
+        employeeName: stub.employeeName,
+        kind: "direct_deposit",
+        detail: "Direct deposit is missing.",
+        href: `/directory/${employee.id}`,
+      });
+    }
+    if (!employee.w4FilingStatus) {
+      warnings.push({
+        employeeId: employee.id,
+        employeeName: stub.employeeName,
+        kind: "w4",
+        detail: "W-4 filing status is missing.",
+        href: `/directory/${employee.id}`,
+      });
+    }
+  }
+  const flagged = new Set(timesheets.filter((row) => row.geofenceFlagged).map((row) => row.employeeId));
+  for (const employeeId of flagged) {
+    const employee = byId.get(employeeId);
+    if (!employee) continue;
+    warnings.push({
+      employeeId,
+      employeeName: `${employee.firstName} ${employee.lastName}`,
+      kind: "geofence",
+      detail: "A punch in this period was flagged by the worksite geofence.",
+      href: "/timesheets",
+    });
+  }
+  return warnings;
 }
 
 export async function loadPayroll(companyId: number, start: string, end: string, frequency?: PayFrequency) {
@@ -126,13 +205,14 @@ export async function loadPayroll(companyId: number, start: string, end: string,
 
   let stubs: PayStub[];
   let exceptions: Awaited<ReturnType<typeof previewPayroll>>["exceptions"];
+  let periodTimesheets: Array<{ employeeId: number; geofenceFlagged?: boolean }> = [];
   if (run) {
     const rows = await sql<StubRow>(
       `select s.employee_id, e.first_name || ' ' || e.last_name as employee_name, e.role,
               d.name as department_name, s.regular_hours, s.overtime_hours, s.pay_rate,
               s.regular_pay, s.overtime_pay, s.tips, s.gross_pay, s.withholding, s.net_pay,
               e.withholding_rate, s.eligible_wages, s.retirement_rate, s.retirement_employee, s.retirement_employer,
-              s.federal_withholding, s.state_withholding, s.social_security, s.medicare
+              s.federal_withholding, s.state_withholding, s.social_security, s.medicare, s.other_deductions
        from pay_stubs s
        join employees e on e.id = s.employee_id
        join departments d on d.id = e.department_id
@@ -162,14 +242,20 @@ export async function loadPayroll(companyId: number, start: string, end: string,
       retirementRate: num(row.retirement_rate),
       retirementEmployee: num(row.retirement_employee),
       retirementEmployer: num(row.retirement_employer),
+      otherDeductions: num(row.other_deductions ?? 0),
       netPay: num(row.net_pay),
     }));
     exceptions = [];
+    periodTimesheets = await listTimesheets(companyId, start, end);
   } else {
     const preview = await previewPayroll(companyId, start, end, activeFrequency);
     stubs = preview.stubs;
     exceptions = preview.exceptions;
+    periodTimesheets = preview.timesheets;
   }
+
+  const employerTaxes = employerTaxTotals(stubs);
+  const warnings = await payrollWarnings(companyId, stubs, periodTimesheets);
 
   return {
     start,
@@ -183,9 +269,11 @@ export async function loadPayroll(companyId: number, start: string, end: string,
     taxDisclosure:
       "Federal, state, Social Security (6.2%), and Medicare (1.45%) amounts are payroll withholding estimates. External tax filing and remittance stay separate unless a filing integration is connected.",
     status: run?.status ?? "preview",
+    runId: run?.id ?? null,
     canRun: !run && exceptions.length === 0 && stubs.length > 0 && end < businessToday(company.timezone) && activeFrequency === schedule,
     canMarkPaid: run?.status === "processed",
     exceptions,
+    warnings,
     stubs,
     totals: {
       employees: stubs.length,
@@ -194,9 +282,16 @@ export async function loadPayroll(companyId: number, start: string, end: string,
       tips: roundMoney(stubs.reduce((sum, stub) => sum + stub.tips, 0)),
       grossTotal: roundMoney(stubs.reduce((sum, stub) => sum + stub.grossPay, 0)),
       withholdingTotal: roundMoney(stubs.reduce((sum, stub) => sum + stub.withholding, 0)),
+      employeeTaxTotal: roundMoney(stubs.reduce((sum, stub) => sum + stub.withholding, 0)),
+      employerTaxTotal: employerTaxes.total,
+      employerSocialSecurity: employerTaxes.socialSecurity,
+      employerMedicare: employerTaxes.medicare,
+      companyMatchTotal: employerTaxes.match,
+      otherDeductionsTotal: roundMoney(stubs.reduce((sum, stub) => sum + (stub.otherDeductions ?? 0), 0)),
       retirementEmployeeTotal: roundMoney(stubs.reduce((sum, stub) => sum + stub.retirementEmployee, 0)),
       retirementEmployerTotal: roundMoney(stubs.reduce((sum, stub) => sum + stub.retirementEmployer, 0)),
       netTotal: roundMoney(stubs.reduce((sum, stub) => sum + stub.netPay, 0)),
+      cashNeeded: payrollCashNeeded(stubs),
     },
     history: runs.map((item) => ({
       id: item.id,
