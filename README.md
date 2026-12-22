@@ -21,9 +21,11 @@ The same web app installs on Android and on iPhone or iPad. Android can install 
 
 Super Admins sign in at `/signin` with a verified Super Admin email and land on `/admin`. That dashboard is locked to `gabeespinoza66@gmail.com` and `timothygalloway2006@gmail.com` by default. Additional Super Admin emails can be added with `SUPER_ADMIN_EMAIL` or the comma-separated `SUPER_ADMIN_EMAILS` env var. The dashboard shows company signups, subscriptions, billing, custom monthly prices, and company details. Super Admin can also remove a company from the service. Other signed-in users cannot open `/admin` or `/api/admin`.
 
-The Christmas special is 50% off the first month of Blossom Payroll from December 21 through December 26, 2026. It is shown on the public landing page and on the company owner's Billing page. Employees, managers, and payroll specialists do not see the offer after they sign in.
+Published plan prices are Starter $49/month, Growth $99/month, and Scale $199/month on the landing page, Billing, and checkout. A promo code can be entered on Billing when an employer has one. Default prices stay at the published monthly amounts.
 
 Company owners can open Billing to choose Starter (up to 15 employees, $49/month), Growth (up to 50 employees, $99/month), or Scale (unlimited employees, $199/month). Checkout and the billing portal run on Stripe. Card numbers are not collected in this app. Live checkout starts after `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are added in App Secrets. Until then, the Billing page still shows the plans and a setup note.
+
+Employers can share a public careers page at `/careers/<company-slug>` so applicants can apply without signing in. Payroll can run weekly or biweekly, either by clicking to run or with Automatic Payroll after a period closes and timesheet, W-4, and I-9 checks are clear.
 
 ## Run locally
 

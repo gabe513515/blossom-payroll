@@ -225,9 +225,18 @@ export function VerificationPanel({ employeeId, onUpdated }: { employeeId: numbe
         <Field label="Employer title">
           <input className={inputClass} value={form.employerTitle} onChange={(event) => setForm({ ...form, employerTitle: event.target.value })} />
         </Field>
-        <Button disabled={saving || record.i9Status === "verified"} onClick={() => void verifyI9()}>
-          {record.i9Status === "verified" ? "I-9 Verified" : "Sign and mark I-9 Verified"}
+        <Button disabled={saving || record.i9Status === "verified" || record.i9Status === "not_started"} onClick={() => void verifyI9()}>
+          {record.i9Status === "verified" ? "I-9 Verified" : "Verify I-9 (Section 2)"}
         </Button>
+        {record.i9Status === "not_started" ? (
+          <p className="text-xs text-muted">Section 2 opens after the employee submits Form I-9 Section 1.</p>
+        ) : null}
+        {record.i9EmployerSignedAt ? (
+          <p className="text-xs text-muted">
+            Verified by {record.i9EmployerName || "manager"}
+            {record.i9EmployerTitle ? `, ${record.i9EmployerTitle}` : ""} on {new Date(record.i9EmployerSignedAt).toLocaleString("en-US")}.
+          </p>
+        ) : null}
       </div>
     </section>
   );

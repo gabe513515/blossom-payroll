@@ -1,4 +1,5 @@
 import { requireManager } from "@/lib/access";
+import { maybeRunAutomaticPayroll } from "@/lib/auto-payroll";
 import { businessToday, addDays, isIsoDate, payPeriodFor, startOfWeek, weekDays } from "@/lib/dates";
 import {
   actualHoursByEmployee,
@@ -21,6 +22,7 @@ export async function GET(request: Request) {
   try {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
+    await maybeRunAutomaticPayroll(manager.companyId, { sub: manager.sub, email: manager.email }).catch(() => null);
     const url = new URL(request.url);
     const range = url.searchParams.get("range") ?? "period";
     const anchor = url.searchParams.get("date") ?? businessToday();

@@ -113,7 +113,7 @@ export function HomeDashboard() {
       <section className="mb-5 rounded-3xl border border-line bg-white p-4">
         <h2 className="font-medium">Needs your attention</h2>
         {(teamData?.alerts.length ?? 0) === 0 ? (
-          <p className="mt-2 text-sm text-muted">No missed clock-outs, overtime, meal, or geofence alerts.</p>
+          <p className="mt-2 text-sm text-muted">No I-9 verifications, missed clock-outs, overtime, meal, or geofence alerts.</p>
         ) : (
           <ul className="mt-3 grid gap-2">
             {teamData?.alerts.map((alert) => (

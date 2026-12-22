@@ -43,6 +43,11 @@ export function appOrigin(request: Request): string {
   if ((process.env.CURSOR_APP_ID?.trim() ?? "") !== "") {
     return "https://blossompayroll.com";
   }
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (host) {
+    const proto = request.headers.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
+    return `${proto}://${host}`;
+  }
   return new URL(request.url).origin;
 }
 

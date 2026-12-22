@@ -1,4 +1,5 @@
 import { requireHiring, runsPayroll, viewerJson } from "@/lib/access";
+import { ensureCareersSlug } from "@/lib/careers";
 import { listOnboardingRecords, listOffers } from "@/lib/offers";
 import { onboardingProgressForCompany } from "@/lib/onboarding-progress";
 import { listCandidates, listOnboarding, listOpenings } from "@/lib/people";
@@ -25,7 +26,10 @@ export async function GET(request: Request) {
       onboardingProgressForCompany(manager.companyId),
     ]);
     const hidePay = !runsPayroll(manager.role);
+    const careersSlug = await ensureCareersSlug(manager.companyId, company.name);
     return viewerJson({
+      careersSlug,
+      careersPath: `/careers/${careersSlug}`,
       openings,
       candidates,
       onboarding,

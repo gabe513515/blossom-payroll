@@ -39,7 +39,9 @@ function isPublicPath(pathname: string): boolean {
     pathname === "/reset-password" ||
     pathname === "/privacy" ||
     pathname === "/terms" ||
-    pathname.startsWith("/onboarding/")
+    pathname.startsWith("/onboarding/") ||
+    pathname.startsWith("/careers/") ||
+    pathname.startsWith("/apply/")
   );
 }
 
@@ -51,7 +53,13 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
 
   async function load() {
     try {
-      const result = await api<Access>("/api/me");
+      const result = await api<Access & { signedOut?: boolean }>("/api/me");
+      if (result.signedOut) {
+        setAccess(null);
+        setSignedOut(true);
+        setError("");
+        return;
+      }
       setAccess(result);
       setError("");
       setSignedOut(false);
@@ -68,7 +76,7 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [pathname]);
 
   if (signedOut) {
     if (isPublicPath(pathname)) return children;

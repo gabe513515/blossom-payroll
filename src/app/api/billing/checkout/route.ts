@@ -1,6 +1,6 @@
 import { requireOwner, viewerJson } from "@/lib/access";
 import {
-  ensureLaunchCoupon,
+  ensurePromoCoupon,
   readCompanyBilling,
   saveStripeCustomer,
   stripeCheckoutReady,
@@ -8,6 +8,7 @@ import {
   stripePublishableKey,
 } from "@/lib/billing";
 import { planByTier } from "@/lib/plans";
+import { lookupPromoCode } from "@/lib/promo";
 import { accountKey, rateLimit } from "@/lib/rate-limit";
 import { appOrigin } from "@/lib/session";
 import { asRecord, HttpError, jsonError } from "@/lib/validate";
@@ -55,7 +56,8 @@ export async function POST(request: Request) {
     }
 
     const customPrice = billing.customMonthlyPriceCents != null;
-    const coupon = customPrice ? null : await ensureLaunchCoupon(stripe);
+    const promo = customPrice ? null : await lookupPromoCode(body.promoCode);
+    const coupon = promo ? await ensurePromoCoupon(stripe, promo.code, promo.percentOff) : null;
     const unitAmount = billing.customMonthlyPriceCents ?? Math.round(plan.monthlyPrice * 100);
     const origin = appOrigin(request);
     const embedded = body.uiMode === "embedded" && stripePublishableKey() !== "";
@@ -98,7 +100,7 @@ export async function POST(request: Request) {
           planTier: plan.tier,
         },
       },
-      ...(coupon ? { discounts: [{ coupon }] } : {}),
+      ...(coupon ? { discounts: [{ coupon }] } : { allow_promotion_codes: true }),
     });
     if (embedded) {
       if (!session.client_secret) throw new HttpError(502, "Stripe did not return an embedded checkout session.");

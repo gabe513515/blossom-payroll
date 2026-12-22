@@ -77,7 +77,9 @@ function HiringDesk() {
   const [reviewId, setReviewId] = useState<number | null>(null);
   const [savingOffer, setSavingOffer] = useState(false);
   const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
-  const [progress, setProgress] = useState<Array<{ employeeId: number; employeeName: string; percent: number; completed: number; total: number }>>([]);
+  const [progress, setProgress] = useState<Array<{ employeeId: number; employeeName: string; percent: number; completed: number; total: number; steps?: Array<{ key: string; label: string; done: boolean }> }>>([]);
+  const [careersPath, setCareersPath] = useState("");
+  const [copied, setCopied] = useState("");
   const [draft, setDraft] = useState({
     openingId: 0,
     firstName: "",
@@ -98,7 +100,8 @@ function HiringDesk() {
         offers: HireOffer[];
         records: VerificationRecord[];
         paySchedule?: PayFrequency;
-        progress?: Array<{ employeeId: number; employeeName: string; percent: number; completed: number; total: number }>;
+        progress?: Array<{ employeeId: number; employeeName: string; percent: number; completed: number; total: number; steps?: Array<{ key: string; label: string; done: boolean }> }>;
+        careersPath?: string;
       }>("/api/hiring");
       setOpenings(result.openings);
       setDepartments(result.departments);
@@ -109,6 +112,7 @@ function HiringDesk() {
       setRecords(result.records ?? []);
       setPaySchedule(result.paySchedule === "weekly" ? "weekly" : "biweekly");
       setProgress(result.progress ?? []);
+      setCareersPath(result.careersPath ?? "");
       setError("");
       const firstOpen = result.openings.find((opening) => opening.status === "open");
       setDraft((current) => ({
@@ -280,7 +284,7 @@ function HiringDesk() {
       <PageHeader
         eyebrow="Hiring"
         title="Hiring and onboarding"
-        description="Post openings, send offer letters with onboarding links, and verify Form I-9."
+        description="Post openings, share a public careers link, review applications, send offer letters, and verify Form I-9."
         actions={
           <>
             <Button variant="secondary" onClick={startPost}>
@@ -298,6 +302,28 @@ function HiringDesk() {
         }
       />
       <ErrorBanner message={error} />
+      {careersPath ? (
+        <section className="mb-5 rounded-3xl border border-line bg-card p-4">
+          <h2 className="font-medium">Public careers page</h2>
+          <p className="mt-1 text-sm text-muted">Share this link so applicants can apply with no login. Applications appear below, ready for a one-click offer letter.</p>
+          <p className="mt-2 break-all text-sm text-pine-deep">{typeof window === "undefined" ? careersPath : `${window.location.origin}${careersPath}`}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                const url = `${window.location.origin}${careersPath}`;
+                void navigator.clipboard.writeText(url).then(() => setCopied("Careers link copied."));
+              }}
+            >
+              Copy careers link
+            </Button>
+            <a href={careersPath} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm">
+              Open careers page
+            </a>
+          </div>
+          {copied ? <p className="mt-2 text-sm text-muted">{copied}</p> : null}
+        </section>
+      ) : null}
 
       {openings.length === 0 ? (
         <p className="mb-5 rounded-3xl border border-line bg-card p-4 text-sm text-muted">No job postings yet. Post a job to start hiring.</p>
@@ -316,6 +342,17 @@ function HiringDesk() {
               </div>
               <p className="mt-2 text-sm leading-6 text-muted">{opening.summary}</p>
               <div className="mt-3 flex flex-wrap gap-2">
+                {opening.status === "open" ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      const url = `${window.location.origin}/apply/${opening.id}`;
+                      void navigator.clipboard.writeText(url).then(() => setCopied(`Apply link copied for ${opening.title}.`));
+                    }}
+                  >
+                    Copy apply link
+                  </Button>
+                ) : null}
                 <Button variant="secondary" onClick={() => startEdit(opening)}>
                   Edit
                 </Button>
@@ -372,7 +409,7 @@ function HiringDesk() {
                             Make offer
                           </Button>
                         ) : null}
-                        {candidate.stage === "offer" ? (
+                        {candidate.stage === "applied" || candidate.stage === "interview" || candidate.stage === "offer" ? (
                           <Button onClick={() => startOffer(candidate)}>Send offer letter</Button>
                         ) : null}
                         <Button variant="ghost" onClick={() => void move(candidate, "declined")}>
@@ -416,7 +453,7 @@ function HiringDesk() {
                   <div className="mt-3 flex flex-wrap gap-2">
                     {offer.employeeId ? (
                       <Button variant="secondary" onClick={() => setReviewId(offer.employeeId)}>
-                        Review verification
+                        {record?.i9Status === "section_1_complete" ? "Verify I-9 (Section 2)" : "Review verification"}
                       </Button>
                     ) : null}
                     <Button variant="ghost" onClick={() => void resend(offer)}>
@@ -450,6 +487,15 @@ function HiringDesk() {
               <div className="h-2 overflow-hidden rounded-full bg-paper">
                 <div className="h-full bg-pine" style={{ width: `${row.percent}%` }} />
               </div>
+              {row.steps ? (
+                <ul className="mt-2 grid gap-1 text-xs text-muted">
+                  {row.steps.map((step) => (
+                    <li key={step.key}>
+                      {step.done ? "Done" : "Open"} · {step.label}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </article>
           ))}
         </div>
@@ -509,7 +555,11 @@ function HiringDesk() {
                         </span>
                         <span>
                           <span className="block text-sm font-medium">{task.title}</span>
-                          <span className="block text-xs text-muted">{task.detail}</span>
+                          <span className="block text-xs text-muted">
+                            {task.title === "I-9 Verification" && !task.done
+                              ? "Incomplete until a manager verifies Form I-9 Section 2."
+                              : task.detail}
+                          </span>
                         </span>
                       </button>
                     </li>

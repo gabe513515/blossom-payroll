@@ -45,6 +45,7 @@ type EmployeeRow = {
   flat_withholding_override?: boolean | number | null;
   w4_filing_status?: string | null;
   w4_extra_withholding?: string | number | null;
+  i9_status?: string | null;
 };
 
 type ShiftRow = {
@@ -136,6 +137,7 @@ export function mapEmployee(row: EmployeeRow): Employee {
     flatWithholdingOverride: row.flat_withholding_override === true || row.flat_withholding_override === 1,
     w4FilingStatus: row.w4_filing_status ?? "",
     w4ExtraWithholding: row.w4_extra_withholding == null ? 0 : num(row.w4_extra_withholding),
+    i9Status: row.i9_status === "section_1_complete" || row.i9_status === "verified" ? row.i9_status : "not_started",
   };
 }
 
@@ -220,7 +222,7 @@ const employeeSelect = `
          e.bank_routing, e.bank_account, e.bank_account_type, e.bank_last4, e.tax_state,
          e.federal_withholding_override, e.state_withholding_override, e.ss_withholding_override, e.medicare_withholding_override,
          e.permission_role_id, e.worksite_id, e.flat_withholding_override,
-         o.w4_filing_status, o.w4_extra_withholding
+         o.w4_filing_status, o.w4_extra_withholding, o.i9_status
   from employees e
   join departments d on d.id = e.department_id
   left join employee_onboarding o on o.employee_id = e.id

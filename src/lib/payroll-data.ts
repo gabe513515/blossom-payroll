@@ -12,6 +12,7 @@ import {
   payrollExceptions,
   type CompanyDeduction,
 } from "./payroll";
+import { readAutoPayrollStatus } from "./auto-payroll";
 import { getCompanyProfile, listEmployees, listTimesheets } from "./queries";
 import { getTimekeepingConfig } from "./timekeeping";
 import type { PayFrequency, PayStub } from "./types";
@@ -293,6 +294,7 @@ export async function loadPayroll(companyId: number, start: string, end: string,
       netTotal: roundMoney(stubs.reduce((sum, stub) => sum + stub.netPay, 0)),
       cashNeeded: payrollCashNeeded(stubs),
     },
+    autoPayroll: await readAutoPayrollStatus(companyId),
     history: runs.map((item) => ({
       id: item.id,
       start: item.period_start.slice(0, 10),

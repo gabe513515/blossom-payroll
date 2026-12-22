@@ -16,6 +16,7 @@ export const ONBOARDING_TEMPLATE = [
   ["Benefits election", "Medical, dental, and PTO eligibility reviewed."],
   ["401(k) election", "Contribution choice recorded. The company adds 3% only if the employee contributes."],
   ["Direct deposit", "Payroll deposit details confirmed."],
+  ["I-9 Verification", "Manager reviews Form I-9 Section 1 and verifies Section 2 documents."],
 ] as const;
 
 export async function startOnboarding(companyId: number, employeeId: number) {

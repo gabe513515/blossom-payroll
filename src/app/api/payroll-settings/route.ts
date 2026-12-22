@@ -1,7 +1,9 @@
 import { requireManager, viewerJson } from "@/lib/access";
 import { writeAudit } from "@/lib/audit";
 import { sql } from "@/lib/db";
-import { asRecord, jsonError, optionalString, requiredNumber } from "@/lib/validate";
+import { readAutoPayrollStatus, saveAutoPayrollSettings } from "@/lib/auto-payroll";
+import { asPayFrequency } from "@/lib/pay-schedule";
+import { asRecord, jsonError, optionalString, payFrequency, requiredNumber } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +19,9 @@ export async function GET(request: Request) {
         payroll_footer: string;
         tax_state: string;
         require_2fa_payroll: boolean | number;
+        pay_schedule: string;
       }>(
-        `select payday_offset_days, timezone, payroll_display_name, payroll_footer, tax_state, require_2fa_payroll
+        `select payday_offset_days, timezone, payroll_display_name, payroll_footer, tax_state, require_2fa_payroll, pay_schedule
          from companies where id = $1`,
         [manager.companyId],
       )
@@ -30,7 +33,8 @@ export async function GET(request: Request) {
       "select id, code, name, amount, percent, pretax from company_deductions where company_id = $1 order by code",
       [manager.companyId],
     );
-    return viewerJson({ company, payCodes, deductions });
+    const auto = await readAutoPayrollStatus(manager.companyId);
+    return viewerJson({ company: { ...company, paySchedule: asPayFrequency(company?.pay_schedule) }, payCodes, deductions, autoPayroll: auto });
   } catch (error) {
     return jsonError(error);
   }
@@ -41,21 +45,51 @@ export async function PATCH(request: Request) {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
     const body = asRecord(await request.json());
-    await sql(
-      `update companies
-       set payday_offset_days = $1, timezone = $2, payroll_display_name = $3, payroll_footer = $4,
-           tax_state = $5, require_2fa_payroll = $6
-       where id = $7`,
-      [
-        body.paydayOffsetDays == null ? 5 : Math.round(requiredNumber(body.paydayOffsetDays, "Payday offset")),
-        optionalString(body.timezone, "Timezone", 60) || "America/Chicago",
-        optionalString(body.payrollDisplayName, "Payroll display name", 80),
-        optionalString(body.payrollFooter, "Payroll footer", 400),
-        optionalString(body.taxState, "Tax state", 2).toUpperCase(),
-        Boolean(body.require2faPayroll),
-        manager.companyId,
-      ],
-    );
+    const existing = (
+      await sql<{
+        payday_offset_days: number;
+        timezone: string;
+        payroll_display_name: string;
+        payroll_footer: string;
+        tax_state: string;
+        require_2fa_payroll: boolean | number;
+      }>(
+        `select payday_offset_days, timezone, payroll_display_name, payroll_footer, tax_state, require_2fa_payroll
+         from companies where id = $1`,
+        [manager.companyId],
+      )
+    )[0];
+    const touchesCoreSettings =
+      body.paydayOffsetDays != null ||
+      body.timezone != null ||
+      body.payrollDisplayName != null ||
+      body.payrollFooter != null ||
+      body.taxState != null ||
+      body.require2faPayroll != null;
+    if (touchesCoreSettings) {
+      await sql(
+        `update companies
+         set payday_offset_days = $1, timezone = $2, payroll_display_name = $3, payroll_footer = $4,
+             tax_state = $5, require_2fa_payroll = $6
+         where id = $7`,
+        [
+          body.paydayOffsetDays == null ? Number(existing?.payday_offset_days ?? 5) : Math.round(requiredNumber(body.paydayOffsetDays, "Payday offset")),
+          body.timezone == null ? existing?.timezone || "America/Chicago" : optionalString(body.timezone, "Timezone", 60) || "America/Chicago",
+          body.payrollDisplayName == null ? existing?.payroll_display_name ?? "" : optionalString(body.payrollDisplayName, "Payroll display name", 80),
+          body.payrollFooter == null ? existing?.payroll_footer ?? "" : optionalString(body.payrollFooter, "Payroll footer", 400),
+          body.taxState == null ? existing?.tax_state ?? "" : optionalString(body.taxState, "Tax state", 2).toUpperCase(),
+          body.require2faPayroll == null ? Boolean(existing?.require_2fa_payroll) : Boolean(body.require2faPayroll),
+          manager.companyId,
+        ],
+      );
+    }
+    if (body.autoPayrollEnabled != null || body.autoPayrollRunDay != null || body.paySchedule != null) {
+      await saveAutoPayrollSettings(manager.companyId, {
+        enabled: body.autoPayrollEnabled == null ? undefined : Boolean(body.autoPayrollEnabled),
+        runDay: body.autoPayrollRunDay == null ? undefined : Number(body.autoPayrollRunDay),
+        paySchedule: body.paySchedule == null ? undefined : payFrequency(body.paySchedule),
+      });
+    }
     if (typeof body.payCode === "string" && body.payCode.trim()) {
       await sql(
         `insert into company_pay_codes (company_id, code, name, kind, taxable)
