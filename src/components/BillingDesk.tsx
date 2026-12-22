@@ -19,6 +19,8 @@ type BillingState = {
   stripeConfigured: boolean;
   setupNote: string | null;
   employeeCount: number;
+  customMonthlyPrice: number | null;
+  customPricingNote: string;
   subscription: {
     planTier: string | null;
     status: string | null;
@@ -98,7 +100,17 @@ export function BillingDesk() {
       {billing?.setupNote ? (
         <p className="mb-4 rounded-2xl border border-line bg-white px-4 py-3 text-sm leading-6 text-muted">{billing.setupNote}</p>
       ) : null}
-      {billing?.launchOffer ? (
+      {billing?.customMonthlyPrice != null ? (
+        <section className="mb-5 rounded-3xl border border-line bg-white p-5">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Custom pricing</p>
+          <h2 className="mt-2 font-display text-3xl text-pine-deep">{money(billing.customMonthlyPrice)} / month</h2>
+          <p className="mt-2 text-sm leading-6 text-muted">
+            Blossom Payroll set a custom monthly price for this company. Checkout uses this amount.
+            {billing.customPricingNote ? ` ${billing.customPricingNote}` : ""}
+          </p>
+        </section>
+      ) : null}
+      {billing?.launchOffer && billing.customMonthlyPrice == null ? (
         <section className="mb-5 overflow-hidden rounded-[2rem] border border-line bg-pine-deep text-white">
           <div className="h-2 bg-[linear-gradient(90deg,#1a6fe0,#e2558a,#1a6fe0)]" />
           <div className="p-5">
@@ -134,14 +146,22 @@ export function BillingDesk() {
       <div className="grid gap-3 md:grid-cols-3">
         {(billing?.plans ?? []).map((plan) => {
           const current = billing?.subscription.planTier === plan.tier && billing.subscription.status === "active";
+          const custom = billing?.customMonthlyPrice != null;
+          const shownPrice = custom
+            ? billing.customMonthlyPrice
+            : billing?.launchOffer
+              ? plan.launchPrice
+              : plan.monthlyPrice;
           return (
             <article key={plan.tier} className="rounded-3xl border border-line bg-white p-5">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">{plan.name}</p>
               <p className="mt-2 font-display text-4xl text-pine-deep">
-                {money(billing?.launchOffer ? plan.launchPrice : plan.monthlyPrice)}
+                {money(shownPrice ?? plan.monthlyPrice)}
                 <span className="text-base text-muted"> / month</span>
               </p>
-              {billing?.launchOffer ? (
+              {custom ? (
+                <p className="mt-1 text-sm text-muted">Custom company price. Standard {plan.name} price is {money(plan.monthlyPrice)} / month.</p>
+              ) : billing?.launchOffer ? (
                 <p className="mt-1 text-sm text-muted">
                   Launch price. Regular price {money(plan.monthlyPrice)} / month.
                 </p>

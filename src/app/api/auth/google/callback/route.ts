@@ -8,6 +8,7 @@ import {
   readOauthState,
   redirectWithCookies,
 } from "@/lib/session";
+import { signedInHomePath } from "@/lib/super-admin";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
     const tokens = await exchangeGoogleCode(request, code, saved.verifier);
     const profile = await verifyGoogleIdToken(tokens.idToken, saved.nonce);
     await discardUnconfirmedPasswordAccounts(profile.email);
-    return redirectWithCookies(new URL("/", appOrigin(request)), [
+    return redirectWithCookies(new URL(signedInHomePath(profile.email, true), appOrigin(request)), [
       await createSessionCookie(request, {
         sub: `google:${profile.sub}`,
         email: profile.email,

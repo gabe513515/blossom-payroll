@@ -18,6 +18,10 @@ export function isSuperAdminViewer(viewer: Pick<Viewer, "email" | "emailVerified
   return isSuperAdminEmail(viewer.email, viewer.emailVerified);
 }
 
+export function signedInHomePath(email: string, emailVerified: boolean): "/admin" | "/" {
+  return isSuperAdminEmail(email, emailVerified) ? "/admin" : "/";
+}
+
 export async function requireSuperAdmin(request: Request): Promise<Viewer | Response> {
   const viewer = await requireViewer(request);
   if (viewer instanceof Response) return viewer;

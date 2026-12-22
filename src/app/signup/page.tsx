@@ -6,8 +6,10 @@ import { SignInScreen } from "@/components/SignInScreen";
 export default function SignUpPage() {
   useEffect(() => {
     fetch("/api/me")
-      .then((response) => {
-        if (response.ok) window.location.replace("/");
+      .then(async (response) => {
+        if (!response.ok) return;
+        const me = (await response.json().catch(() => ({}))) as { superAdmin?: boolean };
+        window.location.replace(me.superAdmin ? "/admin" : "/");
       })
       .catch(() => undefined);
   }, []);

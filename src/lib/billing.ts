@@ -17,7 +17,28 @@ export type CompanyBilling = {
   planTier: PlanTier | null;
   subscriptionStatus: string | null;
   currentPeriodEnd: string | null;
+  customMonthlyPriceCents: number | null;
+  customPricingNote: string;
 };
+
+export function centsToDollars(cents: number): number {
+  return Math.round(cents) / 100;
+}
+
+export function dollarsToCents(amount: number): number {
+  return Math.round(amount * 100);
+}
+
+export function effectiveMonthlyPriceCents(
+  planTier: string | null | undefined,
+  customMonthlyPriceCents: number | null | undefined,
+): number | null {
+  if (customMonthlyPriceCents != null && Number.isFinite(customMonthlyPriceCents) && customMonthlyPriceCents >= 0) {
+    return Math.round(customMonthlyPriceCents);
+  }
+  const plan = planTier ? planByTier(planTier) : null;
+  return plan ? dollarsToCents(plan.monthlyPrice) : null;
+}
 
 export function stripeSecretKey(): string {
   return process.env.STRIPE_SECRET_KEY?.trim() ?? "";
@@ -56,8 +77,11 @@ export async function readCompanyBilling(companyId: number): Promise<CompanyBill
     plan_tier: string | null;
     subscription_status: string | null;
     current_period_end: Date | string | null;
+    custom_monthly_price_cents: number | string | null;
+    custom_pricing_note: string | null;
   }>(
-    `select stripe_customer_id, stripe_subscription_id, plan_tier, subscription_status, current_period_end
+    `select stripe_customer_id, stripe_subscription_id, plan_tier, subscription_status, current_period_end,
+            custom_monthly_price_cents, custom_pricing_note
      from companies
      where id = $1`,
     [companyId],
@@ -65,12 +89,18 @@ export async function readCompanyBilling(companyId: number): Promise<CompanyBill
   const row = rows[0];
   const plan = row?.plan_tier ? planByTier(row.plan_tier) : null;
   const period = row?.current_period_end ? new Date(row.current_period_end) : null;
+  const customCents =
+    row?.custom_monthly_price_cents == null || row.custom_monthly_price_cents === ""
+      ? null
+      : Number(row.custom_monthly_price_cents);
   return {
     stripeCustomerId: row?.stripe_customer_id ?? null,
     stripeSubscriptionId: row?.stripe_subscription_id ?? null,
     planTier: plan?.tier ?? null,
     subscriptionStatus: row?.subscription_status ?? null,
     currentPeriodEnd: period && !Number.isNaN(period.getTime()) ? period.toISOString() : null,
+    customMonthlyPriceCents: customCents != null && Number.isFinite(customCents) ? customCents : null,
+    customPricingNote: (row?.custom_pricing_note ?? "").trim(),
   };
 }
 

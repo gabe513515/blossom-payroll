@@ -22,7 +22,6 @@ import {
   Landmark,
   Mail,
   UserPlus,
-  Shield,
   Users,
 } from "lucide-react";
 
@@ -48,10 +47,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   const payroll = canRunPayroll(access);
   const manager = access.role === "manager";
   const payHref = access.employeeId ? `/directory/${access.employeeId}` : "/";
-  const superAdminLink: NavItem[] = access.superAdmin ? [{ href: "/admin", label: "Super Admin", icon: Shield }] : [];
-  const nav: NavItem[] = access.superAdmin && access.companyId == null
-    ? [{ href: "/admin", label: "Super Admin", icon: Shield }]
-    : payroll
+  const nav: NavItem[] = payroll
     ? [
         { href: "/", label: "Home", icon: Home },
         ...(access.role === "admin" ? [{ href: "/billing", label: "Billing", icon: CreditCard }] : []),
@@ -68,7 +64,6 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         { href: "/benefits", label: "Benefits", icon: HeartHandshake },
         { href: "/policies", label: "HR", icon: BookOpen },
         { href: "/stats", label: "Labor", icon: BarChart3 },
-        ...superAdminLink,
       ]
     : manager
       ? [
@@ -81,7 +76,6 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           { href: payHref, label: "Pay", icon: Banknote },
           { href: "/benefits", label: "Benefits", icon: HeartHandshake },
           { href: "/policies", label: "HR", icon: BookOpen },
-          ...superAdminLink,
         ]
       : [
           { href: "/", label: "Home", icon: Home },
@@ -91,11 +85,8 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           { href: payHref, label: "Pay", icon: Banknote },
           { href: "/benefits", label: "Benefits", icon: HeartHandshake },
           { href: "/policies", label: "HR", icon: BookOpen },
-          ...superAdminLink,
         ];
-  const mobileNav = access.superAdmin && access.companyId == null
-    ? [{ href: "/admin", label: "Super Admin", icon: Shield }]
-    : payroll
+  const mobileNav = payroll
     ? [
         { href: "/", label: "Home", icon: Home },
         { href: "/schedule", label: "Schedule", icon: CalendarDays },
@@ -113,6 +104,42 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   const publicPath = pathname === "/" || pathname === "/signin" || pathname === "/signup" || pathname === "/verify";
   if (pathname.startsWith("/onboarding/")) return children;
   if (publicPath && !access.email) return children;
+  if (access.superAdmin) {
+    return (
+      <div className="min-h-screen">
+        <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
+          <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
+            <Image
+              src="/blossom-logo.jpg"
+              alt="Cherry blossom tree"
+              width={48}
+              height={48}
+              className="h-12 w-12 rounded-2xl object-cover"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] uppercase tracking-[0.16em] text-copper">Blossom Payroll</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-display text-2xl text-pine-deep">Payroll Services</p>
+                <span className="rounded-full bg-[#e7f1ff] px-2.5 py-1 text-xs font-medium text-pine">Super Admin</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="min-h-11 shrink-0 rounded-full border border-line px-4 text-sm text-pine-deep"
+              onClick={() => {
+                void fetch("/api/auth/logout", { method: "POST" }).then(() => {
+                  window.location.href = "/signin";
+                });
+              }}
+            >
+              Sign out
+            </button>
+          </div>
+        </header>
+        <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[260px_1fr]">
@@ -188,11 +215,6 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             <p className="text-[11px] uppercase tracking-[0.16em] text-copper">Blossom</p>
             <p className="font-display text-2xl text-pine-deep">Payroll Services</p>
             {access.firm ? <MobileCompanySwitch /> : <p className="text-xs text-muted">{access.companyName}</p>}
-            {access.superAdmin ? (
-              <Link href="/admin" className="mt-1 inline-block text-xs text-pine">
-                Super Admin
-              </Link>
-            ) : null}
           </div>
           <button
             type="button"
