@@ -33,6 +33,7 @@ export type OfferEmailResult = {
     to: string;
     subject: string;
     body: string;
+    html?: string;
     status: "sent" | "preview" | "failed";
     detail: string;
     onboardingUrl: string;

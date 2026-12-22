@@ -6,6 +6,7 @@ export type MailMessage = {
   to: string;
   subject: string;
   text: string;
+  html?: string;
 };
 
 export type MailResult = {
@@ -46,6 +47,7 @@ export async function sendMail(message: MailMessage): Promise<MailResult> {
           to: [message.to],
           subject: message.subject,
           text: message.text,
+          ...(message.html ? { html: message.html } : {}),
         }),
       });
       if (!response.ok) {
@@ -113,16 +115,7 @@ async function sendSmtp(message: MailMessage, host: string): Promise<void> {
     await client.command(`MAIL FROM:<${fromAddress}>`, 250);
     await client.command(`RCPT TO:<${message.to}>`, 250);
     await client.command("DATA", 354);
-    const payload = [
-      `From: ${mailFrom()}`,
-      `To: ${message.to}`,
-      `Subject: ${message.subject}`,
-      "MIME-Version: 1.0",
-      "Content-Type: text/plain; charset=utf-8",
-      "",
-      message.text.replace(/^\./gm, ".."),
-      ".",
-    ].join("\r\n");
+    const payload = smtpPayload(message);
     await client.command(payload, 250);
     await client.command("QUIT", 221).catch(() => undefined);
   } finally {
@@ -133,6 +126,29 @@ async function sendSmtp(message: MailMessage, host: string): Promise<void> {
 function extractAddress(value: string): string {
   const match = value.match(/<([^>]+)>/);
   return (match?.[1] ?? value).trim();
+}
+
+function smtpPayload(message: MailMessage): string {
+  const headers = [`From: ${mailFrom()}`, `To: ${message.to}`, `Subject: ${message.subject}`, "MIME-Version: 1.0"];
+  if (!message.html) {
+    return [...headers, "Content-Type: text/plain; charset=utf-8", "", message.text.replace(/^\./gm, ".."), "."].join("\r\n");
+  }
+  const boundary = `blossom-${Date.now().toString(36)}`;
+  return [
+    ...headers,
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    "Content-Type: text/plain; charset=utf-8",
+    "",
+    message.text.replace(/^\./gm, ".."),
+    `--${boundary}`,
+    "Content-Type: text/html; charset=utf-8",
+    "",
+    message.html.replace(/^\./gm, ".."),
+    `--${boundary}--`,
+    ".",
+  ].join("\r\n");
 }
 
 class SmtpClient {

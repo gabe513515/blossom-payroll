@@ -11,9 +11,11 @@ People sign in with email and password, or with Google. A new email can create a
 - Employee: sees their own pay stubs and W-2, and can update their own direct deposit.
 - Payroll specialist: the Blossom firm stays linked to the client company and can run payroll. The client keeps ownership.
 
+When a company admin adds someone in Directory, the App access choice (Staff / Employee, Manager, or Company Admin) is stored with that person. After they open the onboarding link and create a password, they sign in with that same access. Staff see only their own schedule, hours, PTO, and pay. Managers see team operations without Billing, Company settings, Invites, Payroll, or Labor. Company admins keep their own workspace and never receive Super Admin.
+
 The firm can add a client and record a branded invite for the company owner. Access opens when that person signs in with the invited email and the account is confirmed.
 
-Company admins and managers can send a new-hire offer letter from Hiring, Directory, or Invites. The email includes an onboarding link at `https://blossompayroll.com/onboarding/<token>`. If Resend (`RESEND_API_KEY`) or SMTP (`SMTP_HOST`) is configured, Blossom sends the email. If no email provider is configured, the offer is still created and the sender can copy the onboarding link. The new hire reviews the offer, e-signs it, creates a password, submits onboarding details, and completes Form I-9 Section 1. The company then verifies onboarding and Form I-9 Section 2. Full Social Security numbers are not stored.
+Company admins and managers can send a new-hire offer letter from Hiring, Directory, or Invites. Adding an employee in Directory with an email address sends that offer letter and onboarding email by default, unless the sender unchecks the option. The email includes an onboarding link at `https://blossompayroll.com/onboarding/<token>`. If Resend (`RESEND_API_KEY`) or SMTP (`SMTP_HOST`) is configured, Blossom sends the email. If no email provider is configured, the offer is still created and the sender can copy the onboarding link. The new hire reviews the offer, e-signs it, creates a password, submits onboarding details, and completes Form I-9 Section 1. The company then verifies onboarding and Form I-9 Section 2. Full Social Security numbers are not stored.
 
 The same web app installs on Android and on iPhone or iPad. Android can install it from the browser prompt. On iPhone or iPad, use Share, then Add to Home Screen.
 

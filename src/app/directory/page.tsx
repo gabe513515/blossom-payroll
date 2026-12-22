@@ -32,11 +32,12 @@ type Draft = {
   withholdingPercent: string;
   payFrequency: PayFrequency;
   accessLevel: AccessLevel;
-  appRole: "manager" | "employee";
+  appRole: "manager" | "employee" | "admin";
   phone: string;
   email: string;
   hireDate: string;
   status: EmployeeStatus;
+  sendOfferEmail: boolean;
 };
 
 const blank = (role: JobRole | undefined, departmentId: number, payFrequency: PayFrequency): Draft => ({
@@ -54,6 +55,7 @@ const blank = (role: JobRole | undefined, departmentId: number, payFrequency: Pa
   email: "",
   hireDate: "2026-12-21",
   status: "active",
+  sendOfferEmail: true,
 });
 
 export default function DirectoryPage() {
@@ -129,7 +131,10 @@ function DirectoryDesk() {
   const [saving, setSaving] = useState(false);
   const [offerDraft, setOfferDraft] = useState<OfferDraft | null>(null);
   const [emailResult, setEmailResult] = useState<OfferEmailResult | null>(null);
+  const [offerNotice, setOfferNotice] = useState<{ name: string; result: OfferEmailResult } | null>(null);
+  const [copiedLink, setCopiedLink] = useState("");
   const [savingOffer, setSavingOffer] = useState(false);
+  const [offerEmailTouched, setOfferEmailTouched] = useState(false);
 
   async function load() {
     try {
@@ -169,13 +174,32 @@ function DirectoryDesk() {
         ...draft,
         payRate: Number(draft.payRate),
         withholdingRate: Number(draft.withholdingPercent) / 100,
+        sendOfferEmail: !draft.id && Boolean(draft.email.trim()) && draft.sendOfferEmail,
       };
       if (draft.id) {
         await api(`/api/employees/${draft.id}`, { method: "PATCH", body: JSON.stringify(payload) });
+        setOfferNotice(null);
       } else {
-        await api("/api/employees", { method: "POST", body: JSON.stringify(payload) });
+        const created = await api<{
+          employee: Employee;
+          offer: OfferEmailResult["offer"] | null;
+          email: OfferEmailResult["email"] | null;
+          offerError?: string;
+        }>("/api/employees", { method: "POST", body: JSON.stringify(payload) });
+        if (created.offer && created.email) {
+          const result = { offer: created.offer, email: created.email };
+          setEmailResult(result);
+          setOfferNotice({ name: `${created.employee.firstName} ${created.employee.lastName}`, result });
+          setCopiedLink("");
+        } else if (created.offerError) {
+          setError(created.offerError);
+          setOfferNotice(null);
+        } else {
+          setOfferNotice(null);
+        }
       }
       setDraft(null);
+      setOfferEmailTouched(false);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save the employee.");
@@ -207,7 +231,12 @@ function DirectoryDesk() {
                 Send offer
               </Button>
             ) : null}
-            <Button onClick={() => setDraft(blank(roles[0], departments[0]?.id ?? 1, paySchedule))}>
+            <Button
+              onClick={() => {
+                setOfferEmailTouched(false);
+                setDraft(blank(roles[0], departments[0]?.id ?? 1, paySchedule));
+              }}
+            >
               <Plus size={16} />
               Add employee
             </Button>
@@ -215,6 +244,23 @@ function DirectoryDesk() {
         }
       />
       <ErrorBanner message={error} />
+      {offerNotice ? (
+        <OfferSentBanner
+          name={offerNotice.name}
+          result={offerNotice.result}
+          copied={copiedLink}
+          onCopy={async () => {
+            try {
+              await navigator.clipboard.writeText(offerNotice.result.email.onboardingUrl);
+              setCopiedLink("Onboarding link copied");
+            } catch {
+              setCopiedLink("Could not copy the onboarding link");
+            }
+          }}
+          onPreview={() => setEmailResult(offerNotice.result)}
+          onClose={() => setOfferNotice(null)}
+        />
+      ) : null}
 
       <div className="mb-4 grid gap-3 rounded-3xl border border-line bg-card p-3 sm:grid-cols-[1fr_180px_160px]">
         <label className="relative">
@@ -332,6 +378,7 @@ function DirectoryDesk() {
                     email: employee.email,
                     hireDate: employee.hireDate,
                     status: employee.status,
+                    sendOfferEmail: false,
                   })
                 }
               >
@@ -445,16 +492,56 @@ function DirectoryDesk() {
               <input className={inputClass} value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} />
             </Field>
             <Field label="Email">
-              <input className={inputClass} type="email" value={draft.email} onChange={(event) => setDraft({ ...draft, email: event.target.value })} />
+              <input
+                className={inputClass}
+                type="email"
+                value={draft.email}
+                onChange={(event) => {
+                  const email = event.target.value;
+                  setDraft({
+                    ...draft,
+                    email,
+                    sendOfferEmail: draft.id ? false : offerEmailTouched ? draft.sendOfferEmail : email.trim() !== "",
+                  });
+                }}
+              />
             </Field>
+            {!draft.id ? (
+              <label className="flex items-start gap-3 rounded-2xl border border-line bg-paper px-3 py-3 text-sm leading-6">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={Boolean(draft.email.trim()) && draft.sendOfferEmail}
+                  disabled={!draft.email.trim()}
+                  onChange={(event) => {
+                    setOfferEmailTouched(true);
+                    setDraft({ ...draft, sendOfferEmail: event.target.checked });
+                  }}
+                />
+                <span>
+                  <span className="font-medium">Send offer letter &amp; onboarding email</span>
+                  <span className="mt-1 block text-muted">
+                    Checked by default when an email is entered. Uncheck this if you are adding someone who already works here and does not need an offer.
+                  </span>
+                </span>
+              </label>
+            ) : null}
             <Field label="App access">
               <select
                 className={inputClass}
                 value={draft.appRole}
-                onChange={(event) => setDraft({ ...draft, appRole: event.target.value === "manager" ? "manager" : "employee" })}
+                onChange={(event) => {
+                  const appRole = event.target.value === "admin" ? "admin" : event.target.value === "manager" ? "manager" : "employee";
+                  setDraft({
+                    ...draft,
+                    appRole,
+                    accessLevel: appRole === "employee" ? "staff" : "manager",
+                  });
+                }}
               >
-                <option value="employee">Employee</option>
+                <option value="employee">Staff / Employee</option>
                 <option value="manager">Manager</option>
+                {access.role === "admin" ? <option value="admin">Company Admin</option> : null}
               </select>
             </Field>
             <Field label="Status">
@@ -474,6 +561,53 @@ function DirectoryDesk() {
           </form>
         </Modal>
       ) : null}
+    </div>
+  );
+}
+
+function OfferSentBanner({
+  name,
+  result,
+  copied,
+  onCopy,
+  onPreview,
+  onClose,
+}: {
+  name: string;
+  result: OfferEmailResult;
+  copied: string;
+  onCopy: () => void;
+  onPreview: () => void;
+  onClose: () => void;
+}) {
+  const sent = result.email.status === "sent";
+  const failed = result.email.status === "failed";
+  return (
+    <div className="mb-4 rounded-3xl border border-line bg-card p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap gap-2">
+            <Badge tone={sent ? "good" : failed ? "bad" : "warn"}>
+              {sent ? "Offer email sent" : failed ? "Offer email failed" : "Offer email preview"}
+            </Badge>
+            <Badge tone="pine">Offer Sent</Badge>
+          </div>
+          <p className="mt-2 text-sm leading-6 text-ink">
+            {name} was added to the directory. {result.email.detail}
+          </p>
+          <p className="mt-1 break-all text-xs text-muted">{result.email.onboardingUrl}</p>
+        </div>
+        <button type="button" className="text-sm text-muted" onClick={onClose}>
+          Dismiss
+        </button>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button onClick={onCopy}>Copy onboarding link</Button>
+        <Button variant="secondary" onClick={onPreview}>
+          {sent ? "View email" : "Email preview"}
+        </Button>
+      </div>
+      {copied ? <p className="mt-2 text-sm text-muted">{copied}</p> : null}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { passwordAccountForSub } from "./accounts";
 import { sql } from "./db";
 import { readSession } from "./session";
 import type { Employee } from "./types";
+import { HttpError } from "./validate";
 
 export type AccessLevel = "manager" | "staff";
 export type AppRole = "admin" | "specialist" | "manager" | "employee";
@@ -75,6 +76,41 @@ async function isFirmMember(identity: SignedIn): Promise<boolean> {
   return Boolean(rows[0]);
 }
 
+export type GrantedDirectoryRole = "employee" | "manager" | "admin";
+
+export function grantedDirectoryRole(value: unknown, viewerRole: AppRole): GrantedDirectoryRole {
+  if (value === "admin") {
+    if (viewerRole !== "admin") {
+      throw new HttpError(403, "Only the company admin can grant company admin access.");
+    }
+    return "admin";
+  }
+  if (value === "manager") return "manager";
+  return "employee";
+}
+
+export async function recordDirectoryGrant(
+  companyId: number,
+  email: string,
+  role: GrantedDirectoryRole,
+  invitedBy: string,
+): Promise<void> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return;
+  await sql(
+    `insert into company_invites (company_id, email, role, invited_by)
+     values ($1, $2, $3, $4)
+     on conflict (company_id, email) do update set role = excluded.role, invited_by = excluded.invited_by, accepted_at = null`,
+    [companyId, normalized, role, invitedBy],
+  );
+}
+
+export async function bindCompanyLogin(email: string, sub: string): Promise<void> {
+  const companyEmail = email.trim().toLowerCase();
+  if (!companyEmail || !sub) return;
+  await acceptInvite(companyEmail, sub);
+}
+
 async function acceptInvite(companyEmail: string, sub: string) {
   const invite = (
     await sql<{ id: number; company_id: number; role: string }>(
@@ -103,12 +139,14 @@ async function acceptInvite(companyEmail: string, sub: string) {
     );
     if (!granted[0]) return;
   } else {
+    const appRole = invite.role === "manager" ? "manager" : "employee";
+    const level = appRole === "manager" ? "manager" : "staff";
     const updated = await sql<{ id: number }>(
       `update employees
-       set app_role = $1, updated_at = now()
-       where company_id = $2 and lower(email) = $3
+       set app_role = $1, access_level = $2, updated_at = now()
+       where company_id = $3 and lower(email) = $4
        returning id`,
-      [invite.role, invite.company_id, companyEmail],
+      [appRole, level, invite.company_id, companyEmail],
     );
     if (!updated[0]) return;
   }
@@ -146,7 +184,7 @@ async function signedInPerson(request: Request): Promise<SignedIn | Response> {
   // crawler) is treated as a signed-in payroll specialist and boots the database.
   const simulatedInProduction =
     identity.verified && identity.simulated && process.env.NODE_ENV === "production";
-  if (identity.verified && !simulatedInProduction) {
+  if (identity.verified && !identity.simulated && !simulatedInProduction) {
     if (identity.kind !== "person") return accessDenied("This app is for signed-in people.");
     return {
       sub: identity.sub,
@@ -159,6 +197,17 @@ async function signedInPerson(request: Request): Promise<SignedIn | Response> {
   }
   const session = await readSession(request);
   if (!session) {
+    if (identity.verified && identity.simulated && !simulatedInProduction) {
+      if (identity.kind !== "person") return accessDenied("This app is for signed-in people.");
+      return {
+        sub: identity.sub,
+        email: identity.email,
+        emailVerified: identity.emailVerified,
+        companyConfirmed: identity.emailVerified,
+        name: identity.name,
+        teamAdmin: identity.appVisibility === "team" && identity.teamRole === "admin",
+      };
+    }
     return Response.json({ error: "unauthorized" }, { status: 401, headers: privateHeaders });
   }
   if (session.sub.startsWith("password:")) {

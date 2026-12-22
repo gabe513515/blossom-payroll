@@ -1,12 +1,19 @@
 import { discardUnconfirmedPasswordAccounts } from "@/lib/accounts";
-import { hideEmployeePay, requireCompany, requireManager, runsPayroll, viewerJson } from "@/lib/access";
+import {
+  grantedDirectoryRole,
+  hideEmployeePay,
+  recordDirectoryGrant,
+  requireCompany,
+  requireManager,
+  runsPayroll,
+  viewerJson,
+} from "@/lib/access";
 import { sql } from "@/lib/db";
-import { statusesForCompany } from "@/lib/offers";
+import { createOfferForExistingEmployee, statusesForCompany } from "@/lib/offers";
 import { asPayFrequency } from "@/lib/pay-schedule";
 import { getCompanyProfile, getEmployee, listDepartments, listEmployees } from "@/lib/queries";
 import { listJobRoles, resolveAssignedRole } from "@/lib/roles";
 import {
-  accessLevel,
   asRecord,
   emailAddress,
   employeeStatus,
@@ -17,6 +24,7 @@ import {
   payFrequency,
   requiredNumber,
   requiredString,
+  isUniqueViolation,
 } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -81,8 +89,11 @@ export async function POST(request: Request) {
     }
     const company = await getCompanyProfile(manager.companyId);
     const frequency = body.payFrequency == null ? asPayFrequency(company.pay_schedule) : payFrequency(body.payFrequency);
-    const level = body.accessLevel == null ? "staff" : accessLevel(body.accessLevel);
-    const appRole = body.appRole === "manager" ? "manager" : "employee";
+    const grantedRole = grantedDirectoryRole(body.appRole, manager.role);
+    const appRole = grantedRole === "manager" ? "manager" : "employee";
+    const level = appRole === "manager" ? "manager" : "staff";
+    const email = directoryEmail(body.email);
+    const sendOfferEmail = shouldSendOfferEmail(body.sendOfferEmail, email);
 
     const inserted = await sql<{ id: number }>(
       `insert into employees
@@ -103,14 +114,61 @@ export async function POST(request: Request) {
         level,
         appRole,
         requiredString(body.phone, "Phone", 40),
-        emailAddress(body.email),
+        email,
         requiredDate(body.hireDate, "Hire date"),
         employeeStatus(body.status ?? "active"),
       ],
     );
-    await discardUnconfirmedPasswordAccounts(emailAddress(body.email));
+    await discardUnconfirmedPasswordAccounts(email);
+    await recordDirectoryGrant(manager.companyId, email, grantedRole, manager.sub);
     const employee = await getEmployee(manager.companyId, inserted[0].id);
-    return Response.json({ employee }, { status: 201 });
+    if (!employee) throw new HttpError(500, "Could not save the employee.");
+
+    if (!sendOfferEmail) {
+      return Response.json({ employee, offer: null, email: null }, { status: 201 });
+    }
+
+    try {
+      const result = await createOfferForExistingEmployee(manager.companyId, manager.companyName, manager.sub, {
+        id: employee.id,
+        firstName: employee.firstName,
+        lastName: employee.lastName,
+        email: employee.email,
+        role: employee.role,
+        roleId: employee.roleId,
+        departmentId: employee.departmentId,
+        payRate: employee.payRate,
+        payFrequency: employee.payFrequency,
+        hireDate: employee.hireDate,
+        phone: employee.phone,
+      });
+      const statuses = await statusesForCompany(manager.companyId);
+      const status = statuses.get(employee.id);
+      return Response.json(
+        {
+          employee: {
+            ...employee,
+            onboardingStatus: status?.onboardingStatus ?? "offer_sent",
+            i9Status: status?.i9Status ?? "not_started",
+            offerId: status?.offerId ?? result.offer.id,
+          },
+          offer: result.offer,
+          email: result.email,
+        },
+        { status: 201 },
+      );
+    } catch (offerError) {
+      const message = offerError instanceof Error ? offerError.message : "Could not send the offer letter.";
+      return Response.json(
+        {
+          employee,
+          offer: null,
+          email: null,
+          offerError: message,
+        },
+        { status: 201 },
+      );
+    }
   } catch (error) {
     if (isUniqueViolation(error)) {
       return Response.json({ error: "That email is already in the directory." }, { status: 409 });
@@ -119,6 +177,15 @@ export async function POST(request: Request) {
   }
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "23505";
+function directoryEmail(value: unknown): string {
+  if (value == null) return "";
+  if (typeof value !== "string") throw new HttpError(400, "Email must be text.");
+  if (value.trim() === "") return "";
+  return emailAddress(value);
+}
+
+function shouldSendOfferEmail(value: unknown, email: string): boolean {
+  if (!email) return false;
+  if (value === false || value === "false" || value === 0 || value === "0") return false;
+  return true;
 }

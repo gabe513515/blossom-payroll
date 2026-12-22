@@ -122,6 +122,7 @@ export type OfferEmailPreview = {
   to: string;
   subject: string;
   body: string;
+  html: string;
   status: MailResult["status"];
   detail: string;
   onboardingUrl: string;
@@ -269,7 +270,7 @@ export async function getOffer(companyId: number, id: number): Promise<HireOffer
   return rows[0] ? mapOffer(rows[0]) : null;
 }
 
-export function offerLetterText(input: {
+type OfferLetterInput = {
   companyName: string;
   firstName: string;
   lastName: string;
@@ -279,8 +280,33 @@ export function offerLetterText(input: {
   payFrequency: PayFrequency;
   startDate: string;
   customMessage: string;
-}): string {
-  const schedule = input.payFrequency === "weekly" ? "weekly" : "biweekly";
+};
+
+function payScheduleLabel(frequency: PayFrequency): string {
+  return frequency === "weekly" ? "Weekly" : "Biweekly";
+}
+
+function formatOfferDate(iso: string): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  if (!year || !month || !day) return iso;
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function offerLetterText(input: OfferLetterInput): string {
   const extra = input.customMessage.trim() ? `\n\n${input.customMessage.trim()}` : "";
   return [
     `${input.companyName}`,
@@ -288,8 +314,8 @@ export function offerLetterText(input: {
     "",
     `Dear ${input.firstName} ${input.lastName},`,
     "",
-    `We are pleased to offer you the position of ${input.role} in ${input.departmentName}, starting ${input.startDate}.`,
-    `Pay: $${input.payRate.toFixed(2)} per hour, paid ${schedule}.`,
+    `We are pleased to offer you the position of ${input.role} in ${input.departmentName}, starting ${formatOfferDate(input.startDate)}.`,
+    `Pay: $${input.payRate.toFixed(2)} per hour, paid ${payScheduleLabel(input.payFrequency).toLowerCase()}.`,
     extra,
     "",
     "Please review this offer, sign with your full legal name, create your Blossom Payroll login, and complete onboarding, including Form I-9 Section 1.",
@@ -298,26 +324,137 @@ export function offerLetterText(input: {
     .join("\n");
 }
 
-function emailBody(companyName: string, firstName: string, letter: string, url: string): string {
+function emailBody(input: OfferLetterInput, letter: string, url: string): string {
+  const extra = input.customMessage.trim() ? ["", "A note from your employer:", input.customMessage.trim()] : [];
   return [
-    `Hello ${firstName},`,
+    `Hello ${input.firstName},`,
     "",
-    `${companyName} sent you an offer letter through Blossom Payroll.`,
+    `Welcome to ${input.companyName}. We are glad you are joining the team.`,
+    "",
+    `${input.companyName} sent you an offer letter through Blossom Payroll.`,
+    "",
+    "Offer summary",
+    `Company: ${input.companyName}`,
+    `Position: ${input.role}`,
+    `Department: ${input.departmentName}`,
+    `Compensation: $${input.payRate.toFixed(2)} per hour`,
+    `Pay schedule: ${payScheduleLabel(input.payFrequency)}`,
+    `Start date: ${formatOfferDate(input.startDate)}`,
+    ...extra,
     "",
     letter,
     "",
-    "Open this onboarding link to review the offer, create your password, and complete Form I-9:",
+    "Review Offer & Set Up Your Account:",
     url,
     "",
-    "This link expires in 14 days. If you did not expect this email, you can ignore it.",
+    "On that link you will:",
+    "1. Review and sign your offer letter",
+    "2. Create your password and login",
+    "3. Complete your onboarding details",
+    "4. Finish Form I-9 Section 1",
     "",
+    "This onboarding link expires in 14 days. If the button does not open, copy and paste the URL above.",
+    "If you did not expect this email, you can ignore it.",
+    "",
+    "Warmly,",
+    `${input.companyName}`,
     "Blossom Payroll Services",
   ].join("\n");
 }
 
-async function deliverOfferEmail(offer: HireOffer, companyName: string, token: string): Promise<OfferEmailPreview> {
-  const onboardingUrl = canonicalOnboardingUrl(token);
-  const letter = offerLetterText({
+export function offerLetterHtml(input: OfferLetterInput, url: string): string {
+  const company = escapeHtml(input.companyName);
+  const firstName = escapeHtml(input.firstName);
+  const lastName = escapeHtml(input.lastName);
+  const role = escapeHtml(input.role);
+  const department = escapeHtml(input.departmentName);
+  const payRate = escapeHtml(`$${input.payRate.toFixed(2)} per hour`);
+  const schedule = escapeHtml(payScheduleLabel(input.payFrequency));
+  const startDate = escapeHtml(formatOfferDate(input.startDate));
+  const safeUrl = escapeHtml(url);
+  const custom = input.customMessage.trim()
+    ? `<p style="margin:20px 0 0;font-size:15px;line-height:1.6;color:#10233f;">${escapeHtml(input.customMessage.trim()).replace(/\n/g, "<br />")}</p>`
+    : "";
+  const row = (label: string, value: string) => `
+                    <tr>
+                      <td style="padding:10px 0;border-bottom:1px solid #d5e4f6;font-size:13px;color:#5b6d86;width:42%;">${label}</td>
+                      <td style="padding:10px 0;border-bottom:1px solid #d5e4f6;font-size:15px;color:#10233f;font-weight:600;">${value}</td>
+                    </tr>`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+  <body style="margin:0;padding:0;background:#f4f8ff;font-family:Arial,Helvetica,sans-serif;color:#10233f;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f8ff;padding:24px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:24px;overflow:hidden;border:1px solid #d5e4f6;">
+            <tr>
+              <td style="background:#0d3f8f;padding:28px 32px;">
+                <p style="margin:0;font-size:12px;letter-spacing:0.16em;text-transform:uppercase;color:#f4c2d4;">Blossom Payroll</p>
+                <h1 style="margin:8px 0 0;font-size:26px;line-height:1.3;color:#ffffff;font-weight:700;">${company}</h1>
+                <p style="margin:8px 0 0;font-size:15px;color:#d5e4f6;">Offer letter and onboarding</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:32px;">
+                <p style="margin:0 0 12px;font-size:18px;line-height:1.5;color:#0d3f8f;">Hello ${firstName},</p>
+                <p style="margin:0 0 20px;font-size:16px;line-height:1.7;color:#10233f;">
+                  Welcome to ${company}. We are delighted to offer you a place on the team, ${firstName} ${lastName}. Review the details below, then use the button to sign your offer and set up your account.
+                </p>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f8ff;border:1px solid #d5e4f6;border-radius:18px;padding:8px 20px;">
+                  <tr>
+                    <td>
+                      <p style="margin:12px 0 4px;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#e2558a;font-weight:700;">Offer summary</p>
+                      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                        ${row("Company", company)}
+                        ${row("Position / Role", role)}
+                        ${row("Department", department)}
+                        ${row("Compensation / Pay Rate", payRate)}
+                        ${row("Pay Schedule", schedule)}
+                        ${row("Start Date", startDate)}
+                      </table>
+                    </td>
+                  </tr>
+                </table>
+                ${custom}
+                <table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0 8px;">
+                  <tr>
+                    <td style="background:#1a6fe0;border-radius:999px;">
+                      <a href="${safeUrl}" style="display:inline-block;padding:14px 26px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;">Review Offer &amp; Set Up Your Account</a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:20px 0 8px;font-size:15px;font-weight:700;color:#0d3f8f;">What you will complete on that link</p>
+                <ol style="margin:0;padding:0 0 0 20px;font-size:15px;line-height:1.7;color:#10233f;">
+                  <li>Review and sign your offer letter</li>
+                  <li>Create your password and login</li>
+                  <li>Complete your onboarding details</li>
+                  <li>Finish Form I-9 Section 1</li>
+                </ol>
+                <p style="margin:22px 0 0;font-size:14px;line-height:1.6;color:#5b6d86;">
+                  This onboarding link expires in 14 days. If the button does not work, copy and paste this URL into your browser:
+                </p>
+                <p style="margin:8px 0 0;font-size:13px;line-height:1.6;word-break:break-all;">
+                  <a href="${safeUrl}" style="color:#1a6fe0;">${safeUrl}</a>
+                </p>
+                <p style="margin:22px 0 0;font-size:14px;line-height:1.6;color:#5b6d86;">
+                  If you did not expect this email, you can ignore it.
+                </p>
+                <p style="margin:22px 0 0;font-size:15px;line-height:1.6;color:#10233f;">
+                  Warmly,<br />${company}<br />Blossom Payroll Services
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+}
+
+function letterInput(offer: HireOffer, companyName: string): OfferLetterInput {
+  return {
     companyName,
     firstName: offer.firstName,
     lastName: offer.lastName,
@@ -327,10 +464,17 @@ async function deliverOfferEmail(offer: HireOffer, companyName: string, token: s
     payFrequency: offer.payFrequency,
     startDate: offer.startDate,
     customMessage: offer.customMessage,
-  });
-  const subject = `${companyName} offer letter and onboarding link`;
-  const body = emailBody(companyName, offer.firstName, letter, onboardingUrl);
-  const result = await sendMail({ to: offer.email, subject, text: body });
+  };
+}
+
+async function deliverOfferEmail(offer: HireOffer, companyName: string, token: string): Promise<OfferEmailPreview> {
+  const onboardingUrl = canonicalOnboardingUrl(token);
+  const input = letterInput(offer, companyName);
+  const letter = offerLetterText(input);
+  const subject = `Welcome to ${companyName}: your offer letter and onboarding`;
+  const body = emailBody(input, letter, onboardingUrl);
+  const html = offerLetterHtml(input, onboardingUrl);
+  const result = await sendMail({ to: offer.email, subject, text: body, html });
   await sql(
     `update hire_offers
      set email_status = $1, email_subject = $2, email_body = $3, updated_at = now()
@@ -341,6 +485,7 @@ async function deliverOfferEmail(offer: HireOffer, companyName: string, token: s
     to: offer.email,
     subject,
     body,
+    html,
     status: result.status,
     detail: result.detail,
     onboardingUrl,
@@ -456,6 +601,87 @@ export async function createOffer(
     if (candidateId) {
       await sql("update candidates set stage = 'hired', employee_id = $1 where id = $2", [employeeId, candidateId]);
     }
+
+    const offer = await getOffer(companyId, insertedOffer[0].id);
+    if (!offer) throw new HttpError(500, "Could not save the offer.");
+    const emailPreview = await deliverOfferEmail(offer, companyName, token);
+    const refreshed = await getOffer(companyId, offer.id);
+    return { offer: refreshed ?? offer, email: emailPreview };
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new HttpError(409, "That email already has an offer or directory record.");
+    throw error;
+  }
+}
+
+export async function createOfferForExistingEmployee(
+  companyId: number,
+  companyName: string,
+  createdBy: string,
+  employee: {
+    id: number;
+    firstName: string;
+    lastName: string;
+    email: string;
+    role: string;
+    roleId: number | null;
+    departmentId: number;
+    payRate: number;
+    payFrequency: PayFrequency;
+    hireDate: string;
+    phone: string;
+  },
+  customMessage = "",
+): Promise<{ offer: HireOffer; email: OfferEmailPreview }> {
+  const email = emailAddress(employee.email);
+  const existingOffer = await sql<{ id: number }>(
+    "select id from hire_offers where company_id = $1 and lower(email) = $2",
+    [companyId, email],
+  );
+  if (existingOffer[0]) throw new HttpError(409, "That email already has an offer letter.");
+
+  const token = randomToken();
+  try {
+    const existingTasks = await sql<{ id: number }>(
+      "select id from onboarding_tasks where employee_id = $1 limit 1",
+      [employee.id],
+    );
+    if (!existingTasks[0]) await startOnboarding(companyId, employee.id);
+
+    const insertedOffer = await sql<{ id: number }>(
+      `insert into hire_offers
+        (company_id, employee_id, candidate_id, first_name, last_name, email, role, role_id, department_id, pay_rate, pay_frequency, start_date, custom_message, status, token_hash, token_expires_at, created_by)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 'offer_sent', $14, now() + interval '14 days', $15)
+       returning id`,
+      [
+        companyId,
+        employee.id,
+        null,
+        employee.firstName,
+        employee.lastName,
+        email,
+        employee.role,
+        employee.roleId,
+        employee.departmentId,
+        Math.round(employee.payRate * 100) / 100,
+        employee.payFrequency,
+        employee.hireDate,
+        customMessage,
+        hashOnboardingToken(token),
+        createdBy,
+      ],
+    );
+
+    await sql(
+      `insert into employee_onboarding (company_id, employee_id, offer_id, phone, onboarding_status, i9_status)
+       values ($1, $2, $3, $4, 'offer_sent', 'not_started')
+       on conflict (employee_id) do update set
+         offer_id = excluded.offer_id,
+         phone = excluded.phone,
+         onboarding_status = 'offer_sent',
+         i9_status = 'not_started',
+         updated_at = now()`,
+      [companyId, employee.id, insertedOffer[0].id, employee.phone],
+    );
 
     const offer = await getOffer(companyId, insertedOffer[0].id);
     if (!offer) throw new HttpError(500, "Could not save the offer.");
