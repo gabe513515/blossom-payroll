@@ -16,7 +16,9 @@ import {
   stripeCheckoutUserMessage,
   type CheckoutUiMode,
 } from "@/lib/checkout";
+import { parseBillingInterval, unitAmountForInterval } from "@/lib/billing-interval";
 import { planByTier } from "@/lib/plans";
+import { companyHasPosAccess, readPosCompany } from "@/lib/pos-billing";
 import { lookupPromoCode } from "@/lib/promo";
 import { accountKey, rateLimit } from "@/lib/rate-limit";
 import { appOrigin } from "@/lib/session";
@@ -45,6 +47,10 @@ export async function POST(request: Request) {
     if (billing.subscriptionStatus === "active" || billing.subscriptionStatus === "trialing") {
       throw new HttpError(409, "This company already has a subscription. Use Manage billing to change or cancel it.");
     }
+
+    const interval = parseBillingInterval(body.interval);
+    const posCompany = await readPosCompany(owner.companyId);
+    const includePos = body.includePos === true && !companyHasPosAccess(posCompany);
 
     const promo = await lookupPromoCode(body.promoCode);
     if (promo && promo.percentOff >= 100) {
@@ -86,7 +92,8 @@ export async function POST(request: Request) {
     const coupon = promo
       ? await ensurePromoCoupon(stripe, promo.code, promo.percentOff, promo.duration)
       : null;
-    const unitAmount = billing.customMonthlyPriceCents ?? Math.round(plan.monthlyPrice * 100);
+    const monthlyAmount = billing.customMonthlyPriceCents ?? Math.round(plan.monthlyPrice * 100);
+    const unitAmount = unitAmountForInterval(monthlyAmount, interval);
     const origin = appOrigin(request);
     const uiMode = requestedUiMode(body.uiMode, stripePublishableKey() !== "");
     const session = await stripe.checkout.sessions.create(
@@ -100,6 +107,8 @@ export async function POST(request: Request) {
         customPricingNote: billing.customPricingNote,
         coupon,
         uiMode,
+        interval,
+        includePos,
       }),
     );
     if (uiMode === "embedded") {

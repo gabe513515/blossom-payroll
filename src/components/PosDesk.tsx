@@ -15,7 +15,9 @@ import {
 import { api, money } from "@/lib/api";
 import { computeSaleMath, marginPercent, stockTone } from "@/lib/pos-math";
 import { useAccess } from "@/components/AccessProvider";
+import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
 import { PosBinCharts } from "@/components/PosBinCharts";
+import type { BillingInterval } from "@/lib/billing-interval";
 import { Badge, Button, ErrorBanner, Field, Modal, PageHeader, inputClass } from "@/components/ui";
 
 type Tab = "register" | "pnl" | "restock" | "bins";
@@ -131,6 +133,7 @@ export function PosDesk() {
   const [cartOpen, setCartOpen] = useState(false);
   const [receipt, setReceipt] = useState<PosSale | null>(null);
   const [busy, setBusy] = useState("");
+  const [interval, setInterval] = useState<BillingInterval>("month");
   const [termsChecked, setTermsChecked] = useState(false);
   const [pnlPeriod, setPnlPeriod] = useState<"today" | "7d" | "30d" | "all">("today");
   const [pnl, setPnl] = useState<PnlResponse | null>(null);
@@ -278,7 +281,7 @@ export function PosDesk() {
     try {
       const result = await api<{ url?: string; unlocked?: boolean }>("/api/pos/addon", {
         method: "POST",
-        body: JSON.stringify({ uiMode: "hosted" }),
+        body: JSON.stringify({ uiMode: "hosted", interval }),
       });
       if (result.unlocked) {
         setNotice("Blossom POS is unlocked for this company.");
@@ -383,12 +386,18 @@ export function PosDesk() {
         <PageHeader
           eyebrow="Add-on"
           title="Blossom POS + P&L + Daily Restock"
-          description="A $100/month register, live profit and loss, and a daily restock sheet. Cash sales work on day one. Card payouts go to the merchant through Stripe Connect."
+          description="A $100/month or $1,000/year register, live profit and loss, daily restock, and Food Waste Bin Charts. Cash sales work on day one. Card payouts go to the merchant through Stripe Connect."
         />
         <ErrorBanner message={error} />
         <article className="rounded-3xl border border-line bg-white p-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom POS + P&L + Daily Restock — $100/mo</p>
-          <p className="mt-2 font-display text-4xl text-pine-deep">$100<span className="text-base text-muted"> / month</span></p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom POS + P&L + Daily Restock — $100/mo or $1,000/yr</p>
+          <div className="mt-3">
+            <BillingIntervalToggle value={interval} onChange={setInterval} id="pos-desk-interval" />
+          </div>
+          <p className="mt-2 font-display text-4xl text-pine-deep">
+            {interval === "year" ? "$1,000" : "$100"}
+            <span className="text-base text-muted"> {interval === "year" ? "/ year" : "/ month"}</span>
+          </p>
           <p className="mt-3 text-sm leading-6 text-muted">
             Each business is the Merchant of Record. Card processing, KYC, and payouts are provided by Stripe. Complimentary
             and billing-exempt companies can unlock POS immediately.
@@ -396,7 +405,13 @@ export function PosDesk() {
           {access.role === "admin" ? (
             <div className="mt-4">
               <Button className="w-full sm:w-auto" onClick={() => void startAddonCheckout()} disabled={busy !== ""}>
-                {busy === "addon" ? "Opening checkout…" : status.billingExempt ? "Unlock POS for this company" : "Add POS for $100/mo"}
+                {busy === "addon"
+                  ? "Opening checkout…"
+                  : status.billingExempt
+                    ? "Unlock POS for this company"
+                    : interval === "year"
+                      ? "Add POS for $1,000/yr"
+                      : "Add POS for $100/mo"}
               </Button>
             </div>
           ) : (

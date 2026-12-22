@@ -1,6 +1,11 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
+import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
 import { JsonLd } from "@/components/JsonLd";
+import type { BillingInterval } from "@/lib/billing-interval";
 import { OpsBonusCallout } from "@/components/OpsBonusCallout";
 import { PosBillCalculator } from "@/components/PosBillCalculator";
 import { PublicFooter } from "@/components/PublicFooter";
@@ -18,6 +23,8 @@ import { posJsonLd } from "@/lib/seo";
 
 export function PosPublicPage() {
   const totals = planPosTotals();
+  const [interval, setInterval] = useState<BillingInterval>("month");
+  const annual = interval === "year";
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-paper">
@@ -60,7 +67,7 @@ export function PosPublicPage() {
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#ffd0e0]">Add-on for Blossom Payroll</p>
               <h1 className="mt-3 font-display text-4xl leading-tight sm:text-6xl">Blossom POS, profit and loss, and daily restock.</h1>
               <p className="mt-4 max-w-2xl text-base leading-7 text-white/85 sm:text-lg">
-                A $100/month register for companies on a Blossom Payroll plan. Cash sales can be recorded in the register.
+                A $100/month or $1,000/year register for companies on a Blossom Payroll plan. Cash sales can be recorded in the register.
                 Card payments require Stripe setup for that merchant. Food shops can opt in to Bin Charts & Food Waste
                 Control to match hourly prep to completed sales and track waste against profit.
               </p>
@@ -123,22 +130,31 @@ export function PosPublicPage() {
       </section>
 
       <section id="pricing" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
-        <h2 className="font-display text-3xl text-pine-deep">Payroll plans plus the $100 POS add-on</h2>
+        <h2 className="font-display text-3xl text-pine-deep">Payroll plans plus the POS add-on</h2>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-muted">
-          POS is billed monthly on top of Starter, Growth, or Scale. There is no setup fee for the published prices below.
+          Blossom POS is $100/mo or $1,000/yr on top of Starter, Growth, or Scale. Annual billing saves 2 months. There is no setup fee for the published prices below.
+        </p>
+        <div className="mt-4">
+          <BillingIntervalToggle value={interval} onChange={setInterval} id="pos-pricing-interval" />
+        </div>
+        <p className="mt-4 font-display text-3xl text-pine-deep">
+          {annual ? "$1,000" : "$100"}
+          <span className="text-base text-muted"> {annual ? "/ year" : "/ month"} POS add-on</span>
         </p>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           {totals.map((row) => (
             <article key={row.tier} className="rounded-3xl border border-line bg-white p-6">
               <h3 className="font-display text-2xl text-pine-deep">{row.name}</h3>
               <p className="mt-2 font-display text-4xl text-pine-deep">
-                {row.totalLabel}
-                <span className="text-base text-muted"> / month</span>
+                {annual ? row.annualTotalLabel : row.totalLabel}
+                <span className="text-base text-muted"> {annual ? "/ year" : "/ month"}</span>
               </p>
               <p className="mt-3 text-sm text-muted">
-                {row.payrollLabel} payroll + $100 POS
+                {annual
+                  ? `${row.annualPayrollLabel} payroll + $1,000 POS`
+                  : `${row.payrollLabel} payroll + $100 POS`}
               </p>
-              <Link href={`/signup?plan=${row.tier}`} className="mt-6 inline-flex min-h-12 items-center rounded-full bg-pine px-5 text-sm font-semibold text-white">
+              <Link href={`/signup?plan=${row.tier}&interval=${interval}`} className="mt-6 inline-flex min-h-12 items-center rounded-full bg-pine px-5 text-sm font-semibold text-white">
                 Choose {row.name}
               </Link>
             </article>

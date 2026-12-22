@@ -9,7 +9,10 @@ import {
 } from "@/lib/billing";
 import { planByTier } from "@/lib/plans";
 import {
+  checkoutIncludesPos,
+  checkoutIntervalFromMetadata,
   checkoutSessionPaymentComplete,
+  fulfillBundledPosAddon,
   unlockComplimentaryCheckoutPromo,
 } from "@/lib/checkout";
 import { companyIdForPosSubscription, savePosSubscription, unlockPosAddon } from "@/lib/pos-billing";
@@ -31,6 +34,7 @@ async function persistSubscription(
   planTier: string | null,
 ) {
   const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  const interval = checkoutIntervalFromMetadata(subscription.metadata);
   if (subscription.metadata.addon === "pos") {
     const metadataCompany = Number(subscription.metadata.companyId);
     await savePosSubscription({
@@ -40,6 +44,7 @@ async function persistSubscription(
         (await companyIdForPosSubscription(subscription.id)),
       subscriptionId: subscription.id,
       status: subscription.status,
+      billingInterval: interval,
     });
     return;
   }
@@ -57,7 +62,20 @@ async function persistSubscription(
     planTier: tier && planByTier(tier) ? tier : null,
     status: subscription.status,
     periodEnd: subscriptionPeriodEnd(subscription),
+    billingInterval: interval,
   });
+  if (checkoutIncludesPos(subscription.metadata) && resolvedCompany) {
+    await savePosSubscription({
+      companyId: resolvedCompany,
+      subscriptionId: subscription.id,
+      status: subscription.status,
+      billingInterval: persistPosInterval(subscription.metadata),
+    });
+  }
+}
+
+function persistPosInterval(metadata: Stripe.Metadata | null | undefined): string {
+  return metadata?.pos_interval || metadata?.interval || "month";
 }
 
 async function fulfillPosCardSale(stripe: Stripe, session: Stripe.Checkout.Session, accountId: string | null) {
@@ -124,6 +142,7 @@ export async function POST(request: Request) {
                 companyId: resolvedCompany,
                 subscriptionId,
                 status: "active",
+                billingInterval: persistPosInterval(session.metadata),
               });
             } else {
               await persistSubscription(
@@ -143,6 +162,15 @@ export async function POST(request: Request) {
             if (session.metadata?.addon === "pos" && session.payment_status === "no_payment_required") {
               await unlockPosAddon(resolvedCompany, "Complimentary POS access");
             }
+            if (checkoutIncludesPos(session.metadata)) {
+              await fulfillBundledPosAddon({
+                companyId: resolvedCompany,
+                subscriptionId,
+                status: "active",
+                metadata: session.metadata,
+                paymentStatus: session.payment_status,
+              });
+            }
           }
         }
       }
@@ -154,6 +182,8 @@ export async function POST(request: Request) {
       event.type === "customer.subscription.deleted"
     ) {
       const subscription = event.data.object as Stripe.Subscription;
+      const status = event.type === "customer.subscription.deleted" ? "canceled" : subscription.status;
+      const interval = checkoutIntervalFromMetadata(subscription.metadata);
       if (subscription.metadata.addon === "pos") {
         const companyId = Number(subscription.metadata.companyId);
         await savePosSubscription({
@@ -161,21 +191,32 @@ export async function POST(request: Request) {
             (Number.isInteger(companyId) && companyId > 0 ? companyId : null) ??
             (await companyIdForPosSubscription(subscription.id)),
           subscriptionId: subscription.id,
-          status: event.type === "customer.subscription.deleted" ? "canceled" : subscription.status,
+          status,
+          billingInterval: interval,
         });
       } else {
         const customerId = stripeId(subscription.customer);
         const companyId = Number(subscription.metadata.companyId);
+        const resolvedCompany =
+          (Number.isInteger(companyId) && companyId > 0 ? companyId : null) ??
+          (customerId ? await companyIdForCustomer(customerId) : null);
         await saveSubscription({
-          companyId:
-            (Number.isInteger(companyId) && companyId > 0 ? companyId : null) ??
-            (customerId ? await companyIdForCustomer(customerId) : null),
+          companyId: resolvedCompany,
           customerId,
           subscriptionId: subscription.id,
           planTier: subscription.metadata.planTier ?? null,
-          status: event.type === "customer.subscription.deleted" ? "canceled" : subscription.status,
+          status,
           periodEnd: subscriptionPeriodEnd(subscription),
+          billingInterval: interval,
         });
+        if (checkoutIncludesPos(subscription.metadata) || (await companyIdForPosSubscription(subscription.id))) {
+          await savePosSubscription({
+            companyId: resolvedCompany ?? (await companyIdForPosSubscription(subscription.id)),
+            subscriptionId: subscription.id,
+            status,
+            billingInterval: persistPosInterval(subscription.metadata),
+          });
+        }
       }
     }
 

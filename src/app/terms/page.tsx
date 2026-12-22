@@ -110,8 +110,8 @@ export default function TermsPage() {
 
           <h2 className="font-display text-2xl text-pine-deep">Billing, auto-renewal, and cancellation</h2>
           <p>
-            Paid payroll plans and the $100/month Blossom POS add-on are billed monthly on the web through Stripe. There
-            are no hidden setup fees. Monthly subscriptions renew automatically each billing cycle until canceled via
+            Paid payroll plans and the Blossom POS add-on ($100/month or $1,000/year) are billed monthly or annually on the web through Stripe. There
+            are no hidden setup fees. Subscriptions renew automatically each billing cycle until canceled via
             Billing → Manage billing or by contacting support at 432-994-5563 or gabeespinoza66@gmail.com. Cancel before
             the next renewal date to avoid the next month&apos;s charge. Access continues through the paid period unless
             access is revoked for a terms violation. Native app stores are not used for B2B subscription checkout.

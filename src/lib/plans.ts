@@ -5,6 +5,7 @@ export type Plan = {
   name: string;
   employeeLimit: number | null;
   monthlyPrice: number;
+  annualPrice: number;
   summary: string;
 };
 
@@ -14,6 +15,7 @@ export const PLANS: Plan[] = [
     name: "Starter",
     employeeLimit: 15,
     monthlyPrice: 49,
+    annualPrice: 490,
     summary: "Scheduling, timesheets, payroll, pay stubs, and HR.",
   },
   {
@@ -21,6 +23,7 @@ export const PLANS: Plan[] = [
     name: "Growth",
     employeeLimit: 50,
     monthlyPrice: 99,
+    annualPrice: 990,
     summary: "The full employer payroll service for a growing team.",
   },
   {
@@ -28,6 +31,7 @@ export const PLANS: Plan[] = [
     name: "Scale",
     employeeLimit: null,
     monthlyPrice: 199,
+    annualPrice: 1990,
     summary: "The full employer payroll service with no staff cap.",
   },
 ];
@@ -51,5 +55,9 @@ export function launchPrice(monthlyPrice: number): number {
 }
 
 export function formatPlanPrice(monthlyPrice: number): string {
-  return `$${Number.isInteger(monthlyPrice) ? monthlyPrice.toFixed(0) : monthlyPrice.toFixed(2)}`;
+  const fractionDigits = Number.isInteger(monthlyPrice) ? 0 : 2;
+  return `$${monthlyPrice.toLocaleString("en-US", {
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  })}`;
 }

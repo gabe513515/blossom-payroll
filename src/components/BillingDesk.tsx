@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, money } from "@/lib/api";
+import { parseBillingInterval, type BillingInterval } from "@/lib/billing-interval";
+import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
 import { Badge, Button, ErrorBanner, PageHeader } from "@/components/ui";
 
 type Plan = {
@@ -10,6 +12,7 @@ type Plan = {
   name: string;
   employeeLimit: number | null;
   monthlyPrice: number;
+  annualPrice: number;
   launchPrice: number;
   summary: string;
 };
@@ -29,13 +32,16 @@ type BillingState = {
     currentPeriodEnd: string | null;
     canManage: boolean;
     paidAccess?: boolean;
+    billingInterval?: BillingInterval;
   };
   posAddon?: {
     name: string;
     monthlyPrice: number;
+    annualPrice: number;
     active: boolean;
     billingExempt: boolean;
     subscriptionId: string | null;
+    billingInterval?: BillingInterval;
   };
 };
 
@@ -123,6 +129,8 @@ export function BillingDesk() {
   const [appliedPromo, setAppliedPromo] = useState<AppliedPromo | null>(null);
   const [embeddedOpen, setEmbeddedOpen] = useState(false);
   const [hostedFallbackPlan, setHostedFallbackPlan] = useState<Plan["tier"] | "">("");
+  const [interval, setInterval] = useState<BillingInterval>("month");
+  const [includePos, setIncludePos] = useState(false);
   const embeddedCheckout = useRef<EmbeddedCheckoutHandle | null>(null);
   const errorRef = useRef<HTMLDivElement | null>(null);
   const promoErrorRef = useRef<HTMLParagraphElement | null>(null);
@@ -147,6 +155,10 @@ export function BillingDesk() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    setInterval(parseBillingInterval(params.get("interval")));
+    if (params.get("bundle") === "pos") {
+      setIncludePos(true);
+    }
     if (params.get("checkout") === "cancel") {
       setNotice("Checkout was canceled. No payment was taken. Payroll stays locked until payment succeeds.");
     }
@@ -178,6 +190,14 @@ export function BillingDesk() {
     if (promoError) promoErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [promoError]);
 
+  useEffect(() => {
+    if (!billing) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("bundle") !== "pos") return;
+    const target = billing.subscription.paidAccess ? "pos-addon" : "pos-bundle";
+    document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [billing]);
+
   async function openUnlockedWorkspace(promoCodeUsed?: string) {
     setNotice(
       promoCodeUsed
@@ -196,6 +216,8 @@ export function BillingDesk() {
         planTier,
         promoCode: checkoutPromoCode(),
         uiMode: "hosted",
+        interval,
+        includePos,
       }),
     });
     if (result.unlocked) {
@@ -222,6 +244,8 @@ export function BillingDesk() {
           planTier,
           promoCode: checkoutPromoCode(),
           uiMode: "embedded",
+          interval,
+          includePos,
         }),
       });
       if (result.unlocked) {
@@ -259,7 +283,7 @@ export function BillingDesk() {
     try {
       const result = await api<CheckoutStart>("/api/pos/addon", {
         method: "POST",
-        body: JSON.stringify({ uiMode: "hosted", promoCode: checkoutPromoCode() }),
+        body: JSON.stringify({ uiMode: "hosted", promoCode: checkoutPromoCode(), interval }),
       });
       if (result.unlocked) {
         setNotice("Blossom POS is unlocked for this company.");
@@ -348,7 +372,7 @@ export function BillingDesk() {
       </div>
       <section
         id="billing-promo-code"
-        className="sticky top-[5.75rem] z-20 mb-5 rounded-3xl border-2 border-pine bg-white p-4 shadow-sm sm:p-5 lg:top-4"
+        className="mb-5 rounded-3xl border-2 border-pine bg-white p-4 shadow-sm sm:p-5"
       >
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Promo code</p>
         <h2 className="mt-1 font-display text-2xl text-pine-deep">Have a promo code?</h2>
@@ -406,7 +430,7 @@ export function BillingDesk() {
         ) : null}
       </section>
       <p className="mb-4 rounded-2xl border border-line bg-white px-4 py-3 text-sm leading-6 text-muted">
-        Plans renew monthly until canceled anytime from Billing → Manage billing or by contacting 432-994-5563.
+        Plans renew monthly or annually until canceled anytime from Billing → Manage billing or by contacting 432-994-5563. Annual billing is 10× the monthly price and saves 2 months.
       </p>
       {notice ? (
         <p
@@ -448,7 +472,10 @@ export function BillingDesk() {
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">
             {billing.customMonthlyPrice === 0 ? "Complimentary access" : "Custom pricing"}
           </p>
-          <h2 className="mt-2 font-display text-3xl text-pine-deep">{money(billing.customMonthlyPrice)} / month</h2>
+          <h2 className="mt-2 font-display text-3xl text-pine-deep">
+            {money(interval === "year" ? billing.customMonthlyPrice * 10 : billing.customMonthlyPrice)}
+            {interval === "year" ? " / year" : " / month"}
+          </h2>
           <p className="mt-2 text-sm leading-6 text-muted">
             {billing.customMonthlyPrice === 0
               ? "This company is unlocked with a complimentary promo code. Payroll stays open with no card charge."
@@ -462,7 +489,9 @@ export function BillingDesk() {
           <h2 className="font-display text-2xl text-pine-deep">Current subscription</h2>
           <p className="mt-2 text-sm leading-6 text-muted">
             {billing.subscription.planTier
-              ? `${billing.subscription.planTier} · ${billing.subscription.status || "pending"}`
+              ? `${billing.subscription.planTier} · ${billing.subscription.status || "pending"}${
+                  billing.subscription.billingInterval === "year" ? " · annual" : billing.subscription.billingInterval ? " · monthly" : ""
+                }`
               : "No paid plan is on file yet."}
             {billing.subscription.currentPeriodEnd
               ? ` · renews ${new Date(billing.subscription.currentPeriodEnd).toLocaleDateString("en-US")}`
@@ -478,18 +507,42 @@ export function BillingDesk() {
           ) : null}
         </section>
       ) : null}
+      <div className="mb-5">
+        <BillingIntervalToggle value={interval} onChange={setInterval} id="billing-interval" />
+      </div>
+      {billing && !billing.subscription.paidAccess && !billing.posAddon?.active ? (
+        <section id="pos-bundle" className="mb-5 scroll-mt-28 rounded-3xl border-2 border-pine bg-white p-4 sm:p-5">
+          <label className="flex cursor-pointer flex-col gap-3 sm:flex-row sm:items-start">
+            <input
+              type="checkbox"
+              className="mt-1 h-5 w-5 shrink-0 accent-pine"
+              checked={includePos}
+              onChange={(event) => setIncludePos(event.target.checked)}
+            />
+            <span className="min-w-0">
+              <span className="block font-display text-2xl text-pine-deep">
+                Add Blossom POS + Food Waste Bin Charts (+$100/mo or +$1,000/yr)
+              </span>
+              <span className="mt-2 block text-sm leading-6 text-muted">
+                Instant P&amp;L, Daily Restock, and Food Waste Bin Charts that pay for themselves by cutting over-prepping.
+                One checkout unlocks payroll and POS together.
+              </span>
+            </span>
+          </label>
+        </section>
+      ) : null}
       {billing?.posAddon ? (
-        <section className="mb-5 rounded-3xl border border-line bg-white p-5">
+        <section id="pos-addon" className="mb-5 scroll-mt-28 rounded-3xl border border-line bg-white p-5">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Add-on</p>
-          <h2 className="mt-2 font-display text-2xl text-pine-deep">Blossom POS + P&L + Daily Restock — $100/mo</h2>
+          <h2 className="mt-2 font-display text-2xl text-pine-deep">Blossom POS + P&L + Daily Restock — $100/mo or $1,000/yr</h2>
           <p className="mt-2 text-sm leading-6 text-muted">
             Touch-friendly register, live profit and loss, and a daily restock sheet. Each business is the Merchant of
             Record. Card payouts go to the merchant through Stripe Connect. Cash POS works on day one.
             {billing.posAddon.billingExempt ? " This company is billing-exempt, so POS can be unlocked with no card charge." : ""}
           </p>
           <p className="mt-2 font-display text-3xl text-pine-deep">
-            {money(billing.posAddon.monthlyPrice)}
-            <span className="text-base text-muted"> / month</span>
+            {money(interval === "year" ? billing.posAddon.annualPrice : billing.posAddon.monthlyPrice)}
+            <span className="text-base text-muted"> {interval === "year" ? "/ year" : "/ month"}</span>
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {billing.posAddon.active ? (
@@ -498,7 +551,13 @@ export function BillingDesk() {
               </Link>
             ) : (
               <Button onClick={() => void startPosAddon()} disabled={busy !== ""}>
-                {busy === "pos" ? "Opening checkout…" : billing.posAddon.billingExempt ? "Unlock POS" : "Add POS for $100/mo"}
+                {busy === "pos"
+                  ? "Opening checkout…"
+                  : billing.posAddon.billingExempt
+                    ? "Unlock POS"
+                    : interval === "year"
+                      ? "Add POS for $1,000/yr"
+                      : "Add POS for $100/mo"}
               </Button>
             )}
           </div>
@@ -508,18 +567,23 @@ export function BillingDesk() {
         {(billing?.plans ?? []).map((plan) => {
           const current = billing?.subscription.planTier === plan.tier && billing.subscription.status === "active";
           const custom = billing?.customMonthlyPrice != null;
-          const shownPrice = custom ? billing.customMonthlyPrice : plan.monthlyPrice;
+          const monthlyShown = custom ? billing.customMonthlyPrice : plan.monthlyPrice;
+          const shownPrice = interval === "year" ? (monthlyShown ?? plan.monthlyPrice) * 10 : monthlyShown;
           return (
             <article key={plan.tier} className="rounded-3xl border border-line bg-white p-5">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">{plan.name}</p>
               <p className="mt-2 font-display text-4xl text-pine-deep">
                 {money(shownPrice ?? plan.monthlyPrice)}
-                <span className="text-base text-muted"> / month</span>
+                <span className="text-base text-muted"> {interval === "year" ? "/ year" : "/ month"}</span>
               </p>
               {custom ? (
-                <p className="mt-1 text-sm text-muted">Custom company price. Standard {plan.name} price is {money(plan.monthlyPrice)} / month.</p>
+                <p className="mt-1 text-sm text-muted">
+                  Custom company price. Standard {plan.name} price is {money(plan.monthlyPrice)} / month or {money(plan.annualPrice)} / year.
+                </p>
               ) : (
-                <p className="mt-1 text-sm text-muted">Published monthly price.</p>
+                <p className="mt-1 text-sm text-muted">
+                  {money(plan.monthlyPrice)}/mo or {money(plan.annualPrice)}/yr. Annual billing saves 2 months.
+                </p>
               )}
               <p className="mt-3 text-sm leading-6 text-muted">
                 {plan.employeeLimit == null ? "Unlimited employees." : `Up to ${plan.employeeLimit} employees.`} {plan.summary}

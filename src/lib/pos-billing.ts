@@ -1,10 +1,12 @@
 import { randomBytes } from "node:crypto";
 import Stripe from "stripe";
+import { persistableInterval, posAddonAmountCents, type BillingInterval } from "./billing-interval";
 import { SAAS_BUSINESS_TAX_CODE, type CheckoutUiMode } from "./checkout";
 import { sql } from "./db";
 import { HttpError } from "./validate";
 
 export const POS_ADDON_PRICE_CENTS = 10000;
+export const POS_ADDON_ANNUAL_PRICE_CENTS = 100000;
 export const POS_ADDON_NAME = "Blossom POS + P&L + Daily Restock";
 
 export type PosCompanyBilling = {
@@ -16,6 +18,7 @@ export type PosCompanyBilling = {
   posTaxRateBps: number;
   posTermsAcceptedAt: string | null;
   billingExempt: boolean;
+  posBillingInterval: BillingInterval;
 };
 
 function asBool(value: boolean | number | null | undefined): boolean {
@@ -32,10 +35,11 @@ export async function readPosCompany(companyId: number): Promise<PosCompanyBilli
     pos_tax_rate_bps: number | string | null;
     pos_terms_accepted_at: string | null;
     billing_exempt: boolean | number | null;
+    pos_billing_interval: string | null;
   }>(
     `select pos_addon_active, pos_stripe_subscription_id, pos_stripe_account_id,
             pos_stripe_charges_enabled, pos_stripe_payouts_enabled, pos_tax_rate_bps,
-            pos_terms_accepted_at::text as pos_terms_accepted_at, billing_exempt
+            pos_terms_accepted_at::text as pos_terms_accepted_at, billing_exempt, pos_billing_interval
      from companies where id = $1`,
     [companyId],
   );
@@ -49,6 +53,7 @@ export async function readPosCompany(companyId: number): Promise<PosCompanyBilli
     posTaxRateBps: Number(row?.pos_tax_rate_bps ?? 825) || 825,
     posTermsAcceptedAt: row?.pos_terms_accepted_at ?? null,
     billingExempt: asBool(row?.billing_exempt),
+    posBillingInterval: persistableInterval(row?.pos_billing_interval),
   };
 }
 
@@ -70,24 +75,28 @@ export async function savePosSubscription(input: {
   companyId?: number | null;
   subscriptionId: string | null;
   status: string | null;
+  billingInterval?: string | null;
 }): Promise<void> {
   const active = (input.status ?? "").toLowerCase() === "active" || (input.status ?? "").toLowerCase() === "trialing";
+  const interval = input.billingInterval ? persistableInterval(input.billingInterval) : null;
   if (input.companyId) {
     await sql(
       `update companies
        set pos_stripe_subscription_id = coalesce($2, pos_stripe_subscription_id),
-           pos_addon_active = $3
+           pos_addon_active = $3,
+           pos_billing_interval = coalesce($4, pos_billing_interval)
        where id = $1`,
-      [input.companyId, input.subscriptionId, active],
+      [input.companyId, input.subscriptionId, active, interval],
     );
     return;
   }
   if (!input.subscriptionId) return;
   await sql(
     `update companies
-     set pos_addon_active = $2
+     set pos_addon_active = $2,
+         pos_billing_interval = coalesce($3, pos_billing_interval)
      where pos_stripe_subscription_id = $1`,
-    [input.subscriptionId, active],
+    [input.subscriptionId, active, interval],
   );
 }
 
@@ -121,8 +130,12 @@ export function posAddonCheckoutParams(input: {
   companyId: number;
   uiMode: CheckoutUiMode;
   coupon?: string | null;
+  interval?: BillingInterval;
 }): Stripe.Checkout.SessionCreateParams {
   const embedded = input.uiMode === "embedded";
+  const interval = persistableInterval(input.interval);
+  const unitAmount = posAddonAmountCents(interval);
+  const priceLabel = interval === "year" ? "$1,000/yr" : "$100/mo";
   const successPath = `${input.origin}/pos?addon=success&session_id={CHECKOUT_SESSION_ID}`;
   return {
     mode: "subscription",
@@ -142,11 +155,11 @@ export function posAddonCheckoutParams(input: {
         quantity: 1,
         price_data: {
           currency: "usd",
-          unit_amount: POS_ADDON_PRICE_CENTS,
-          recurring: { interval: "month" },
+          unit_amount: unitAmount,
+          recurring: { interval },
           product_data: {
-            name: `${POS_ADDON_NAME} — $100/mo`,
-            description: "Point of sale, profit and loss, and daily inventory restock for this company.",
+            name: `${POS_ADDON_NAME} — ${priceLabel}`,
+            description: "Point of sale, profit and loss, daily inventory restock, and Food Waste Bin Charts for this company.",
             tax_code: SAAS_BUSINESS_TAX_CODE,
           },
         },
@@ -155,11 +168,15 @@ export function posAddonCheckoutParams(input: {
     metadata: {
       companyId: String(input.companyId),
       addon: "pos",
+      interval,
+      pos_interval: interval,
     },
     subscription_data: {
       metadata: {
         companyId: String(input.companyId),
         addon: "pos",
+        interval,
+        pos_interval: interval,
       },
     },
     ...(input.coupon ? { discounts: [{ coupon: input.coupon }] } : { allow_promotion_codes: true }),

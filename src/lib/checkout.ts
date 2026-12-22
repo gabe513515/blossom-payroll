@@ -8,7 +8,14 @@ import {
   stripePromoCouponId,
   subscriptionPeriodEnd,
 } from "./billing";
+import {
+  parseBillingInterval,
+  persistableInterval,
+  posAddonAmountCents,
+  type BillingInterval,
+} from "./billing-interval";
 import { planByTier, type Plan } from "./plans";
+import { POS_ADDON_NAME, savePosSubscription, unlockPosAddon } from "./pos-billing";
 import { lookupPromoCode } from "./promo";
 import { HttpError } from "./validate";
 
@@ -27,6 +34,8 @@ export type CheckoutSessionInput = {
   customPricingNote: string;
   coupon: string | null;
   uiMode: CheckoutUiMode;
+  interval?: BillingInterval;
+  includePos?: boolean;
 };
 
 export function checkoutIntegrationIdentifier(): string {
@@ -41,7 +50,60 @@ export function checkoutSessionCreateParams(
   input: CheckoutSessionInput,
 ): Stripe.Checkout.SessionCreateParams {
   const embedded = input.uiMode === "embedded";
+  const interval = persistableInterval(input.interval);
+  const includePos = Boolean(input.includePos);
   const successPath = `${input.origin}/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}`;
+  const payrollPriceLabel =
+    interval === "year"
+      ? `$${(input.unitAmount / 100).toFixed(input.unitAmount % 100 === 0 ? 0 : 2)}/yr`
+      : `$${(input.unitAmount / 100).toFixed(input.unitAmount % 100 === 0 ? 0 : 2)}/mo`;
+  const posAmount = posAddonAmountCents(interval);
+  const posPriceLabel = interval === "year" ? "$1,000/yr" : "$100/mo";
+  const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [
+    {
+      quantity: 1,
+      price_data: {
+        currency: "usd",
+        unit_amount: input.unitAmount,
+        recurring: { interval },
+        product_data: {
+          name: input.customPrice
+            ? `Blossom Payroll ${input.plan.name} custom price — ${payrollPriceLabel}`
+            : `Blossom Payroll ${input.plan.name} — ${payrollPriceLabel}`,
+          description: input.customPrice
+            ? input.customPricingNote ||
+              (interval === "year"
+                ? "Custom annual price set by Blossom Payroll."
+                : "Custom monthly price set by Blossom Payroll.")
+            : input.plan.summary,
+          tax_code: SAAS_BUSINESS_TAX_CODE,
+        },
+      },
+    },
+  ];
+  if (includePos) {
+    lineItems.push({
+      quantity: 1,
+      price_data: {
+        currency: "usd",
+        unit_amount: posAmount,
+        recurring: { interval },
+        product_data: {
+          name: `${POS_ADDON_NAME} + Food Waste Bin Charts — ${posPriceLabel}`,
+          description:
+            "Point of sale, live profit and loss, daily restock, and Food Waste Bin Charts that pay for themselves by cutting over-prepping.",
+          tax_code: SAAS_BUSINESS_TAX_CODE,
+        },
+      },
+    });
+  }
+  const metadata = {
+    companyId: String(input.companyId),
+    planTier: input.plan.tier,
+    interval,
+    include_pos: includePos ? "true" : "false",
+    ...(includePos ? { pos_interval: interval } : {}),
+  };
   return {
     mode: "subscription",
     customer: input.customerId,
@@ -58,37 +120,41 @@ export function checkoutSessionCreateParams(
           success_url: successPath,
           cancel_url: `${input.origin}/billing?checkout=cancel`,
         }),
-    line_items: [
-      {
-        quantity: 1,
-        price_data: {
-          currency: "usd",
-          unit_amount: input.unitAmount,
-          recurring: { interval: "month" },
-          product_data: {
-            name: input.customPrice
-              ? `Blossom Payroll ${input.plan.name} custom price`
-              : `Blossom Payroll ${input.plan.name}`,
-            description: input.customPrice
-              ? input.customPricingNote || "Custom monthly price set by Blossom Payroll."
-              : input.plan.summary,
-            tax_code: SAAS_BUSINESS_TAX_CODE,
-          },
-        },
-      },
-    ],
-    metadata: {
-      companyId: String(input.companyId),
-      planTier: input.plan.tier,
-    },
+    line_items: lineItems,
+    metadata,
     subscription_data: {
-      metadata: {
-        companyId: String(input.companyId),
-        planTier: input.plan.tier,
-      },
+      metadata,
     },
     ...(input.coupon ? { discounts: [{ coupon: input.coupon }] } : { allow_promotion_codes: true }),
   };
+}
+
+export function checkoutIncludesPos(metadata: Stripe.Metadata | null | undefined): boolean {
+  return metadata?.include_pos === "true" || metadata?.includePos === "true";
+}
+
+export function checkoutIntervalFromMetadata(metadata: Stripe.Metadata | null | undefined): BillingInterval {
+  return parseBillingInterval(metadata?.interval ?? metadata?.pos_interval);
+}
+
+export async function fulfillBundledPosAddon(input: {
+  companyId: number;
+  subscriptionId: string | null;
+  status: string | null;
+  metadata?: Stripe.Metadata | null;
+  paymentStatus?: string | null;
+}): Promise<void> {
+  if (!checkoutIncludesPos(input.metadata) && input.metadata?.addon !== "pos") return;
+  const interval = persistableInterval(input.metadata?.pos_interval ?? input.metadata?.interval);
+  await savePosSubscription({
+    companyId: input.companyId,
+    subscriptionId: input.subscriptionId,
+    status: input.status ?? "active",
+    billingInterval: interval,
+  });
+  if (input.paymentStatus === "no_payment_required") {
+    await unlockPosAddon(input.companyId, "Complimentary POS access");
+  }
 }
 
 export function isStripeError(error: unknown): error is Stripe.errors.StripeError {
@@ -223,6 +289,12 @@ export async function fulfillPaidCheckoutSession(input: {
     const subscriptionId = stripeId(session.subscription);
     if (subscriptionId) {
       const subscription = await input.stripe.subscriptions.retrieve(subscriptionId);
+      const paidStatus =
+        session.payment_status === "no_payment_required" &&
+        subscription.status !== "active" &&
+        subscription.status !== "trialing"
+          ? "active"
+          : subscription.status;
       await saveSubscription({
         companyId: input.companyId,
         customerId: stripeId(session.customer) ?? stripeId(subscription.customer),
@@ -231,13 +303,16 @@ export async function fulfillPaidCheckoutSession(input: {
           session.metadata?.planTier && planByTier(session.metadata.planTier)
             ? session.metadata.planTier
             : subscription.metadata.planTier,
-        status:
-          session.payment_status === "no_payment_required" &&
-          subscription.status !== "active" &&
-          subscription.status !== "trialing"
-            ? "active"
-            : subscription.status,
+        status: paidStatus,
         periodEnd: subscriptionPeriodEnd(subscription),
+        billingInterval: checkoutIntervalFromMetadata(session.metadata ?? subscription.metadata),
+      });
+      await fulfillBundledPosAddon({
+        companyId: input.companyId,
+        subscriptionId: subscription.id,
+        status: paidStatus,
+        metadata: { ...(subscription.metadata ?? {}), ...(session.metadata ?? {}) },
+        paymentStatus: session.payment_status,
       });
       await unlockComplimentaryCheckoutPromo({
         stripe: input.stripe,
@@ -253,6 +328,13 @@ export async function fulfillPaidCheckoutSession(input: {
         };
       }
     } else if (session.payment_status === "no_payment_required") {
+      await fulfillBundledPosAddon({
+        companyId: input.companyId,
+        subscriptionId: stripeId(session.subscription),
+        status: "active",
+        metadata: session.metadata,
+        paymentStatus: session.payment_status,
+      });
       await unlockComplimentaryCheckoutPromo({
         stripe: input.stripe,
         session,

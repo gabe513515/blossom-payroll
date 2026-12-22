@@ -14,7 +14,7 @@ export const LANDING_FAQS = [
   },
   {
     q: "Are there setup fees or a long-term contract?",
-    a: "No. Plans are billed monthly, with no setup fee and no long-term contract.",
+    a: "No. Plans can be billed monthly or annually, with no setup fee and no long-term contract. Annual billing is 10 times the monthly price and saves 2 months.",
   },
   {
     q: "Can employees clock in from a phone?",
@@ -22,7 +22,7 @@ export const LANDING_FAQS = [
   },
   {
     q: "Is there a point of sale add-on?",
-    a: "Yes. Blossom POS is a $100/month add-on for companies on a Blossom Payroll plan. Cash sales can be recorded in the register. Card payments require Stripe setup for that merchant. Food shops can optionally turn on Bin Charts & Food Waste Control.",
+    a: "Yes. Blossom POS is a $100/month or $1,000/year add-on for companies on a Blossom Payroll plan. Cash sales can be recorded in the register. Card payments require Stripe setup for that merchant. Food shops can optionally turn on Bin Charts & Food Waste Control.",
   },
   {
     q: "Is the Operations Templates Library included?",
