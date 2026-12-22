@@ -53,6 +53,9 @@ export type Employee = {
   bankAccount?: string;
   bankAccountType?: "checking" | "savings";
   bankAccountLast4?: string;
+  onboardingStatus?: "offer_sent" | "offer_accepted" | "in_progress" | "pending_verification" | "verified";
+  i9Status?: "not_started" | "section_1_complete" | "verified";
+  offerId?: number | null;
 };
 
 export type Shift = {

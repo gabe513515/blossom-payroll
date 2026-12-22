@@ -6,7 +6,19 @@ import { Plus, Search } from "lucide-react";
 import { api, money } from "@/lib/api";
 import { payFrequencyLabel } from "@/lib/pay-schedule";
 import type { AccessLevel, Department, Employee, EmployeeStatus, JobRole, PayFrequency } from "@/lib/types";
-import { canRunPayroll, useAccess } from "@/components/AccessProvider";
+import { canManageHiring, canRunPayroll, useAccess } from "@/components/AccessProvider";
+import {
+  emptyOfferDraft,
+  i9Label,
+  OfferEmailModal,
+  OfferFormModal,
+  onboardingLabel,
+  resendOffer,
+  sendOffer,
+  statusTone,
+  type OfferDraft,
+  type OfferEmailResult,
+} from "@/components/OfferDesk";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
 type Draft = {
@@ -89,6 +101,13 @@ function ManagerRoster() {
               {employee.role} · {employee.departmentName}
             </p>
             <p className="mt-2 text-sm">{employee.appRole === "manager" ? "Manager" : "Employee"}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Badge tone={statusTone(employee.onboardingStatus)}>{onboardingLabel(employee.onboardingStatus)}</Badge>
+              <Badge tone={statusTone(employee.i9Status)}>I-9 {i9Label(employee.i9Status)}</Badge>
+            </div>
+            <Link href={`/directory/${employee.id}`} className="mt-3 inline-flex min-h-11 items-center text-sm text-pine">
+              Review verification
+            </Link>
           </article>
         ))}
       </div>
@@ -97,6 +116,7 @@ function ManagerRoster() {
 }
 
 function DirectoryDesk() {
+  const access = useAccess();
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [roles, setRoles] = useState<JobRole[]>([]);
@@ -107,6 +127,9 @@ function DirectoryDesk() {
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
+  const [offerDraft, setOfferDraft] = useState<OfferDraft | null>(null);
+  const [emailResult, setEmailResult] = useState<OfferEmailResult | null>(null);
+  const [savingOffer, setSavingOffer] = useState(false);
 
   async function load() {
     try {
@@ -172,6 +195,18 @@ function DirectoryDesk() {
             <Link href="/company" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm">
               Manage roles
             </Link>
+            {canManageHiring(access) ? (
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  setOfferDraft(
+                    emptyOfferDraft(roles[0], departments[0]?.id ?? 1, new Date().toISOString().slice(0, 10), paySchedule),
+                  )
+                }
+              >
+                Send offer
+              </Button>
+            ) : null}
             <Button onClick={() => setDraft(blank(roles[0], departments[0]?.id ?? 1, paySchedule))}>
               <Plus size={16} />
               Add employee
@@ -224,7 +259,11 @@ function DirectoryDesk() {
                   {employee.role} · {employee.departmentName}
                 </p>
               </div>
-              <StatusBadge status={employee.status} />
+              <div className="flex flex-col items-end gap-2">
+                <StatusBadge status={employee.status} />
+                <Badge tone={statusTone(employee.onboardingStatus)}>{onboardingLabel(employee.onboardingStatus)}</Badge>
+                <Badge tone={statusTone(employee.i9Status)}>I-9 {i9Label(employee.i9Status)}</Badge>
+              </div>
             </div>
             <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
               <div>
@@ -260,6 +299,19 @@ function DirectoryDesk() {
               <Link href={`/directory/${employee.id}`} className="inline-flex min-h-11 items-center rounded-full bg-pine px-4 text-sm text-white">
                 View record
               </Link>
+              {employee.offerId ? (
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm"
+                  onClick={() => {
+                    void resendOffer(employee.offerId!)
+                      .then((result) => setEmailResult(result))
+                      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not resend the offer."));
+                  }}
+                >
+                  Resend offer
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm"
@@ -289,6 +341,31 @@ function DirectoryDesk() {
           </article>
         ))}
       </div>
+
+      {offerDraft ? (
+        <OfferFormModal
+          title="Send offer letter"
+          draft={offerDraft}
+          roles={roles}
+          departments={departments}
+          hidePay={false}
+          saving={savingOffer}
+          onChange={setOfferDraft}
+          onClose={() => setOfferDraft(null)}
+          onSubmit={() => {
+            setSavingOffer(true);
+            void sendOffer(offerDraft)
+              .then(async (result) => {
+                setOfferDraft(null);
+                setEmailResult(result);
+                await load();
+              })
+              .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not send the offer letter."))
+              .finally(() => setSavingOffer(false));
+          }}
+        />
+      ) : null}
+      {emailResult ? <OfferEmailModal result={emailResult} onClose={() => setEmailResult(null)} /> : null}
 
       {draft ? (
         <Modal title={draft.id ? "Edit employee" : "Add employee"} onClose={() => setDraft(null)}>

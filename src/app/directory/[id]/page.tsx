@@ -7,7 +7,8 @@ import { api, hoursLabel, money } from "@/lib/api";
 import { formatRange } from "@/lib/dates";
 import { payFrequencyLabel } from "@/lib/pay-schedule";
 import type { Employee, OnboardingTask } from "@/lib/types";
-import { useAccess } from "@/components/AccessProvider";
+import { canManageHiring, useAccess } from "@/components/AccessProvider";
+import { VerificationPanel } from "@/components/VerificationPanel";
 import { Badge, Button, ErrorBanner, Field, inputClass, PageHeader } from "@/components/ui";
 
 type RecordResponse = {
@@ -214,6 +215,8 @@ export default function EmployeeRecordPage() {
               <Row label="Blossom 401(k) contribution" value={money(data.w2.employerRetirement)} />
             </dl>
           </section>
+
+          {canManageHiring(access) ? <VerificationPanel employeeId={data.employee.id} /> : null}
 
           {data.onboarding.length > 0 ? (
             <section className="rounded-3xl border border-line bg-card p-4">

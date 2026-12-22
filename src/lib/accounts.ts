@@ -116,6 +116,55 @@ export async function discardUnconfirmedPasswordAccounts(email: string): Promise
   );
 }
 
+export async function createOnboardingPasswordAccount(input: {
+  email: string;
+  name: string;
+  password: string;
+}): Promise<PasswordAccount> {
+  const email = emailAddress(input.email);
+  const name = requiredString(input.name, "Name", 80);
+  const problem = passwordProblem(input.password);
+  if (problem) throw new HttpError(400, problem);
+  const existing = await sql<{
+    id: number;
+    email: string;
+    name: string;
+    password_hash: string;
+    email_verified: boolean;
+    company_confirmed: boolean;
+  }>("select id, email, name, password_hash, email_verified, company_confirmed from password_accounts where email = $1", [email]);
+  if (existing[0]) {
+    const ok = await verifyPassword(input.password, existing[0].password_hash);
+    if (!ok) throw new HttpError(401, "That email already has an account. Enter the existing password to continue.");
+    await sql(
+      `update password_accounts
+       set email_verified = true, company_confirmed = true, verify_token_hash = null, verify_expires_at = null
+       where id = $1`,
+      [existing[0].id],
+    );
+    return {
+      id: existing[0].id,
+      email: existing[0].email,
+      name: existing[0].name,
+      emailVerified: true,
+      companyConfirmed: true,
+    };
+  }
+  const inserted = await sql<{ id: number; email: string; name: string }>(
+    `insert into password_accounts (email, name, password_hash, email_verified, company_confirmed, verify_token_hash, verify_expires_at)
+     values ($1, $2, $3, true, true, null, null)
+     returning id, email, name`,
+    [email, name, await hashPassword(input.password)],
+  );
+  return {
+    id: inserted[0].id,
+    email: inserted[0].email,
+    name: inserted[0].name,
+    emailVerified: true,
+    companyConfirmed: true,
+  };
+}
+
 export async function passwordAccountForSub(sub: string): Promise<PasswordAccount | null> {
   if (!sub.startsWith("password:")) return null;
   const id = Number(sub.slice("password:".length));

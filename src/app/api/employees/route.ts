@@ -1,6 +1,7 @@
 import { discardUnconfirmedPasswordAccounts } from "@/lib/accounts";
 import { hideEmployeePay, requireCompany, requireManager, runsPayroll, viewerJson } from "@/lib/access";
 import { sql } from "@/lib/db";
+import { statusesForCompany } from "@/lib/offers";
 import { asPayFrequency } from "@/lib/pay-schedule";
 import { getCompanyProfile, getEmployee, listDepartments, listEmployees } from "@/lib/queries";
 import { listJobRoles, resolveAssignedRole } from "@/lib/roles";
@@ -24,24 +25,34 @@ export async function GET(request: Request) {
   try {
     const viewer = await requireCompany(request);
     if (viewer instanceof Response) return viewer;
-    const [employees, departments, roles, company] = await Promise.all([
+    const [employees, departments, roles, statuses, company] = await Promise.all([
       listEmployees(viewer.companyId),
       listDepartments(viewer.companyId),
       listJobRoles(viewer.companyId),
+      statusesForCompany(viewer.companyId),
       getCompanyProfile(viewer.companyId),
     ]);
     const paySchedule = asPayFrequency(company.pay_schedule);
-    if (runsPayroll(viewer.role)) return viewerJson({ employees, departments, roles, paySchedule });
+    const withStatus = employees.map((employee) => {
+      const status = statuses.get(employee.id);
+      return {
+        ...employee,
+        onboardingStatus: status?.onboardingStatus ?? "verified",
+        i9Status: status?.i9Status ?? "not_started",
+        offerId: status?.offerId ?? null,
+      };
+    });
+    if (runsPayroll(viewer.role)) return viewerJson({ employees: withStatus, departments, roles, paySchedule });
     if (viewer.role === "manager") {
       return viewerJson({
-        employees: employees.map(hideEmployeePay),
+        employees: withStatus.map(hideEmployeePay),
         departments,
         roles: roles.map((role) => ({ ...role, defaultPayRate: 0 })),
         paySchedule,
       });
     }
     return viewerJson({
-      employees: employees.filter((employee) => employee.id === viewer.employeeId),
+      employees: withStatus.filter((employee) => employee.id === viewer.employeeId),
       departments,
       roles: roles.map((role) => ({ ...role, defaultPayRate: 0 })),
       paySchedule,

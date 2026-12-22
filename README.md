@@ -13,6 +13,8 @@ People sign in with email and password, or with Google. A new email can create a
 
 The firm can add a client and record a branded invite for the company owner. Access opens when that person signs in with the invited email and the account is confirmed.
 
+Company admins and managers can send a new-hire offer letter from Hiring, Directory, or Invites. The email includes an onboarding link at `https://blossompayroll.com/onboarding/<token>`. If Resend (`RESEND_API_KEY`) or SMTP (`SMTP_HOST`) is configured, Blossom sends the email. If no email provider is configured, the offer is still created and the sender can copy the onboarding link. The new hire reviews the offer, e-signs it, creates a password, submits onboarding details, and completes Form I-9 Section 1. The company then verifies onboarding and Form I-9 Section 2. Full Social Security numbers are not stored.
+
 The same web app installs on Android and on iPhone or iPad. Android can install it from the browser prompt. On iPhone or iPad, use Share, then Add to Home Screen.
 
 The platform owner can open `/admin` after signing in at `/signin` with the Super Admin email. That dashboard is locked to `SUPER_ADMIN_EMAIL` (default `gabeespinoza66@gmail.com`) and shows read-only company, user, payroll, and billing totals. Other signed-in users cannot open it.

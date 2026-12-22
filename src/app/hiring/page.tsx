@@ -4,8 +4,22 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { api, money } from "@/lib/api";
-import type { Candidate, Department, JobOpening, JobRole, OnboardingTask } from "@/lib/types";
-import { canManageHiring, useAccess } from "@/components/AccessProvider";
+import type { Candidate, Department, JobOpening, JobRole, OnboardingTask, PayFrequency } from "@/lib/types";
+import { canManageHiring, canRunPayroll, useAccess } from "@/components/AccessProvider";
+import {
+  emptyOfferDraft,
+  i9Label,
+  OfferEmailModal,
+  OfferFormModal,
+  onboardingLabel,
+  resendOffer,
+  sendOffer,
+  statusTone,
+  type HireOffer,
+  type OfferDraft,
+  type OfferEmailResult,
+} from "@/components/OfferDesk";
+import { VerificationPanel, type VerificationRecord } from "@/components/VerificationPanel";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
 const STAGES: Candidate["stage"][] = ["applied", "interview", "offer", "hired", "declined"];
@@ -44,16 +58,25 @@ export default function HiringPage() {
 }
 
 function HiringDesk() {
+  const access = useAccess();
+  const hidePay = !canRunPayroll(access);
   const [openings, setOpenings] = useState<JobOpening[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [roles, setRoles] = useState<JobRole[]>([]);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [tasks, setTasks] = useState<OnboardingTask[]>([]);
+  const [offers, setOffers] = useState<HireOffer[]>([]);
+  const [records, setRecords] = useState<VerificationRecord[]>([]);
   const [error, setError] = useState("");
   const [adding, setAdding] = useState(false);
   const [posting, setPosting] = useState(false);
   const [editing, setEditing] = useState<JobOpening | null>(null);
   const [openingDraft, setOpeningDraft] = useState<OpeningDraft>(emptyOpening(0));
+  const [offerDraft, setOfferDraft] = useState<OfferDraft | null>(null);
+  const [emailResult, setEmailResult] = useState<OfferEmailResult | null>(null);
+  const [reviewId, setReviewId] = useState<number | null>(null);
+  const [savingOffer, setSavingOffer] = useState(false);
+  const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
   const [draft, setDraft] = useState({
     openingId: 0,
     firstName: "",
@@ -71,12 +94,18 @@ function HiringDesk() {
         onboarding: OnboardingTask[];
         departments: Department[];
         roles: JobRole[];
+        offers: HireOffer[];
+        records: VerificationRecord[];
+        paySchedule?: PayFrequency;
       }>("/api/hiring");
       setOpenings(result.openings);
       setDepartments(result.departments);
       setRoles(result.roles ?? []);
       setCandidates(result.candidates);
       setTasks(result.onboarding);
+      setOffers(result.offers ?? []);
+      setRecords(result.records ?? []);
+      setPaySchedule(result.paySchedule === "weekly" ? "weekly" : "biweekly");
       setError("");
       const firstOpen = result.openings.find((opening) => opening.status === "open");
       setDraft((current) => ({
@@ -183,12 +212,52 @@ function HiringDesk() {
     }
   }
 
-  async function hire(candidate: Candidate) {
+  function startOffer(candidate?: Candidate) {
+    const opening = candidate ? openings.find((item) => item.id === candidate.openingId) : undefined;
+    const role = roles.find((item) => item.name === opening?.title) ?? roles[0];
+    setOfferDraft({
+      ...emptyOfferDraft(role, opening?.departmentId ?? departments[0]?.id ?? 0, new Date().toISOString().slice(0, 10), paySchedule),
+      firstName: candidate?.firstName ?? "",
+      lastName: candidate?.lastName ?? "",
+      email: candidate?.email ?? "",
+      phone: candidate?.phone ?? "",
+      payRate: hidePay ? (role?.defaultPayRate || 16).toFixed(2) : (opening?.payMin ?? role?.defaultPayRate ?? 16).toFixed(2),
+      candidateId: candidate?.id,
+    });
+  }
+
+  async function submitOffer() {
+    if (!offerDraft) return;
+    setSavingOffer(true);
     try {
-      await api(`/api/candidates/${candidate.id}/hire`, { method: "POST", body: JSON.stringify({}) });
+      const result = offerDraft.candidateId
+        ? await api<OfferEmailResult>(`/api/candidates/${offerDraft.candidateId}/hire`, {
+            method: "POST",
+            body: JSON.stringify({
+              payRate: Number(offerDraft.payRate),
+              payFrequency: offerDraft.payFrequency,
+              startDate: offerDraft.startDate,
+              customMessage: offerDraft.customMessage,
+            }),
+          })
+        : await sendOffer(offerDraft);
+      setOfferDraft(null);
+      setEmailResult(result);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not hire the candidate.");
+      setError(err instanceof Error ? err.message : "Could not send the offer letter.");
+    } finally {
+      setSavingOffer(false);
+    }
+  }
+
+  async function resend(offer: HireOffer) {
+    try {
+      const result = await resendOffer(offer.id);
+      setEmailResult(result);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not resend the offer.");
     }
   }
 
@@ -208,12 +277,15 @@ function HiringDesk() {
       <PageHeader
         eyebrow="Hiring"
         title="Hiring and onboarding"
-        description="Post openings, move candidates to offer, and finish onboarding."
+        description="Post openings, send offer letters with onboarding links, and verify Form I-9."
         actions={
           <>
             <Button variant="secondary" onClick={startPost}>
               <Plus size={16} />
               Post job
+            </Button>
+            <Button variant="secondary" onClick={() => startOffer()} disabled={roles.length === 0}>
+              Send offer
             </Button>
             <Button onClick={() => setAdding(true)} disabled={openOpenings.length === 0}>
               <Plus size={16} />
@@ -298,7 +370,7 @@ function HiringDesk() {
                           </Button>
                         ) : null}
                         {candidate.stage === "offer" ? (
-                          <Button onClick={() => void hire(candidate)}>Hire and start onboarding</Button>
+                          <Button onClick={() => startOffer(candidate)}>Send offer letter</Button>
                         ) : null}
                         <Button variant="ghost" onClick={() => void move(candidate, "declined")}>
                           Decline
@@ -312,6 +384,77 @@ function HiringDesk() {
           );
         })}
       </div>
+
+      <section className="mb-5 rounded-3xl border border-line bg-card p-4">
+        <h2 className="mb-3 font-medium">Offer letters and onboarding</h2>
+        {offers.length === 0 ? (
+          <p className="text-sm text-muted">No offer letters have been sent yet.</p>
+        ) : (
+          <div className="grid gap-3">
+            {offers.map((offer) => {
+              const record = records.find((item) => item.employeeId === offer.employeeId);
+              return (
+                <article key={offer.id} className="rounded-2xl bg-paper p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="font-medium">
+                        {offer.firstName} {offer.lastName}
+                      </p>
+                      <p className="text-xs text-muted">
+                        {offer.email} · {offer.role} · {offer.emailStatus === "sent" ? "Email sent" : offer.emailStatus === "failed" ? "Email failed" : "Preview / copy link"}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Badge tone={statusTone(record?.onboardingStatus ?? offer.status)}>{onboardingLabel(record?.onboardingStatus ?? offer.status)}</Badge>
+                      <Badge tone={statusTone(record?.i9Status)}>I-9 {i9Label(record?.i9Status)}</Badge>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {offer.employeeId ? (
+                      <Button variant="secondary" onClick={() => setReviewId(offer.employeeId)}>
+                        Review verification
+                      </Button>
+                    ) : null}
+                    <Button variant="ghost" onClick={() => void resend(offer)}>
+                      Resend offer
+                    </Button>
+                    {offer.employeeId ? (
+                      <Link href={`/directory/${offer.employeeId}`} className="inline-flex min-h-11 items-center rounded-full px-4 text-sm text-pine">
+                        Open record
+                      </Link>
+                    ) : null}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="mb-5 rounded-3xl border border-line bg-card p-4">
+        <h2 className="mb-3 font-medium">Onboarding and I-9 status</h2>
+        <div className="grid gap-2">
+          {records.map((record) => (
+            <button
+              key={record.employeeId}
+              type="button"
+              onClick={() => setReviewId(record.employeeId)}
+              className="flex items-center justify-between gap-3 rounded-2xl bg-paper px-3 py-3 text-left"
+            >
+              <span>
+                <span className="block font-medium">
+                  {record.firstName} {record.lastName}
+                </span>
+                <span className="block text-xs text-muted">{record.role}</span>
+              </span>
+              <span className="flex flex-wrap justify-end gap-2">
+                <Badge tone={statusTone(record.onboardingStatus)}>{onboardingLabel(record.onboardingStatus)}</Badge>
+                <Badge tone={statusTone(record.i9Status)}>I-9 {i9Label(record.i9Status)}</Badge>
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
 
       <section className="rounded-3xl border border-line bg-card p-4">
         <h2 className="mb-3 font-medium">Onboarding checklists</h2>
@@ -440,6 +583,28 @@ function HiringDesk() {
             </Field>
             <Button type="submit">{editing ? "Save posting" : "Post job"}</Button>
           </form>
+        </Modal>
+      ) : null}
+
+      {offerDraft ? (
+        <OfferFormModal
+          title={offerDraft.candidateId ? "Send candidate offer" : "Send offer letter"}
+          draft={offerDraft}
+          roles={roles}
+          departments={departments}
+          hidePay={hidePay}
+          saving={savingOffer}
+          onChange={setOfferDraft}
+          onClose={() => setOfferDraft(null)}
+          onSubmit={() => void submitOffer()}
+        />
+      ) : null}
+
+      {emailResult ? <OfferEmailModal result={emailResult} onClose={() => setEmailResult(null)} /> : null}
+
+      {reviewId ? (
+        <Modal title="Onboarding verification" onClose={() => setReviewId(null)}>
+          <VerificationPanel employeeId={reviewId} onUpdated={() => void load()} />
         </Modal>
       ) : null}
 

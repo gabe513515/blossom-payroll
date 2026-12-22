@@ -15,6 +15,10 @@ update pay_runs
 set pay_frequency = 'biweekly'
 where pay_frequency is null or pay_frequency not in ('weekly', 'biweekly');
 
+update hire_offers
+set pay_frequency = 'biweekly'
+where pay_frequency is null or pay_frequency not in ('weekly', 'biweekly');
+
 alter table employees drop constraint if exists employees_pay_frequency_check;
 alter table employees add constraint employees_pay_frequency_check check (pay_frequency in ('weekly', 'biweekly'));
 
