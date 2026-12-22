@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { recordTermsConsent, requireTermsAccepted } from "./consent";
 import { sql } from "./db";
 import { hashPassword, passwordProblem, verifyPassword } from "./password";
 import { randomToken } from "./session";
@@ -69,11 +70,13 @@ export async function createPasswordAccount(input: Record<string, unknown>): Pro
   if (typeof input.password !== "string") throw new HttpError(400, "Password is required.");
   const problem = passwordProblem(input.password);
   if (problem) throw new HttpError(400, problem);
+  requireTermsAccepted(input.termsAccepted);
   const existing = await passwordAccountByEmail(email);
   if (existing) {
     if (existing.emailVerified) throw new HttpError(409, "An account already exists for that email.");
     const ok = await verifyPassword(input.password, existing.passwordHash);
     if (!ok) throw new HttpError(401, "Email or password is incorrect.");
+    await recordTermsConsent({ accountId: existing.id, email });
     const verifyToken = await issueVerificationToken(existing.id);
     return {
       account: {
@@ -94,6 +97,7 @@ export async function createPasswordAccount(input: Record<string, unknown>): Pro
      returning id, email, name, email_verified, company_confirmed`,
     [email, name, await hashPassword(input.password), tokenHash(verifyToken)],
   );
+  await recordTermsConsent({ accountId: inserted[0].id, email });
   return {
     account: {
       id: inserted[0].id,
@@ -167,11 +171,13 @@ export async function createOnboardingPasswordAccount(input: {
   email: string;
   name: string;
   password: string;
+  termsAccepted?: unknown;
 }): Promise<PasswordAccount> {
   const email = emailAddress(input.email);
   const name = requiredString(input.name, "Name", 80);
   const problem = passwordProblem(input.password);
   if (problem) throw new HttpError(400, problem);
+  requireTermsAccepted(input.termsAccepted);
   const existing = await sql<{
     id: number;
     email: string;
@@ -189,6 +195,7 @@ export async function createOnboardingPasswordAccount(input: {
        where id = $1`,
       [existing[0].id],
     );
+    await recordTermsConsent({ accountId: existing[0].id, email });
     return {
       id: existing[0].id,
       email: existing[0].email,
@@ -203,6 +210,7 @@ export async function createOnboardingPasswordAccount(input: {
      returning id, email, name`,
     [email, name, await hashPassword(input.password)],
   );
+  await recordTermsConsent({ accountId: inserted[0].id, email });
   return {
     id: inserted[0].id,
     email: inserted[0].email,

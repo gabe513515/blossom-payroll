@@ -1,9 +1,21 @@
 import { createHash, randomInt } from "node:crypto";
+import { decryptSecret, encryptSecret, isEncryptedSecret } from "./crypto-secret";
 import { sql } from "./db";
 import { sendMail, mailConfigured } from "./mail";
 import { hashToken, randomToken } from "./session";
 import { generateBackupCodes, generateTotpSecret, otpauthUrl, verifyTotp } from "./totp";
 import { HttpError } from "./validate";
+
+export function readTotpSecret(stored: string): string {
+  const value = stored ?? "";
+  if (!value) return "";
+  if (isEncryptedSecret(value)) return decryptSecret(value);
+  return value;
+}
+
+export function storeTotpSecret(plain: string): string {
+  return encryptSecret(plain);
+}
 
 export type TwoFactorState = {
   totpEnabled: boolean;
@@ -34,14 +46,18 @@ export function twoFactorRequired(state: TwoFactorState): boolean {
 
 export async function beginTotpEnrollment(accountId: number, email: string): Promise<{ secret: string; url: string }> {
   const secret = generateTotpSecret();
-  await sql("update password_accounts set totp_secret = $1 where id = $2", [secret, accountId]);
+  await sql("update password_accounts set totp_secret = $1 where id = $2", [storeTotpSecret(secret), accountId]);
   return { secret, url: otpauthUrl(email, secret) };
 }
 
 export async function confirmTotpEnrollment(accountId: number, code: string): Promise<string[]> {
   const rows = await sql<{ totp_secret: string }>("select totp_secret from password_accounts where id = $1", [accountId]);
-  if (!rows[0]?.totp_secret || !verifyTotp(rows[0].totp_secret, code)) {
+  const secret = readTotpSecret(rows[0]?.totp_secret ?? "");
+  if (!secret || !verifyTotp(secret, code)) {
     throw new HttpError(400, "That authenticator code is incorrect.");
+  }
+  if (rows[0]?.totp_secret && !isEncryptedSecret(rows[0].totp_secret)) {
+    await sql("update password_accounts set totp_secret = $1 where id = $2", [storeTotpSecret(secret), accountId]);
   }
   const codes = generateBackupCodes();
   await sql(
@@ -142,7 +158,11 @@ export async function verifyLoginChallenge(challengeId: string, code: string): P
         [challenge.account_id],
       )
     )[0];
-    ok = Boolean(account?.totp_secret && verifyTotp(account.totp_secret, trimmed));
+    const secret = readTotpSecret(account?.totp_secret ?? "");
+    ok = Boolean(secret && verifyTotp(secret, trimmed));
+    if (ok && account?.totp_secret && !isEncryptedSecret(account.totp_secret) && challenge.account_id) {
+      await sql("update password_accounts set totp_secret = $1 where id = $2", [storeTotpSecret(secret), challenge.account_id]);
+    }
     if (!ok && account?.backup_codes) {
       const hashes = JSON.parse(account.backup_codes) as string[];
       const hashed = codeHash(trimmed);

@@ -21,7 +21,7 @@ describe("signup verification email", () => {
   it("sends a branded confirmation link on the public site and resends for unverified accounts", async () => {
     const email = `verify-${Date.now()}@example.com`;
     const first = await signup(
-      jsonRequest("https://blossom-payroll.onrender.com/api/auth/signup", { name: "Verify Owner", email, password: "correct-horse-battery" }, "203.0.113.10"),
+      jsonRequest("https://blossom-payroll.onrender.com/api/auth/signup", { name: "Verify Owner", email, password: "correct-horse-battery", termsAccepted: true }, "203.0.113.10"),
     );
     assert.equal(first.status, 201);
     const firstBody = (await first.json()) as { verificationRequired?: boolean; mailStatus?: string; previewUrl?: string | null };
@@ -36,7 +36,7 @@ describe("signup verification email", () => {
     assert.doesNotMatch(stored?.body ?? "", /onrender\.com/);
 
     const retry = await signup(
-      jsonRequest("https://blossom-payroll.onrender.com/api/auth/signup", { name: "Verify Owner", email, password: "correct-horse-battery" }, "203.0.113.11"),
+      jsonRequest("https://blossom-payroll.onrender.com/api/auth/signup", { name: "Verify Owner", email, password: "correct-horse-battery", termsAccepted: true }, "203.0.113.11"),
     );
     assert.equal(retry.status, 201);
     const retryBody = (await retry.json()) as { verificationRequired?: boolean; mailStatus?: string };
@@ -56,13 +56,13 @@ describe("signup verification email", () => {
   it("still returns 409 when the email is already verified", async () => {
     const email = `verified-${Date.now()}@example.com`;
     const created = await signup(
-      jsonRequest("http://127.0.0.1/api/auth/signup", { name: "Verified Owner", email, password: "correct-horse-battery" }, "203.0.113.20"),
+      jsonRequest("http://127.0.0.1/api/auth/signup", { name: "Verified Owner", email, password: "correct-horse-battery", termsAccepted: true }, "203.0.113.20"),
     );
     assert.equal(created.status, 201);
     const { sql } = await import("../src/lib/db");
     await sql("update password_accounts set email_verified = true, company_confirmed = true where email = $1", [email]);
     const again = await signup(
-      jsonRequest("http://127.0.0.1/api/auth/signup", { name: "Verified Owner", email, password: "correct-horse-battery" }, "203.0.113.21"),
+      jsonRequest("http://127.0.0.1/api/auth/signup", { name: "Verified Owner", email, password: "correct-horse-battery", termsAccepted: true }, "203.0.113.21"),
     );
     assert.equal(again.status, 409);
   });

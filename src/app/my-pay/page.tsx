@@ -67,7 +67,7 @@ export default function MyPayPage() {
             </ul>
           </section>
           <section className="rounded-3xl border border-line bg-card p-4">
-            <h2 className="mb-3 font-medium">W-2 summary</h2>
+            <h2 className="mb-3 font-medium">Year-End Wage & Tax Summary (For CPA / Filing Preparation — Not an Official IRS Form W-2)</h2>
             {data.w2ByYear.map((row) => (
               <p key={row.year} className="text-sm">
                 {row.year}: wages {money(row.wages)} · withheld {money(row.withheld)}

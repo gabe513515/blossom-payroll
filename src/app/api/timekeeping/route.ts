@@ -1,6 +1,7 @@
 import { requireCompany, requireManager, viewerJson } from "@/lib/access";
 import { writeAudit } from "@/lib/audit";
 import { sql } from "@/lib/db";
+import { assertFlsaTimekeeping } from "@/lib/flsa";
 import { getTimekeepingConfig, mealCopy } from "@/lib/timekeeping";
 import { asRecord, jsonError, requiredNumber } from "@/lib/validate";
 
@@ -23,6 +24,10 @@ export async function PATCH(request: Request) {
     if (manager instanceof Response) return manager;
     const body = asRecord(await request.json());
     const current = await getTimekeepingConfig(manager.companyId);
+    const overtimeWeeklyHours = body.overtimeWeeklyHours == null ? current.overtimeWeeklyHours : requiredNumber(body.overtimeWeeklyHours, "Weekly overtime");
+    const overtimeMultiplier = body.overtimeMultiplier == null ? current.overtimeMultiplier : requiredNumber(body.overtimeMultiplier, "Overtime multiplier");
+    const roundingMode = typeof body.roundingMode === "string" ? body.roundingMode : current.roundingMode;
+    assertFlsaTimekeeping({ overtimeWeeklyHours, overtimeMultiplier, roundingMode });
     await sql(
       `update company_timekeeping
        set meal_break_minutes = $1, min_break_minutes = $2, max_break_minutes = $3, meal_required_after_hours = $4,
@@ -37,11 +42,11 @@ export async function PATCH(request: Request) {
         body.mealRequiredAfterHours == null ? current.mealRequiredAfterHours : requiredNumber(body.mealRequiredAfterHours, "Meal threshold"),
         body.mealPaid == null ? current.mealPaid : Boolean(body.mealPaid),
         body.restBreakPaid == null ? current.restBreakPaid : Boolean(body.restBreakPaid),
-        body.overtimeWeeklyHours == null ? current.overtimeWeeklyHours : requiredNumber(body.overtimeWeeklyHours, "Weekly overtime"),
+        overtimeWeeklyHours,
         body.overtimeDailyHours === "" || body.overtimeDailyHours == null ? current.overtimeDailyHours : requiredNumber(body.overtimeDailyHours, "Daily overtime"),
-        body.overtimeMultiplier == null ? current.overtimeMultiplier : requiredNumber(body.overtimeMultiplier, "Overtime multiplier"),
+        overtimeMultiplier,
         body.roundingMinutes == null ? current.roundingMinutes : requiredNumber(body.roundingMinutes, "Rounding"),
-        typeof body.roundingMode === "string" ? body.roundingMode : current.roundingMode,
+        roundingMode,
         body.geofenceRequired == null ? current.geofenceRequired : Boolean(body.geofenceRequired),
         body.gpsAccuracyThresholdMeters == null ? current.gpsAccuracyThresholdMeters : requiredNumber(body.gpsAccuracyThresholdMeters, "GPS accuracy"),
         body.holidayMultiplier == null ? current.holidayMultiplier : requiredNumber(body.holidayMultiplier, "Holiday multiplier"),

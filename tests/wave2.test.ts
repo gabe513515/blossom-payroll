@@ -17,6 +17,7 @@ async function paidCompany(label: string) {
     name: "Wave Owner",
     email,
     password: "correct-horse-battery",
+    termsAccepted: true,
   });
   await sql("update password_accounts set email_verified = true, company_confirmed = true where id = $1", [account.id]);
   const company = await createCompany(`${label} ${Date.now()}`, accountSub(account), email, "self", "office", "weekly");
@@ -45,7 +46,7 @@ async function addEmployee(companyId: number, first: string, role: "employee" | 
 }
 
 async function employeeCookie(email: string, name: string) {
-  const { account } = await createPasswordAccount({ name, email, password: "correct-horse-battery" });
+  const { account } = await createPasswordAccount({ name, email, password: "correct-horse-battery", termsAccepted: true });
   await sql("update password_accounts set email_verified = true, company_confirmed = true where id = $1", [account.id]);
   return (
     await createSessionCookie(new Request("http://127.0.0.1/"), {

@@ -45,6 +45,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
   const [longitude, setLongitude] = useState("");
   const [radiusMeters, setRadiusMeters] = useState("150");
   const [timezone, setTimezone] = useState("America/Chicago");
+  const [termsAccepted, setTermsAccepted] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -69,10 +70,13 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
     setError("");
     setNotice("");
     try {
+      if (mode === "signup" && !termsAccepted) {
+        throw new Error("Agree to the Terms of Service and Privacy Policy to continue.");
+      }
       const response = await fetch(mode === "signup" ? "/api/auth/signup" : "/api/auth/signin", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(mode === "signup" ? { name, email, password } : { email, password }),
+        body: JSON.stringify(mode === "signup" ? { name, email, password, termsAccepted } : { email, password }),
       });
       const data = (await response.json().catch(() => ({}))) as {
         error?: string;
@@ -256,6 +260,22 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
                 Use at least 10 characters. Joining a company as an employee? Leave the company name blank and use the email on your invite.
               </p>
             ) : null}
+            {signup ? (
+              <label className="flex items-start gap-3 text-sm leading-6">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={termsAccepted}
+                  onChange={(event) => setTermsAccepted(event.target.checked)}
+                />
+                <span>
+                  I agree to the{" "}
+                  <Link href="/terms" className="text-pine underline" target="_blank">Terms of Service</Link>
+                  {" "}and{" "}
+                  <Link href="/privacy" className="text-pine underline" target="_blank">Privacy Policy</Link>
+                </span>
+              </label>
+            ) : null}
             {awaitingVerification ? (
               <Button
                 type="button"
@@ -326,14 +346,25 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
           >
             {signup ? "Already have an account? Sign in" : "New company? Add your company"}
           </button>
+          <p className="mt-6 text-xs text-muted">© 2026 Blossom Payroll · Owned by Gabriel Eduardo Rafael Espinoza</p>
           {configured === false ? (
             <p className="mt-4 rounded-2xl bg-paper px-4 py-3 text-sm leading-6 text-muted">
               Google sign-in is not configured yet. Email and password still work.
             </p>
           ) : null}
           <a
-            href={configured ? "/api/auth/google" : undefined}
-            aria-disabled={!configured}
+            href={configured && (!signup || termsAccepted) ? "/api/auth/google" : undefined}
+            aria-disabled={!configured || (signup && !termsAccepted)}
+            onClick={(event) => {
+              if (signup && !termsAccepted) {
+                event.preventDefault();
+                setError("Agree to the Terms of Service and Privacy Policy to continue.");
+                return;
+              }
+              if (signup && termsAccepted) {
+                document.cookie = "blossom_terms=2026-12-22; path=/; max-age=1800; samesite=lax";
+              }
+            }}
             className={`mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full px-4 text-sm font-medium ${
               configured ? "border border-line bg-white text-ink hover:bg-paper" : "pointer-events-none bg-line text-muted"
             }`}

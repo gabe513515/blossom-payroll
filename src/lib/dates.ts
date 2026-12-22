@@ -168,7 +168,7 @@ export function roundPunchMinutes(totalMinutes: number, roundingMinutes: number,
   if (!roundingMinutes || roundingMinutes <= 0) return totalMinutes;
   const remainder = totalMinutes % roundingMinutes;
   if (mode === "up") return remainder === 0 ? totalMinutes : totalMinutes + (roundingMinutes - remainder);
-  if (mode === "down") return totalMinutes - remainder;
+  // Down rounding is rejected by FLSA guardrails; treat any leftover "down" setting as nearest.
   return remainder * 2 >= roundingMinutes ? totalMinutes + (roundingMinutes - remainder) : totalMinutes - remainder;
 }
 

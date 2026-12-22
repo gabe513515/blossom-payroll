@@ -11,18 +11,31 @@ type PunchState = {
   onBreak: boolean;
 };
 
+type TimekeepingConfig = {
+  geofenceRequired: boolean;
+};
+
 export function ClockPanel({ large = false }: { large?: boolean }) {
   const [state, setState] = useState<PunchState | null>(null);
   const [mealCopy, setMealCopy] = useState("");
+  const [geofenceRequired, setGeofenceRequired] = useState(false);
+  const [gpsNoticeAcknowledged, setGpsNoticeAcknowledged] = useState(true);
   const [error, setError] = useState("");
   const [locationNote, setLocationNote] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function load() {
     try {
-      const result = await api<{ state: PunchState; mealCopy: string }>("/api/punches");
+      const result = await api<{
+        state: PunchState;
+        mealCopy: string;
+        config?: TimekeepingConfig;
+        gpsNoticeAcknowledged?: boolean;
+      }>("/api/punches");
       setState(result.state);
       setMealCopy(result.mealCopy);
+      setGeofenceRequired(Boolean(result.config?.geofenceRequired));
+      setGpsNoticeAcknowledged(Boolean(result.gpsNoticeAcknowledged));
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load clock status.");
@@ -33,10 +46,18 @@ export function ClockPanel({ large = false }: { large?: boolean }) {
     void load();
   }, []);
 
+  async function acknowledgeGpsNotice() {
+    await api("/api/punches/gps-notice", { method: "POST", body: JSON.stringify({}) });
+    setGpsNoticeAcknowledged(true);
+  }
+
   async function punch(punchType: string) {
     setBusy(true);
     setError("");
     try {
+      if (geofenceRequired && !gpsNoticeAcknowledged && (punchType === "clock_in" || punchType === "clock_out")) {
+        throw new Error("Acknowledge the location notice before clocking in or out.");
+      }
       const needsLocation = punchType === "clock_in" || punchType === "clock_out";
       let coords: { latitude: number; longitude: number; accuracyMeters: number } | null = null;
       if (needsLocation) {
@@ -88,6 +109,28 @@ export function ClockPanel({ large = false }: { large?: boolean }) {
       <p className="mt-1 text-sm text-muted">
         Punches use the server clock. Overnight shifts that end after midnight are supported. {mealCopy}
       </p>
+      {geofenceRequired ? (
+        <div className="mt-3 rounded-2xl bg-paper p-3 text-sm leading-6">
+          <p>
+            Location capture is on for this company. GPS coordinates are recorded at clock-in and clock-out for attendance
+            verification. Location is not collected to view pay stubs, schedules, or policies.
+          </p>
+          {!gpsNoticeAcknowledged ? (
+            <label className="mt-2 flex items-start gap-3">
+              <input
+                type="checkbox"
+                className="mt-1"
+                onChange={(event) => {
+                  if (event.target.checked) void acknowledgeGpsNotice().catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not save the location notice."));
+                }}
+              />
+              I understand that GPS coordinates are recorded at punch time for attendance verification.
+            </label>
+          ) : (
+            <p className="mt-2 text-xs text-muted">Location notice acknowledged.</p>
+          )}
+        </div>
+      ) : null}
       <p className="mt-2 text-sm">
         Status:{" "}
         {state?.onMeal ? "On meal" : state?.onBreak ? "On break" : state?.clockedIn ? "Clocked in" : "Clocked out"}

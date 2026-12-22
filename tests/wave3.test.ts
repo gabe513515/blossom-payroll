@@ -33,6 +33,7 @@ async function paidCompany(label: string, schedule: "weekly" | "biweekly" = "wee
     name: "Wave Three Owner",
     email,
     password: "correct-horse-battery",
+    termsAccepted: true,
   });
   await sql("update password_accounts set email_verified = true, company_confirmed = true where id = $1", [account.id]);
   const company = await createCompany(`${label} ${Date.now()}`, accountSub(account), email, "self", "office", schedule);
@@ -144,6 +145,7 @@ describe("wave 3 hiring and I-9", () => {
       email: candidate.email,
       name: "Riley Ng",
       password: "correct-horse-battery",
+      termsAccepted: true,
     });
     await markAccountCreated(token);
     await saveOnboardingDetails(token, {
@@ -339,7 +341,7 @@ describe("wave 3 payroll", () => {
        values ($1, 'Staff', 'Lee', 'Associate', $2, 16, 0.18, 0, 'weekly', 'staff', 'employee', '432-555-0100', $3, '2026-12-01', 'active')`,
       [owner.companyId, department.id, workerEmail],
     );
-    const { account } = await createPasswordAccount({ name: "Staff Lee", email: workerEmail, password: "correct-horse-battery" });
+    const { account } = await createPasswordAccount({ name: "Staff Lee", email: workerEmail, password: "correct-horse-battery", termsAccepted: true });
     await sql("update password_accounts set email_verified = true, company_confirmed = true where id = $1", [account.id]);
     const cookie = (
       await createSessionCookie(new Request("http://127.0.0.1/"), {

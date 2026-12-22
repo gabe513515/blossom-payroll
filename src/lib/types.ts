@@ -61,6 +61,11 @@ export type Employee = {
   flatWithholdingOverride?: boolean;
   w4FilingStatus?: string;
   w4ExtraWithholding?: number;
+  w4MultipleJobs?: boolean;
+  w4DependentsAmount?: number;
+  w4OtherIncome?: number;
+  w4Deductions?: number;
+  w4Exempt?: boolean;
   permissionRoleId?: number | null;
   worksiteId?: number | null;
   onboardingStatus?: "offer_sent" | "offer_accepted" | "offer_declined" | "in_progress" | "pending_verification" | "verified";

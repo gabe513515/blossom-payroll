@@ -19,6 +19,7 @@ describe("unpaid API paywall", () => {
       name: "Paywall Owner",
       email,
       password: "correct-horse-battery",
+      termsAccepted: true,
     });
     await sql("update password_accounts set email_verified = true, company_confirmed = true where id = $1", [account.id]);
     const company = await createCompany("Paywall Co", accountSub(account), email, "self", "office", "biweekly");
