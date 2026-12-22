@@ -402,6 +402,7 @@ function HiringDesk() {
                       </p>
                       <p className="text-xs text-muted">
                         {offer.email} · {offer.role} · {offer.emailStatus === "sent" ? "Email sent" : offer.emailStatus === "failed" ? "Email failed" : "Preview / copy link"}
+                        {offer.status === "offer_declined" && offer.declineReason ? ` · ${offer.declineReason}` : ""}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">

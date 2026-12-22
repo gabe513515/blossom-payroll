@@ -7,6 +7,7 @@ import { INDUSTRIES, type IndustryId } from "@/lib/industries";
 import { payFrequencyLabel } from "@/lib/pay-schedule";
 import type { Department, JobRole, PayFrequency } from "@/lib/types";
 import { ManagerOnly } from "@/components/AccessProvider";
+import { CompanyOps } from "@/components/CompanyOps";
 import { IndustrySelect } from "@/components/IndustrySelect";
 import { PayScheduleSelect } from "@/components/PayScheduleSelect";
 import { Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
@@ -78,10 +79,15 @@ function CompanyDesk() {
     try {
       const result = await api<{ company: CompanyProfile }>("/api/company", {
         method: "PATCH",
-        body: JSON.stringify({ name, industry, paySchedule }),
+        body: JSON.stringify({
+          name,
+          industry,
+          paySchedule,
+          pruneStarterRoles: Boolean((window as unknown as { blossomPruneRoles?: boolean }).blossomPruneRoles),
+        }),
       });
       setCompany(result.company);
-      setNotice("Company details saved. Starter roles for a newly chosen industry are added without removing roles you already use. Existing payroll history stays in place if you change the pay schedule.");
+      setNotice("Company details saved. If you changed industry, unused starter roles from the previous industry can be pruned by saving again after choosing replace. Existing payroll history stays in place if you change the pay schedule.");
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save company details.");
@@ -155,10 +161,20 @@ function CompanyDesk() {
             Current payroll: {payFrequencyLabel(company.paySchedule)}
           </p>
         ) : null}
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            onChange={(event) => {
+              (window as unknown as { blossomPruneRoles?: boolean }).blossomPruneRoles = event.target.checked;
+            }}
+          />
+          Replace unused starter roles from the previous industry
+        </label>
         <Button type="submit" disabled={saving}>
           Save company
         </Button>
       </form>
+      <CompanyOps />
 
       <section className="rounded-3xl border border-line bg-card p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

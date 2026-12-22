@@ -455,9 +455,12 @@ export function AdminDashboard() {
               <div className="rounded-3xl border border-[#efc8c3] bg-[#fdf2f0] p-4 lg:col-span-2">
                 <h3 className="font-display text-xl text-alert">Remove company</h3>
                 <p className="mt-2 text-sm leading-6 text-muted">
-                  This ends Blossom Payroll service for {detail.name}, deletes the company workspace, and emails the company admin.
+                  This ends Blossom Payroll service for {detail.name}, keeps payroll records for 90 days so they can be exported, and emails the company admin.
                 </p>
-                <div className="mt-3">
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <a href={`/api/admin/companies/${detail.id}/export`}>
+                    <Button variant="secondary">Export records</Button>
+                  </a>
                   <Button variant="danger" onClick={() => setRemoveOpen(true)}>
                     Remove company
                   </Button>
@@ -471,7 +474,7 @@ export function AdminDashboard() {
       {removeOpen && detail ? (
         <Modal title={`Remove ${detail.name}?`} onClose={() => setRemoveOpen(false)}>
           <p className="text-sm leading-6 text-muted">
-            Type <strong>{detail.name}</strong> to confirm. This cannot be undone. A service termination email will be prepared for{" "}
+            Type <strong>{detail.name}</strong> to confirm. Export payroll records first if the company needs a copy. Records stay retained for 90 days. A service termination email will be prepared for{" "}
             {detail.ownerEmail || "the company admin"}.
           </p>
           <div className="mt-4 grid gap-3">

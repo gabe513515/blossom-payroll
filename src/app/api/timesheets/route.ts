@@ -65,6 +65,7 @@ export async function POST(request: Request) {
     const clockIn = requiredTime(body.clockIn, "Clock in");
     const clockOut = requiredTime(body.clockOut, "Clock out");
     assertTimeOrder(clockIn, clockOut);
+    const overnight = clockOut < clockIn;
     const breakMinutes = body.breakMinutes == null || body.breakMinutes === "" ? 0 : requiredNumber(body.breakMinutes, "Break");
     if (!Number.isInteger(breakMinutes) || breakMinutes < 0 || breakMinutes > 240) {
       throw new HttpError(400, "Break must be a whole number of minutes from 0 to 240.");
@@ -92,10 +93,10 @@ export async function POST(request: Request) {
     )[0];
 
     const inserted = await sql<{ id: number }>(
-      `insert into timesheets (employee_id, work_date, clock_in, clock_out, break_minutes, status, manager_note, shift_id, tips)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      `insert into timesheets (employee_id, work_date, clock_in, clock_out, break_minutes, status, manager_note, shift_id, tips, overnight)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        returning id`,
-      [employeeId, workDate, clockIn, clockOut, breakMinutes, status, managerNote, shift?.id ?? null, tips],
+      [employeeId, workDate, clockIn, clockOut, breakMinutes, status, managerNote, shift?.id ?? null, tips, overnight],
     );
     return viewerJson({ timesheet: await getTimesheet(manager.companyId, inserted[0].id) }, 201);
   } catch (error) {

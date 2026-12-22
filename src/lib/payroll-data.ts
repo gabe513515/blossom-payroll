@@ -37,6 +37,10 @@ type StubRow = {
   retirement_rate: string | number;
   retirement_employee: string | number;
   retirement_employer: string | number;
+  federal_withholding?: string | number;
+  state_withholding?: string | number;
+  social_security?: string | number;
+  medicare?: string | number;
 };
 
 function num(value: string | number): number {
@@ -110,7 +114,8 @@ export async function loadPayroll(companyId: number, start: string, end: string,
       `select s.employee_id, e.first_name || ' ' || e.last_name as employee_name, e.role,
               d.name as department_name, s.regular_hours, s.overtime_hours, s.pay_rate,
               s.regular_pay, s.overtime_pay, s.tips, s.gross_pay, s.withholding, s.net_pay,
-              e.withholding_rate, s.eligible_wages, s.retirement_rate, s.retirement_employee, s.retirement_employer
+              e.withholding_rate, s.eligible_wages, s.retirement_rate, s.retirement_employee, s.retirement_employer,
+              s.federal_withholding, s.state_withholding, s.social_security, s.medicare
        from pay_stubs s
        join employees e on e.id = s.employee_id
        join departments d on d.id = e.department_id
@@ -132,6 +137,10 @@ export async function loadPayroll(companyId: number, start: string, end: string,
       grossPay: num(row.gross_pay),
       withholdingRate: num(row.withholding_rate),
       withholding: num(row.withholding),
+      federalWithholding: num(row.federal_withholding ?? 0),
+      stateWithholding: num(row.state_withholding ?? 0),
+      socialSecurity: num(row.social_security ?? 0),
+      medicare: num(row.medicare ?? 0),
       eligibleWages: num(row.eligible_wages),
       retirementRate: num(row.retirement_rate),
       retirementEmployee: num(row.retirement_employee),
@@ -150,9 +159,14 @@ export async function loadPayroll(companyId: number, start: string, end: string,
     end,
     frequency: activeFrequency,
     paySchedule: schedule,
-    payday: paydayFor(end, activeFrequency),
+    payday: paydayFor(end, activeFrequency, Number(company.payday_offset_days ?? 5)),
+    timezone: company.timezone,
+    payrollDisplayName: company.payroll_display_name || company.name,
+    payrollFooter: company.payroll_footer,
+    taxDisclosure:
+      "Federal, state, Social Security (6.2%), and Medicare (1.45%) amounts are payroll withholding estimates. External tax filing and remittance stay separate unless a filing integration is connected.",
     status: run?.status ?? "preview",
-    canRun: !run && exceptions.length === 0 && stubs.length > 0 && end < businessToday() && activeFrequency === schedule,
+    canRun: !run && exceptions.length === 0 && stubs.length > 0 && end < businessToday(company.timezone) && activeFrequency === schedule,
     canMarkPaid: run?.status === "processed",
     exceptions,
     stubs,

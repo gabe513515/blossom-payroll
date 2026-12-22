@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   try {
     const owner = await requireOwner(request);
     if (owner instanceof Response) return owner;
-    if (!rateLimit(accountKey("billing-portal", owner.email), 10, 15 * 60 * 1000)) {
+    if (!(await rateLimit(accountKey("billing-portal", owner.email), 10, 15 * 60 * 1000))) {
       throw new HttpError(429, "Too many billing portal attempts. Try again later.");
     }
     if (!stripeCheckoutReady()) {

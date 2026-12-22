@@ -1,4 +1,6 @@
 import { requireCompany, viewerJson } from "@/lib/access";
+import { writeAudit } from "@/lib/audit";
+import { encryptSecret, last4 } from "@/lib/crypto-secret";
 import { sql } from "@/lib/db";
 import { getEmployee } from "@/lib/queries";
 import { asRecord, HttpError, jsonError, requiredId, requiredString } from "@/lib/validate";
@@ -29,10 +31,19 @@ export async function PATCH(request: Request) {
 
     await sql(
       `update employees
-       set bank_routing = $1, bank_account = $2, bank_account_type = $3, updated_at = now()
-       where id = $4 and company_id = $5`,
-      [routing, account, accountType, employeeId, viewer.companyId],
+       set bank_routing = $1, bank_account = $2, bank_account_type = $3, bank_last4 = $4, updated_at = now()
+       where id = $5 and company_id = $6`,
+      [encryptSecret(routing), encryptSecret(account), accountType, last4(account), employeeId, viewer.companyId],
     );
+    await writeAudit({
+      companyId: viewer.companyId,
+      actorSub: viewer.sub,
+      actorEmail: viewer.email,
+      action: "update",
+      entityType: "bank_details",
+      entityId: employeeId,
+      newValues: { last4: account.slice(-4) },
+    });
     return viewerJson({ ok: true, bankAccountLast4: account.slice(-4) });
   } catch (error) {
     return jsonError(error);

@@ -125,11 +125,12 @@ export default function EmployeeRecordPage() {
               }}
             >
               <h2 className="font-medium">Direct deposit</h2>
+              <p className="text-sm text-muted">Saved numbers are shown masked. Enter the full routing and account numbers to replace them.</p>
               <Field label="Routing number">
-                <input className={inputClass} inputMode="numeric" value={routing} onChange={(event) => setRouting(event.target.value)} />
+                <input className={inputClass} inputMode="numeric" value={routing} onChange={(event) => setRouting(event.target.value)} placeholder="9 digits" />
               </Field>
               <Field label="Account number">
-                <input className={inputClass} inputMode="numeric" value={account} onChange={(event) => setAccount(event.target.value)} />
+                <input className={inputClass} inputMode="numeric" value={account} onChange={(event) => setAccount(event.target.value)} placeholder="Full account number" />
               </Field>
               <Field label="Account type">
                 <select

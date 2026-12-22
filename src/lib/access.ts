@@ -161,19 +161,16 @@ async function firmCompany(identity: SignedIn): Promise<{ company_id: number; co
       `select c.id as company_id, c.name as company_name
        from firm_active_company a
        join companies c on c.id = a.company_id
-       where a.sub = $1
-          or a.sub in (select sub from firm_members where $2 <> '' and lower(email) = $2)
+       where c.deleted_at is null
+         and (a.sub = $1
+          or a.sub in (select sub from firm_members where $2 <> '' and lower(email) = $2))
        order by case when a.sub = $1 then 0 else 1 end
        limit 1`,
       [identity.sub, email],
     )
   )[0];
   if (active) return active;
-  return (
-    await sql<{ company_id: number; company_name: string }>(
-      `select id as company_id, name as company_name from companies order by id limit 1`,
-    )
-  )[0];
+  return undefined;
 }
 
 async function signedInPerson(request: Request): Promise<SignedIn | Response> {
@@ -272,7 +269,8 @@ export async function requireViewer(request: Request): Promise<Viewer | Response
       `select a.company_id, c.name as company_name
        from company_admins a
        join companies c on c.id = a.company_id
-       where a.sub = $1 or ($2 <> '' and lower(a.email) = $2)
+       where c.deleted_at is null
+         and (a.sub = $1 or ($2 <> '' and lower(a.email) = $2))
        order by case when a.sub = $1 then 0 else 1 end
        limit 1`,
       [identity.sub, matchedEmail],
@@ -284,7 +282,7 @@ export async function requireViewer(request: Request): Promise<Viewer | Response
         `select e.id, e.company_id, c.name as company_name, e.app_role
          from employees e
          join companies c on c.id = e.company_id
-         where lower(e.email) = $1`,
+         where lower(e.email) = $1 and c.deleted_at is null`,
         [matchedEmail],
       )
     : [];

@@ -170,7 +170,7 @@ function PayrollRegister() {
       <PageHeader
         eyebrow="Payroll"
         title="Pay register"
-        description="Approved hours become gross pay, with overtime over 40 hours in a week at 1.5×, plus tips. Withholding and the 401(k) come off each stub."
+        description="Approved hours become gross pay, with overtime and tips. Federal, state, Social Security, and Medicare withholding come off each stub. External tax filing and remittance stay separate unless a filing integration is connected."
         actions={
           <a href={`/api/payroll/export?start=${start}&end=${end}&frequency=${frequency}`}>
             <Button variant="secondary">
@@ -372,7 +372,11 @@ function PayrollRegister() {
               label="Blossom 401(k)"
               value={stub.retirementRate > 0 ? `3% · ${money(stub.retirementEmployer)}` : "No contribution, $0.00"}
             />
-            <Row label="Withholding" value={money(stub.withholding)} />
+            <Row label="Federal withholding" value={money(stub.federalWithholding ?? 0)} />
+            <Row label="State withholding" value={money(stub.stateWithholding ?? 0)} />
+            <Row label="Social Security" value={money(stub.socialSecurity ?? 0)} />
+            <Row label="Medicare" value={money(stub.medicare ?? 0)} />
+            <Row label="Total withholding" value={money(stub.withholding)} />
             <Row label="Net pay" value={money(stub.netPay)} />
           </dl>
         </Modal>

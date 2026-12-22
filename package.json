@@ -6,7 +6,10 @@
     "dev": "next dev --turbopack",
     "build": "next build && node scripts/migrate.mjs",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/**/*.test.ts",
+    "cap:sync": "npx cap sync"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
@@ -28,6 +31,7 @@
     "eslint": "^9",
     "eslint-config-next": "15.5.9",
     "tailwindcss": "^4",
+    "tsx": "^4.23.16",
     "typescript": "^5"
   }
 }

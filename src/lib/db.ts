@@ -7,6 +7,15 @@ const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 const published = (process.env.CURSOR_APP_ID?.trim() ?? "") !== "";
 const cache = globalThis as unknown as { dbPool?: pg.Pool; dbLocal?: Promise<LocalDb> };
 
+function assertDatabaseConfigured() {
+  if (databaseUrl !== "") return;
+  const building =
+    process.env.npm_lifecycle_event === "build" || process.env.NEXT_PHASE === "phase-production-build";
+  if (process.env.NODE_ENV === "production" && !building) {
+    throw new Error("DATABASE_URL is required in production.");
+  }
+}
+
 type LocalDb = { query: <T>(text: string, params: unknown[]) => T[] };
 
 // node:sqlite ships with Node 22+ but is missing from @types/node 20, so load it
@@ -23,6 +32,7 @@ export async function sql<T = Record<string, unknown>>(
   text: string,
   params: unknown[] = [],
 ): Promise<T[]> {
+  assertDatabaseConfigured();
   if (databaseUrl !== "") {
     cache.dbPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
     return (await cache.dbPool.query(text, params)).rows as T[];
@@ -69,6 +79,7 @@ async function startLocal(): Promise<LocalDb> {
       throw error;
     }
   }
+  relaxOvernightChecks(db);
   return {
     query<T>(text: string, params: unknown[]) {
       const statement = db.prepare(toSqliteQuery(text));
@@ -77,6 +88,33 @@ async function startLocal(): Promise<LocalDb> {
       return rows.map((row) => ({ ...row })) as T[];
     },
   };
+}
+
+function relaxOvernightChecks(db: DatabaseSync) {
+  rebuildWithoutCheck(db, "timesheets", /check\s*\(\s*clock_out\s*>\s*clock_in\s*\)/i);
+  rebuildWithoutCheck(db, "shifts", /check\s*\(\s*end_time\s*>\s*start_time\s*\)/i);
+}
+
+function rebuildWithoutCheck(db: DatabaseSync, table: string, check: RegExp) {
+  const row = db.prepare("select sql from sqlite_master where type = 'table' and name = ?").get(table) as
+    | { sql: string }
+    | undefined;
+  if (!row || !check.test(row.sql)) return;
+  const tmp = table + "_overnight";
+  const indexes = (
+    db
+      .prepare("select sql from sqlite_master where type = 'index' and tbl_name = ? and sql is not null")
+      .all(table) as { sql: string }[]
+  ).map((r) => r.sql);
+  const cols = columnNames(db, table).join(", ");
+  const createSql = row.sql
+    .replace(check, "check (1 = 1)")
+    .replace(new RegExp("^(create table\\s+(if not exists\\s+)?)" + table, "i"), "$1" + tmp);
+  db.exec(createSql);
+  db.exec("insert into " + tmp + " (" + cols + ") select " + cols + " from " + table);
+  db.exec("drop table " + table);
+  db.exec("alter table " + tmp + " rename to " + table);
+  for (const index of indexes) db.exec(index);
 }
 
 function bindValue(value: unknown): unknown {
@@ -93,7 +131,7 @@ export function toSqliteQuery(text: string): string {
     .replace(/(\bselect\b[\s\S]*?)(\s+on\s+conflict\b)/i, (m, sel: string, oc: string) =>
       /\bwhere\b/i.test(sel) || !/^\s*insert\b/i.test(text) ? m : sel + " where true" + oc,
     )
-    .replace(/::\s*(text|int|integer|bigint|numeric|boolean|date|time|timestamptz)\b/g, "")
+    .replace(/::\s*(text|int|integer|bigint|numeric|boolean|date|time|timestamptz|double precision)\b/g, "")
     .replace(/\bilike\b/gi, "like")
     .replace(/\bnow\(\)\s*\+\s*interval\s*'(\d+)\s+(day|days|hour|hours)'/gi, "datetime('now', '+$1 $2')")
     .replace(/\bnow\(\)/gi, "CURRENT_TIMESTAMP");
@@ -145,6 +183,7 @@ function translateDdl(statement: string): string {
   return statement
     .replace(/\bserial\b/gi, "integer")
     .replace(/\btimestamptz\b/gi, "text")
+    .replace(/\bdouble precision\b/gi, "real")
     .replace(/\bnow\(\)/gi, "CURRENT_TIMESTAMP")
     .replace(/\bilike\b/gi, "like")
     .replace(/^(\s*update\s+[a-z_]+)\s+(?!set\b)([a-z_]+)\b/i, "$1 as $2");
@@ -197,7 +236,7 @@ function runMigration(db: DatabaseSync, file: string, migration: string) {
     if (!statement) continue;
     if (/^select\s+setval\s*\(/i.test(statement)) continue;
     if (/^alter\s+table\s+\S+\s+drop\s+constraint/i.test(statement)) continue;
-    if (/^alter\s+table\s+\S+\s+alter\s+column\s+\S+\s+set\s+not\s+null/i.test(statement)) continue;
+    if (/^alter\s+table\s+\S+\s+alter\s+column\s+\S+\s+(set|drop)\s+not\s+null/i.test(statement)) continue;
     const addCheck = statement.match(/^alter\s+table\s+\S+\s+add\s+constraint\s+\S+\s+check\b/i);
     if (addCheck) continue; // SQLite cannot add CHECK constraints after table creation; the app validates inputs.
     const addUnique = statement.match(

@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   try {
     const owner = await requireOwner(request);
     if (owner instanceof Response) return owner;
-    if (!rateLimit(accountKey("billing-checkout", owner.email), 10, 15 * 60 * 1000)) {
+    if (!(await rateLimit(accountKey("billing-checkout", owner.email), 10, 15 * 60 * 1000))) {
       throw new HttpError(429, "Too many checkout attempts. Try again later.");
     }
     if (!stripeCheckoutReady()) {

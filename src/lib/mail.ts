@@ -33,6 +33,19 @@ export function canonicalOnboardingUrl(token: string): string {
 }
 
 export async function sendMail(message: MailMessage): Promise<MailResult> {
+  const { ensureBrandedHtml } = await import("./email-template");
+  const branded: MailMessage = { ...message, html: ensureBrandedHtml(message) };
+  const result = await deliverMail(branded);
+  try {
+    const { recordMail } = await import("./mail-outbox");
+    await recordMail(branded, result);
+  } catch {
+    // Delivery still succeeds if the outbox table is not migrated yet.
+  }
+  return result;
+}
+
+async function deliverMail(message: MailMessage): Promise<MailResult> {
   const resendKey = process.env.RESEND_API_KEY?.trim() ?? "";
   if (resendKey) {
     try {
@@ -85,7 +98,7 @@ export async function sendMail(message: MailMessage): Promise<MailResult> {
   return {
     status: "preview",
     provider: "none",
-    detail: "No email provider is configured on this host. Copy the onboarding link and share it with the new hire.",
+    detail: "No email provider is configured on this host. The message was saved to the preview outbox. Copy the onboarding link and share it with the new hire.",
   };
 }
 

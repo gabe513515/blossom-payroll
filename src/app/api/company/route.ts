@@ -1,4 +1,5 @@
-import { requireManager, viewerJson } from "@/lib/access";
+import { requireCompany, requireManager, viewerJson } from "@/lib/access";
+import { writeAudit } from "@/lib/audit";
 import { sql } from "@/lib/db";
 import { industryById, industryLabel, parseIndustry } from "@/lib/industries";
 import { asPayFrequency } from "@/lib/pay-schedule";
@@ -8,19 +9,25 @@ import { asRecord, jsonError, payFrequency, requiredString } from "@/lib/validat
 
 export const dynamic = "force-dynamic";
 
-function companyPayload(company: { id: number; name: string; industry: string; pay_schedule: string }) {
+function companyPayload(company: Awaited<ReturnType<typeof getCompanyProfile>>) {
   return {
     id: company.id,
     name: company.name,
     industry: industryById(company.industry).id,
     industryLabel: industryLabel(company.industry),
     paySchedule: asPayFrequency(company.pay_schedule),
+    timezone: company.timezone,
+    paydayOffsetDays: company.payday_offset_days,
+    payrollDisplayName: company.payroll_display_name,
+    payrollFooter: company.payroll_footer,
+    taxState: company.tax_state,
+    require2faPayroll: company.require_2fa_payroll,
   };
 }
 
 export async function GET(request: Request) {
   try {
-    const viewer = await requireManager(request);
+    const viewer = await requireCompany(request);
     if (viewer instanceof Response) return viewer;
     const company = await getCompanyProfile(viewer.companyId);
     return viewerJson({ company: companyPayload(company) });
@@ -50,11 +57,37 @@ export async function PATCH(request: Request) {
         manager.companyId,
       ]);
     }
+    const pruned: string[] = [];
     if (industry !== industryById(existing.industry).id) {
+      const previous = industryById(existing.industry);
+      if (body.replaceStarterRoles === true || body.pruneStarterRoles === true) {
+        const unused = await sql<{ id: number; name: string }>(
+          `select r.id, r.name
+           from job_roles r
+           where r.company_id = $1
+             and r.starter_industry = $2
+             and not exists (select 1 from employees e where e.role_id = r.id)`,
+          [manager.companyId, previous.id],
+        );
+        for (const role of unused) {
+          await sql("delete from job_roles where id = $1 and company_id = $2", [role.id, manager.companyId]);
+          pruned.push(role.name);
+        }
+      }
       await seedStarterRoles(manager.companyId, industry);
     }
+    await writeAudit({
+      companyId: manager.companyId,
+      actorSub: manager.sub,
+      actorEmail: manager.email,
+      action: "update",
+      entityType: "company",
+      entityId: manager.companyId,
+      oldValues: existing,
+      newValues: { name, industry, schedule, pruned },
+    });
     const company = await getCompanyProfile(manager.companyId);
-    return viewerJson({ company: companyPayload(company) });
+    return viewerJson({ company: companyPayload(company), prunedStarterRoles: pruned });
   } catch (error) {
     return jsonError(error);
   }

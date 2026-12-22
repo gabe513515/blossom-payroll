@@ -34,12 +34,13 @@ export async function createCompany(
   owner: "self" | "invite",
   industry: IndustryId,
   paySchedule: PayFrequency = "biweekly",
+  worksite?: { address: string; latitude: number; longitude: number; radiusMeters: number; timezone: string },
 ): Promise<{ id: number; name: string; industry: IndustryId; paySchedule: PayFrequency }> {
   const setup = industryById(industry);
   const schedule = asPayFrequency(paySchedule);
   const inserted = await sql<{ id: number; name: string; industry: string; pay_schedule: string }>(
-    "insert into companies (name, industry, pay_schedule) values ($1, $2, $3) returning id, name, industry, pay_schedule",
-    [name, setup.id, schedule],
+    "insert into companies (name, industry, pay_schedule, timezone) values ($1, $2, $3, $4) returning id, name, industry, pay_schedule",
+    [name, setup.id, schedule, worksite?.timezone || "America/Chicago"],
   );
   const company = inserted[0];
   if (owner === "self") {
@@ -78,10 +79,10 @@ export async function createCompany(
   const departmentIds = new Map(departments.map((department) => [department.name, department.id]));
   for (const role of setup.roles) {
     await sql(
-      `insert into job_roles (company_id, name, department_id, default_pay_rate)
-       values ($1, $2, $3, $4)
+      `insert into job_roles (company_id, name, department_id, default_pay_rate, starter_industry)
+       values ($1, $2, $3, $4, $5)
        on conflict (company_id, name) do nothing`,
-      [company.id, role.name, departmentIds.get(role.department) ?? departments[0]?.id ?? null, role.defaultPayRate],
+      [company.id, role.name, departmentIds.get(role.department) ?? departments[0]?.id ?? null, role.defaultPayRate, setup.id],
     );
   }
 
@@ -94,6 +95,23 @@ export async function createCompany(
       `insert into benefits (company_id, name, category, summary, details, employer_paid)
        values ($1, $2, $3, $4, $5, $6)`,
       [company.id, benefit, category, summary, details, employerPaid],
+    );
+  }
+
+  await sql(`insert into company_timekeeping (company_id) values ($1) on conflict (company_id) do nothing`, [company.id]);
+  if (worksite) {
+    await sql(
+      `insert into company_worksites (company_id, name, address, latitude, longitude, radius_meters, timezone, is_primary)
+       values ($1, $2, $3, $4, $5, $6, $7, true)`,
+      [
+        company.id,
+        "Primary worksite",
+        worksite.address,
+        worksite.latitude,
+        worksite.longitude,
+        worksite.radiusMeters,
+        worksite.timezone,
+      ],
     );
   }
 

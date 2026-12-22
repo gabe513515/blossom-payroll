@@ -36,6 +36,18 @@ Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Local data is stored in `.p
 
 ## Data
 
-The app uses Postgres when `DATABASE_URL` is set. Without it, the server uses PGlite. Schema and sample data live in `migrations/`.
+The app uses Postgres when `DATABASE_URL` is set. Without it, local development uses an in-memory SQLite fallback. Production refuses to start without `DATABASE_URL`. Schema and sample data live in `migrations/`.
+
+## Environment variables
+
+- `DATABASE_URL` — Postgres connection string. Required in production.
+- `SESSION_SECRET` — session signing secret. Required in production.
+- `BANK_ENCRYPTION_KEY` — AES-256-GCM key for employee bank numbers. Required in production.
+- `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` — Stripe billing. When both are set, subscription status and plan employee limits are enforced.
+- `APP_BASE_URL` — public origin used for email logo and links. Defaults to `https://blossompayroll.com`.
+- `RESEND_API_KEY` or `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` — email for verification, password reset, 2FA codes, and offer letters. If unset, the app shows preview links and codes. Every HTML email includes the Blossom Payroll logo.
+- Optional S3/R2: `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION`, `S3_ENDPOINT`. Without these, uploaded documents are stored in Postgres.
+
+Health checks can use `/api/health`. Privacy and terms are at `/privacy` and `/terms`. Capacitor packaging notes are in `docs/MOBILE_STORES.md`.
 
 Sample data covers one sample restaurant employer, staff across Management, Front of House, Kitchen, and Bar, several weeks of shifts, timesheets with pending approvals and an overtime alert, a closed pay period ready for payroll, one paid payroll run, benefits, open roles, and HR documents. New companies choose a different industry and do not receive those restaurant roles unless they pick Restaurant & Hospitality.

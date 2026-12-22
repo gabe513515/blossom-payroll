@@ -5,6 +5,7 @@ import { Plus, Search } from "lucide-react";
 import { api } from "@/lib/api";
 import type { Policy } from "@/lib/types";
 import { useAccess } from "@/components/AccessProvider";
+import { DocumentDesk } from "@/components/DocumentDesk";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
 const CATEGORIES = ["Handbook", "Attendance", "PTO", "Safety", "Conduct", "Payroll", "Onboarding", "Forms"];
@@ -94,6 +95,7 @@ export default function PoliciesPage() {
         }
       />
       <ErrorBanner message={error} />
+      <DocumentDesk category="handbook" canUpload={manager} />
 
       <div className="mb-4 grid gap-3">
         <label className="relative">

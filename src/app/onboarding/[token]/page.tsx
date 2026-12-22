@@ -19,6 +19,10 @@ type OnboardingState = {
   letter: string;
   offerSignature: string;
   offerSignedAt: string | null;
+  declineReason: string;
+  declinedAt: string | null;
+  decided: boolean;
+  expired: boolean;
   accountExists: boolean;
   onboardingStatus: string;
   detailsCompleted: boolean;
@@ -50,6 +54,7 @@ export default function OnboardingPage() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [signature, setSignature] = useState("");
+  const [declineReason, setDeclineReason] = useState("");
   const [password, setPassword] = useState("");
   const [details, setDetails] = useState({
     phone: "",
@@ -109,6 +114,7 @@ export default function OnboardingPage() {
 
   const step = useMemo(() => {
     if (!state) return 1;
+    if (state.onboardingStatus === "offer_declined") return 0;
     if (!state.offerSignedAt) return 1;
     if (state.onboardingStatus === "offer_accepted" || state.onboardingStatus === "offer_sent") return 2;
     if (!state.detailsCompleted) return 3;
@@ -146,15 +152,33 @@ export default function OnboardingPage() {
           <p className="text-sm text-muted">
             {state.companyName} · Step {Math.min(step, 4)} of 4
           </p>
+          {step === 0 ? (
+            <section className="grid gap-3 rounded-3xl border border-line bg-card p-5">
+              <h2 className="font-display text-2xl text-pine-deep">Offer declined</h2>
+              <p className="text-sm leading-6 text-muted">
+                You declined this offer{state.declineReason ? `: ${state.declineReason}` : "."} The company hiring dashboard now shows Offer Declined. This link can no longer accept the offer.
+              </p>
+            </section>
+          ) : null}
           {step === 1 ? (
             <section className="grid gap-3 rounded-3xl border border-line bg-card p-5">
               <h2 className="font-display text-2xl text-pine-deep">Offer letter</h2>
+              <p className="text-sm text-muted">
+                {state.role} · {state.departmentName} · ${state.payRate.toFixed(2)}/hr · {state.payFrequency} · starts {state.startDate}
+              </p>
               <pre className="whitespace-pre-wrap rounded-2xl bg-paper p-4 text-sm leading-6">{state.letter}</pre>
+              {state.customMessage ? <p className="text-sm leading-6">{state.customMessage}</p> : null}
               <Field label="Type your full legal name to e-sign">
                 <input className={inputClass} value={signature} onChange={(event) => setSignature(event.target.value)} />
               </Field>
               <Button disabled={saving} onClick={() => void submit("/accept", { signature })}>
-                Sign and accept offer
+                Accept offer
+              </Button>
+              <Field label="Optional decline reason">
+                <textarea className={`${inputClass} min-h-20 py-2`} value={declineReason} onChange={(event) => setDeclineReason(event.target.value)} />
+              </Field>
+              <Button variant="danger" disabled={saving} onClick={() => void submit("/decline", { reason: declineReason })}>
+                Decline offer
               </Button>
             </section>
           ) : null}

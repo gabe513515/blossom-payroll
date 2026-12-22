@@ -8,6 +8,7 @@ import {
   runsPayroll,
   viewerJson,
 } from "@/lib/access";
+import { assertBillingAllowsStaff } from "@/lib/billing-guard";
 import { sql } from "@/lib/db";
 import { createOfferForExistingEmployee, statusesForCompany } from "@/lib/offers";
 import { asPayFrequency } from "@/lib/pay-schedule";
@@ -74,6 +75,7 @@ export async function POST(request: Request) {
   try {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
+    await assertBillingAllowsStaff(manager.companyId);
     const body = asRecord(await request.json());
     const assignedRole = await resolveAssignedRole(manager.companyId, body.roleId, body.role);
     const departmentId = requiredId(body.departmentId ?? assignedRole.departmentId, "Department");

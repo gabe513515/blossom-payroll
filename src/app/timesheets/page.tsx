@@ -7,6 +7,7 @@ import { addDays, businessToday, formatDayLabel, formatRange, formatTime, payPer
 import { periodLength } from "@/lib/pay-schedule";
 import type { Employee, PayFrequency, Timesheet, TimesheetStatus } from "@/lib/types";
 import { useAccess } from "@/components/AccessProvider";
+import { ClockPanel } from "@/components/ClockPanel";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
 const FILTERS: Array<"all" | TimesheetStatus> = ["all", "pending", "approved", "flagged"];
@@ -152,6 +153,7 @@ export default function TimesheetsPage() {
         }
       />
       <ErrorBanner message={error} />
+      {access.employeeId ? <ClockPanel /> : null}
 
       <div className="mb-4 flex items-center justify-between gap-3 rounded-3xl border border-line bg-card px-3 py-3">
         <Button variant="secondary" onClick={() => shiftPeriod(-1)} aria-label="Previous pay period">
@@ -286,6 +288,7 @@ function TimesheetEditor({
   const [breakMinutes, setBreakMinutes] = useState(String(row.breakMinutes));
   const [tips, setTips] = useState(String(row.tips));
   const [managerNote, setManagerNote] = useState(row.managerNote);
+  const [correctionReason, setCorrectionReason] = useState(row.correctionReason ?? "");
 
   return (
     <Modal title={row.employeeName} onClose={onClose}>
@@ -302,6 +305,7 @@ function TimesheetEditor({
             breakMinutes: Number(breakMinutes),
             tips: Number(tips),
             managerNote,
+            correctionReason,
           });
         }}
       >
@@ -332,6 +336,9 @@ function TimesheetEditor({
             {row.clockIn}–{row.clockOut} · {row.breakMinutes} min break. Pay stays with the company admin.
           </p>
         )}
+        <Field label="Correction reason">
+          <input className={inputClass} value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} />
+        </Field>
         <Field label="Manager note">
           <textarea
             className={`${inputClass} min-h-24 py-2`}
@@ -355,6 +362,7 @@ function TimesheetEditor({
                 breakMinutes: Number(breakMinutes),
                 tips: Number(tips),
                 managerNote,
+                correctionReason,
                 status: "approved",
               })
             }
@@ -371,6 +379,7 @@ function TimesheetEditor({
                 breakMinutes: Number(breakMinutes),
                 tips: Number(tips),
                 managerNote,
+                correctionReason,
                 status: "flagged",
               })
             }

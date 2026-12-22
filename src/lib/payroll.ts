@@ -1,5 +1,6 @@
 import { addDays, payPeriodFor, startOfWeek } from "./dates";
 import { roundHours, roundMoney } from "./labor";
+import { calculatePayrollTax } from "./tax";
 import type { Employee, PayFrequency, PayStub, PayrollException, Timesheet } from "./types";
 import { HttpError } from "./validate";
 
@@ -71,7 +72,18 @@ export function buildPayStubs(
     const eligibleWages = roundMoney(regularPay + overtimePay);
     const retirementEmployee = roundMoney(eligibleWages * employee.retirementRate);
     const retirementEmployer = employee.retirementRate > 0 ? roundMoney(eligibleWages * 0.03) : 0;
-    const withholding = roundMoney((grossPay - retirementEmployee) * employee.withholdingRate);
+    const taxable = roundMoney(grossPay - retirementEmployee);
+    const tax = calculatePayrollTax({
+      taxableWages: taxable,
+      payFrequency: employee.payFrequency,
+      state: employee.taxState,
+      federalOverride: employee.federalWithholdingOverride,
+      stateOverride: employee.stateWithholdingOverride,
+      socialSecurityOverride: employee.ssWithholdingOverride,
+      medicareOverride: employee.medicareWithholdingOverride,
+      legacyRate: employee.withholdingRate,
+    });
+    const withholding = tax.total;
 
     stubs.push({
       employeeId: employee.id,
@@ -87,6 +99,10 @@ export function buildPayStubs(
       grossPay,
       withholdingRate: employee.withholdingRate,
       withholding,
+      federalWithholding: tax.federal,
+      stateWithholding: tax.state,
+      socialSecurity: tax.socialSecurity,
+      medicare: tax.medicare,
       eligibleWages,
       retirementRate: employee.retirementRate,
       retirementEmployee,
@@ -113,7 +129,7 @@ export function payrollExceptions(timesheets: Timesheet[]): PayrollException[] {
     }));
 }
 
-export function paydayFor(periodEnd: string, frequency: PayFrequency = "biweekly"): string {
+export function paydayFor(periodEnd: string, frequency: PayFrequency = "biweekly", offsetDays = 5): string {
   void frequency;
-  return addDays(periodEnd, 5);
+  return addDays(periodEnd, offsetDays);
 }

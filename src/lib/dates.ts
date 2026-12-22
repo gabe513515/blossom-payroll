@@ -1,15 +1,12 @@
+const DEFAULT_TIMEZONE = "America/Chicago";
+
 /**
- * Current business date (America/Chicago) as YYYY-MM-DD.
- *
- * This used to be a fixed demo date ("2026-12-21"), which froze the schedule,
- * timesheets, and payroll screens on that day and, because payroll can only be
- * run after a pay period ends (end < DEMO_TODAY), would have permanently blocked
- * payroll for every pay period ending on or after Dec 21, 2026.
+ * Current business date as YYYY-MM-DD in the given IANA timezone.
+ * Defaults to America/Chicago only when a company timezone is not available.
  */
-export function businessToday(): string {
-  // en-CA formats as YYYY-MM-DD.
+export function businessToday(timeZone = DEFAULT_TIMEZONE): string {
   return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Chicago",
+    timeZone: timeZone || DEFAULT_TIMEZONE,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -18,6 +15,7 @@ export function businessToday(): string {
 
 export const DEMO_TODAY = businessToday();
 export const PAY_PERIOD_ANCHOR = "2026-12-14";
+export const DEFAULT_COMPANY_TIMEZONE = DEFAULT_TIMEZONE;
 
 export function parseIsoDate(value: string): Date {
   const [year, month, day] = value.split("-").map(Number);
@@ -106,7 +104,6 @@ export function formatRange(start: string, end: string): string {
   const endLabel = endDate.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
-    year: "numeric",
     timeZone: "UTC",
   });
   return `${startLabel} – ${endLabel}`;
@@ -118,8 +115,9 @@ export function minutesFromTime(value: string): number {
 }
 
 export function timeFromMinutes(total: number): string {
-  const hours = Math.floor(total / 60);
-  const minutes = total % 60;
+  const wrapped = ((total % (24 * 60)) + 24 * 60) % (24 * 60);
+  const hours = Math.floor(wrapped / 60);
+  const minutes = wrapped % 60;
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 }
 
@@ -130,18 +128,62 @@ export function formatTime(value: string): string {
   return `${hour12}:${String(minutes).padStart(2, "0")} ${suffix}`;
 }
 
+export function minutesBetween(start: string, end: string): number {
+  const startMinutes = minutesFromTime(start);
+  const endMinutes = minutesFromTime(end);
+  if (endMinutes === startMinutes) return 0;
+  if (endMinutes > startMinutes) return endMinutes - startMinutes;
+  return 24 * 60 - startMinutes + endMinutes;
+}
+
 export function hoursBetween(start: string, end: string): number {
-  return Math.max(0, minutesFromTime(end) - minutesFromTime(start)) / 60;
+  return minutesBetween(start, end) / 60;
 }
 
-export function scheduledPaidHours(start: string, end: string): number {
+export function isOvernight(start: string, end: string): boolean {
+  return minutesFromTime(end) < minutesFromTime(start);
+}
+
+export type MealRules = {
+  mealBreakMinutes: number;
+  mealRequiredAfterHours: number;
+  mealPaid: boolean;
+};
+
+export const DEFAULT_MEAL_RULES: MealRules = {
+  mealBreakMinutes: 30,
+  mealRequiredAfterHours: 6,
+  mealPaid: false,
+};
+
+export function scheduledPaidHours(start: string, end: string, rules: MealRules = DEFAULT_MEAL_RULES): number {
   const duration = hoursBetween(start, end);
-  return duration >= 6 ? Math.max(0, duration - 0.5) : duration;
+  if (rules.mealPaid) return duration;
+  return duration >= rules.mealRequiredAfterHours
+    ? Math.max(0, duration - rules.mealBreakMinutes / 60)
+    : duration;
 }
 
-export function paidHours(clockIn: string, clockOut: string, breakMinutes: number): number {
-  const worked = minutesFromTime(clockOut) - minutesFromTime(clockIn) - breakMinutes;
-  return Math.max(0, worked) / 60;
+export function roundPunchMinutes(totalMinutes: number, roundingMinutes: number, mode: string): number {
+  if (!roundingMinutes || roundingMinutes <= 0) return totalMinutes;
+  const remainder = totalMinutes % roundingMinutes;
+  if (mode === "up") return remainder === 0 ? totalMinutes : totalMinutes + (roundingMinutes - remainder);
+  if (mode === "down") return totalMinutes - remainder;
+  return remainder * 2 >= roundingMinutes ? totalMinutes + (roundingMinutes - remainder) : totalMinutes - remainder;
+}
+
+export function paidHours(
+  clockIn: string,
+  clockOut: string,
+  breakMinutes: number,
+  options?: { mealPaid?: boolean; roundingMinutes?: number; roundingMode?: string },
+): number {
+  let worked = minutesBetween(clockIn, clockOut);
+  if (options?.roundingMinutes) {
+    worked = roundPunchMinutes(worked, options.roundingMinutes, options.roundingMode ?? "nearest");
+  }
+  const unpaidBreak = options?.mealPaid ? 0 : breakMinutes;
+  return Math.max(0, worked - unpaidBreak) / 60;
 }
 
 export function isIsoDate(value: string): boolean {
@@ -150,4 +192,20 @@ export function isIsoDate(value: string): boolean {
 
 export function isTime(value: string): boolean {
   return /^\d{2}:\d{2}$/.test(value) && minutesFromTime(value) < 24 * 60;
+}
+
+export function localDateTime(timeZone: string, at = new Date()): { date: string; time: string } {
+  const date = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timeZone || DEFAULT_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(at);
+  const time = new Intl.DateTimeFormat("en-GB", {
+    timeZone: timeZone || DEFAULT_TIMEZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(at);
+  return { date, time };
 }

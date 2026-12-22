@@ -58,10 +58,10 @@ export async function seedStarterRoles(companyId: number, industry: IndustryId):
 
   for (const role of setup.roles) {
     await sql(
-      `insert into job_roles (company_id, name, department_id, default_pay_rate)
-       values ($1, $2, $3, $4)
+      `insert into job_roles (company_id, name, department_id, default_pay_rate, starter_industry)
+       values ($1, $2, $3, $4, $5)
        on conflict (company_id, name) do nothing`,
-      [companyId, role.name, byName.get(role.department) ?? fallbackDepartmentId, role.defaultPayRate],
+      [companyId, role.name, byName.get(role.department) ?? fallbackDepartmentId, role.defaultPayRate, industry],
     );
   }
 }

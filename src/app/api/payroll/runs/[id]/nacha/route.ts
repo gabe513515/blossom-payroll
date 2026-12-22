@@ -1,4 +1,5 @@
 import { requireManager } from "@/lib/access";
+import { decryptedBank } from "@/lib/queries";
 import { sql } from "@/lib/db";
 import { buildNachaFile, isValidAbaRouting, NachaError, normalizeEin, type NachaEntry } from "@/lib/nacha";
 import { asPayFrequency } from "@/lib/pay-schedule";
@@ -79,14 +80,17 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
        order by e.last_name, e.first_name, e.id`,
       [runId, manager.companyId],
     );
-    const entries: NachaEntry[] = stubs.map((stub) => ({
-      employeeId: stub.employee_id,
-      name: stub.employee_name,
-      routing: stub.bank_routing ?? "",
-      account: stub.bank_account ?? "",
-      accountType: stub.bank_account_type ?? "checking",
-      netPay: Number(stub.net_pay),
-    }));
+    const entries: NachaEntry[] = stubs.map((stub) => {
+      const bank = decryptedBank({ bank_routing: stub.bank_routing ?? "", bank_account: stub.bank_account ?? "" });
+      return {
+        employeeId: stub.employee_id,
+        name: stub.employee_name,
+        routing: bank.routing,
+        account: bank.account,
+        accountType: stub.bank_account_type ?? "checking",
+        netPay: Number(stub.net_pay),
+      };
+    });
 
     let file;
     try {

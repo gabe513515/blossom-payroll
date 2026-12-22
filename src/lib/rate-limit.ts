@@ -1,5 +1,4 @@
-const windows = new Map<string, { count: number; resetAt: number }>();
-const MAX_WINDOWS = 4000;
+import { sql } from "./db";
 
 function trustedClientAddress(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -14,17 +13,6 @@ function trustedClientAddress(request: Request): string {
   return "local";
 }
 
-function prune(now: number) {
-  for (const [key, value] of windows) {
-    if (value.resetAt <= now) windows.delete(key);
-  }
-  while (windows.size > MAX_WINDOWS) {
-    const oldest = windows.keys().next().value;
-    if (oldest == null) break;
-    windows.delete(oldest);
-  }
-}
-
 export function clientKey(request: Request, scope: string): string {
   return `${scope}:${trustedClientAddress(request)}`;
 }
@@ -33,16 +21,24 @@ export function accountKey(scope: string, email: string): string {
   return `${scope}:account:${email.trim().toLowerCase()}`;
 }
 
-export function rateLimit(key: string, limit: number, windowMs: number): boolean {
+export async function rateLimit(key: string, limit: number, windowMs: number): Promise<boolean> {
   const now = Date.now();
-  if (windows.size > MAX_WINDOWS / 2) prune(now);
-  const current = windows.get(key);
-  if (!current || current.resetAt <= now) {
-    windows.set(key, { count: 1, resetAt: now + windowMs });
-    if (windows.size > MAX_WINDOWS) prune(now);
+  const resetAt = new Date(now + windowMs).toISOString();
+  const existing = await sql<{ count: number | string; reset_at: string }>(
+    "select count, reset_at::text as reset_at from rate_limit_windows where key = $1",
+    [key],
+  );
+  const row = existing[0];
+  const expired = !row || new Date(row.reset_at).getTime() <= now;
+  if (expired) {
+    await sql(
+      `insert into rate_limit_windows (key, count, reset_at) values ($1, 1, $2)
+       on conflict (key) do update set count = 1, reset_at = excluded.reset_at`,
+      [key, resetAt],
+    );
     return true;
   }
-  if (current.count >= limit) return false;
-  current.count += 1;
+  if (Number(row.count) >= limit) return false;
+  await sql("update rate_limit_windows set count = count + 1 where key = $1", [key]);
   return true;
 }
