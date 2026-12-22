@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { api, money } from "@/lib/api";
-import type { AccessLevel, Department, Employee, EmployeeStatus, PayFrequency } from "@/lib/types";
+import type { AccessLevel, Department, Employee, EmployeeStatus, JobRole, PayFrequency } from "@/lib/types";
 import { canRunPayroll, useAccess } from "@/components/AccessProvider";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
@@ -13,6 +13,7 @@ type Draft = {
   firstName: string;
   lastName: string;
   role: string;
+  roleId: number;
   departmentId: number;
   payRate: string;
   withholdingPercent: string;
@@ -25,12 +26,13 @@ type Draft = {
   status: EmployeeStatus;
 };
 
-const blank = (departmentId: number): Draft => ({
+const blank = (role: JobRole | undefined, departmentId: number): Draft => ({
   firstName: "",
   lastName: "",
-  role: "",
-  departmentId,
-  payRate: "16.00",
+  role: role?.name ?? "",
+  roleId: role?.id ?? 0,
+  departmentId: role?.departmentId ?? departmentId,
+  payRate: (role?.defaultPayRate ?? 16).toFixed(2),
   withholdingPercent: "18",
   payFrequency: "biweekly",
   accessLevel: "staff",
@@ -72,7 +74,7 @@ function ManagerRoster() {
     <div>
       <PageHeader
         eyebrow="Directory"
-        title="People on the floor"
+        title="Team directory"
         description="Managers can see names, roles, and schedules. Pay rates and bank details stay with the company admin."
       />
       <ErrorBanner message={error} />
@@ -96,6 +98,7 @@ function ManagerRoster() {
 function DirectoryDesk() {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [roles, setRoles] = useState<JobRole[]>([]);
   const [query, setQuery] = useState("");
   const [departmentId, setDepartmentId] = useState("all");
   const [status, setStatus] = useState("all");
@@ -105,9 +108,10 @@ function DirectoryDesk() {
 
   async function load() {
     try {
-      const result = await api<{ employees: Employee[]; departments: Department[] }>("/api/employees");
+      const result = await api<{ employees: Employee[]; departments: Department[]; roles: JobRole[] }>("/api/employees");
       setEmployees(result.employees);
       setDepartments(result.departments);
+      setRoles(result.roles ?? []);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load the directory.");
@@ -156,13 +160,18 @@ function DirectoryDesk() {
     <div>
       <PageHeader
         eyebrow="Directory"
-        title="People on the floor"
-        description="Search the roster, filter by department or status, and keep pay rate and contact details current."
+        title="Team directory"
+        description="Search the roster, assign company roles, and keep pay rate and contact details current."
         actions={
-          <Button onClick={() => setDraft(blank(departments[0]?.id ?? 1))}>
-            <Plus size={16} />
-            Add employee
-          </Button>
+          <>
+            <Link href="/company" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm">
+              Manage roles
+            </Link>
+            <Button onClick={() => setDraft(blank(roles[0], departments[0]?.id ?? 1))}>
+              <Plus size={16} />
+              Add employee
+            </Button>
+          </>
         }
       />
       <ErrorBanner message={error} />
@@ -255,6 +264,7 @@ function DirectoryDesk() {
                     firstName: employee.firstName,
                     lastName: employee.lastName,
                     role: employee.role,
+                    roleId: employee.roleId ?? roles.find((role) => role.name === employee.role)?.id ?? 0,
                     departmentId: employee.departmentId,
                     payRate: employee.payRate.toFixed(2),
                     withholdingPercent: (employee.withholdingRate * 100).toFixed(1),
@@ -293,7 +303,27 @@ function DirectoryDesk() {
               </Field>
             </div>
             <Field label="Role">
-              <input className={inputClass} value={draft.role} onChange={(event) => setDraft({ ...draft, role: event.target.value })} />
+              <select
+                className={inputClass}
+                value={draft.roleId}
+                onChange={(event) => {
+                  const roleId = Number(event.target.value);
+                  const role = roles.find((item) => item.id === roleId);
+                  setDraft({
+                    ...draft,
+                    roleId,
+                    role: role?.name ?? draft.role,
+                    departmentId: role?.departmentId ?? draft.departmentId,
+                    payRate: draft.id ? draft.payRate : (role?.defaultPayRate ?? Number(draft.payRate)).toFixed(2),
+                  });
+                }}
+              >
+                {roles.map((role) => (
+                  <option key={role.id} value={role.id}>
+                    {role.name}
+                  </option>
+                ))}
+              </select>
             </Field>
             <Field label="Department">
               <select

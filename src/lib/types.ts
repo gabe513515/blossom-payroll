@@ -22,11 +22,20 @@ export type Department = {
   sortOrder: number;
 };
 
+export type JobRole = {
+  id: number;
+  name: string;
+  departmentId: number | null;
+  departmentName: string;
+  defaultPayRate: number;
+};
+
 export type Employee = {
   id: number;
   firstName: string;
   lastName: string;
   role: string;
+  roleId: number | null;
   departmentId: number;
   departmentName: string;
   departmentColor: string;

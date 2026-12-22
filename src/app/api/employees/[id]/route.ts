@@ -2,6 +2,7 @@ import { discardUnconfirmedPasswordAccounts } from "@/lib/accounts";
 import { requireManager } from "@/lib/access";
 import { sql } from "@/lib/db";
 import { getEmployee, listDepartments } from "@/lib/queries";
+import { resolveAssignedRole } from "@/lib/roles";
 import {
   accessLevel,
   asRecord,
@@ -26,6 +27,11 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const existing = await getEmployee(manager.companyId, id);
     if (!existing) throw new HttpError(404, "Employee was not found.");
     const body = asRecord(await request.json());
+    const assignedRole = await resolveAssignedRole(
+      manager.companyId,
+      body.roleId ?? existing.roleId,
+      body.role ?? existing.role,
+    );
     const departmentId = requiredId(body.departmentId, "Department");
     const departments = await listDepartments(manager.companyId);
     if (!departments.some((department) => department.id === departmentId)) {
@@ -44,13 +50,14 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 
     await sql(
       `update employees
-       set first_name = $1, last_name = $2, role = $3, department_id = $4, pay_rate = $5,
-           withholding_rate = $6, pay_frequency = $7, access_level = $8, app_role = $9, phone = $10, email = $11, hire_date = $12, status = $13, updated_at = now()
-       where id = $14 and company_id = $15`,
+       set first_name = $1, last_name = $2, role = $3, role_id = $4, department_id = $5, pay_rate = $6,
+           withholding_rate = $7, pay_frequency = $8, access_level = $9, app_role = $10, phone = $11, email = $12, hire_date = $13, status = $14, updated_at = now()
+       where id = $15 and company_id = $16`,
       [
         requiredString(body.firstName, "First name", 60),
         requiredString(body.lastName, "Last name", 60),
-        requiredString(body.role, "Role", 80),
+        assignedRole.name,
+        assignedRole.id,
         departmentId,
         payRate,
         withholdingRate,

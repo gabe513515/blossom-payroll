@@ -38,7 +38,7 @@ const SERVICES = [
   {
     href: "/benefits",
     title: "Benefits",
-    detail: "Medical, dental and vision, paid time off, shift meals, paid sick time, and the 401(k) plan.",
+    detail: "Medical, dental and vision, paid time off, paid sick time, workplace benefits, and the 401(k) plan.",
   },
   {
     href: "/hiring",

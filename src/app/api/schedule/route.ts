@@ -1,7 +1,7 @@
 import { hideEmployeePay, requireCompany, runsPayroll, seesTeam, viewerJson } from "@/lib/access";
 import { businessToday, isIsoDate, startOfWeek, weekDays } from "@/lib/dates";
-import { findCoverageGaps, overtimeFromHours, roundHours, scheduledHoursByEmployee } from "@/lib/labor";
-import { listDepartments, listEmployees, listShifts } from "@/lib/queries";
+import { coverageRulesFor, findCoverageGaps, overtimeFromHours, roundHours, scheduledHoursByEmployee } from "@/lib/labor";
+import { getCompanyProfile, listDepartments, listEmployees, listShifts } from "@/lib/queries";
 import { HttpError, jsonError } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,8 @@ export async function GET(request: Request) {
     const weekStart = startOfWeek(weekParam);
     const days = weekDays(weekStart);
     const weekEnd = days[6];
-    const [departments, employees, shifts] = await Promise.all([
+    const [company, departments, employees, shifts] = await Promise.all([
+      getCompanyProfile(viewer.companyId),
       listDepartments(viewer.companyId),
       listEmployees(viewer.companyId),
       listShifts(viewer.companyId, weekStart, weekEnd),
@@ -44,7 +45,7 @@ export async function GET(request: Request) {
       departments,
       employees: staff,
       shifts: visibleShifts,
-      gaps: team ? findCoverageGaps(shifts, days) : [],
+      gaps: team ? findCoverageGaps(shifts, days, coverageRulesFor(company.industry, departments)) : [],
       overtimeRisks: payroll ? overtimeFromHours(employees, hours, "scheduled") : [],
     });
   } catch (error) {

@@ -4,7 +4,9 @@ import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { SignInScreen } from "@/components/SignInScreen";
+import { IndustrySelect } from "@/components/IndustrySelect";
 import { Button, Field, inputClass } from "@/components/ui";
+import type { IndustryId } from "@/lib/industries";
 
 export type Access = {
   role: "admin" | "specialist" | "manager" | "employee";
@@ -106,6 +108,7 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
 
 function CompanySetup({ access, onReady }: { access: Access; onReady: () => void }) {
   const [name, setName] = useState("");
+  const [industry, setIndustry] = useState<IndustryId | "">("");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [companies, setCompanies] = useState<Array<{ id: number; name: string }>>([]);
   const [error, setError] = useState("");
@@ -115,9 +118,14 @@ function CompanySetup({ access, onReady }: { access: Access; onReady: () => void
     if (access.firm) return;
     try {
       const pending = window.sessionStorage.getItem("blossom-pending-company");
+      const pendingIndustry = window.sessionStorage.getItem("blossom-pending-industry");
       if (pending) {
         setName(pending);
         window.sessionStorage.removeItem("blossom-pending-company");
+      }
+      if (pendingIndustry) {
+        setIndustry(pendingIndustry as IndustryId);
+        window.sessionStorage.removeItem("blossom-pending-industry");
       }
     } catch {
       /* ignore */
@@ -134,9 +142,10 @@ function CompanySetup({ access, onReady }: { access: Access; onReady: () => void
   async function createCompany() {
     setSaving(true);
     try {
+      if (!industry) throw new Error("Choose the company industry.");
       await api("/api/companies", {
         method: "POST",
-        body: JSON.stringify(access.firm ? { name, ownerEmail } : { name }),
+        body: JSON.stringify(access.firm ? { name, ownerEmail, industry } : { name, industry }),
       });
       onReady();
     } catch (err) {
@@ -207,6 +216,7 @@ function CompanySetup({ access, onReady }: { access: Access; onReady: () => void
         <Field label="Company name">
           <input className={inputClass} value={name} onChange={(event) => setName(event.target.value)} />
         </Field>
+        <IndustrySelect value={industry} onChange={setIndustry} />
         {access.firm ? (
           <Field label="Company owner email">
             <input className={inputClass} type="email" value={ownerEmail} onChange={(event) => setOwnerEmail(event.target.value)} />

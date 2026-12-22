@@ -2,6 +2,7 @@ import { discardUnconfirmedPasswordAccounts } from "@/lib/accounts";
 import { accessDenied, requireViewer, viewerJson } from "@/lib/access";
 import { createCompany } from "@/lib/companies";
 import { sql } from "@/lib/db";
+import { parseIndustry } from "@/lib/industries";
 import { asRecord, emailAddress, jsonError, requiredString } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -14,10 +15,11 @@ export async function POST(request: Request) {
 
     const body = asRecord(await request.json());
     const name = requiredString(body.name, "Company name", 80);
+    const industry = parseIndustry(body.industry);
 
     if (viewer.firm) {
       const ownerEmail = emailAddress(body.ownerEmail);
-      const company = await createCompany(name, viewer.sub, viewer.email, "invite");
+      const company = await createCompany(name, viewer.sub, viewer.email, "invite", industry);
       await sql(
         `insert into company_invites (company_id, email, role, invited_by)
          values ($1, $2, 'admin', $3)`,
@@ -28,7 +30,7 @@ export async function POST(request: Request) {
     }
 
     if (viewer.companyId != null) return accessDenied("This sign-in already belongs to a company.");
-    const company = await createCompany(name, viewer.sub, viewer.email, "self");
+    const company = await createCompany(name, viewer.sub, viewer.email, "self", industry);
     return viewerJson({ company }, 201);
   } catch (error) {
     if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {

@@ -53,7 +53,7 @@ export default function BenefitsPage() {
       <PageHeader
         eyebrow="Benefits"
         title="What Blossom provides"
-        description="Medical, dental, vision, paid time off, shift meals, and a 401(k). If an employee contributes, Blossom adds 3% of eligible wages."
+        description="Medical, dental, vision, paid time off, workplace benefits, and a 401(k). If an employee contributes, Blossom adds 3% of eligible wages."
       />
       <ErrorBanner message={error} />
 

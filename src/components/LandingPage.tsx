@@ -13,7 +13,7 @@ const SERVICES = [
 
 const STEPS = [
   { title: "Pick your plan", detail: "Compare every plan and price below and choose the one that fits your team." },
-  { title: "Add your company & create your login", detail: "Enter your company name, your name, email, and a password. Your company's workspace is private to you." },
+  { title: "Add your company & create your login", detail: "Enter your company name, choose the industry, and create your login. Your company's workspace is private to you." },
   { title: "Run payroll in minutes", detail: "Add your employees, build the schedule, approve timesheets, and run payroll from one dashboard." },
 ];
 

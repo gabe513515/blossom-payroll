@@ -105,6 +105,12 @@ export function emailAddress(value: unknown): string {
   return email;
 }
 
+export function isUniqueViolation(error: unknown): boolean {
+  if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") return true;
+  const message = error instanceof Error ? error.message : String(error);
+  return /unique constraint failed/i.test(message);
+}
+
 export function jsonError(error: unknown): Response {
   if (error instanceof HttpError) {
     return Response.json({ error: error.message }, { status: error.status });
