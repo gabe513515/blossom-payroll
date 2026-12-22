@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, money } from "@/lib/api";
-import { Button, ErrorBanner, PageHeader } from "@/components/ui";
+import { Badge, Button, ErrorBanner, PageHeader } from "@/components/ui";
 
 type Plan = {
   tier: "starter" | "growth" | "scale";
@@ -47,6 +47,21 @@ type CheckoutStart = {
   unlocked?: boolean;
   planTier?: string;
   promoCode?: string;
+};
+
+type AppliedPromo = {
+  promoCode: string;
+  percentOff: number;
+  message: string;
+};
+
+type ApplyPromoResult = {
+  unlocked?: boolean;
+  applied?: boolean;
+  posUnlocked?: boolean;
+  promoCode?: string;
+  percentOff?: number;
+  message?: string;
 };
 
 type EmbeddedCheckoutHandle = {
@@ -104,10 +119,17 @@ export function BillingDesk() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
   const [promoCode, setPromoCode] = useState("");
+  const [promoError, setPromoError] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState<AppliedPromo | null>(null);
   const [embeddedOpen, setEmbeddedOpen] = useState(false);
   const [hostedFallbackPlan, setHostedFallbackPlan] = useState<Plan["tier"] | "">("");
   const embeddedCheckout = useRef<EmbeddedCheckoutHandle | null>(null);
   const errorRef = useRef<HTMLDivElement | null>(null);
+  const promoErrorRef = useRef<HTMLParagraphElement | null>(null);
+
+  function checkoutPromoCode() {
+    return (appliedPromo?.promoCode || promoCode).trim();
+  }
 
   async function load() {
     try {
@@ -152,6 +174,10 @@ export function BillingDesk() {
     if (error) errorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [error]);
 
+  useEffect(() => {
+    if (promoError) promoErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [promoError]);
+
   async function openUnlockedWorkspace(promoCodeUsed?: string) {
     setNotice(
       promoCodeUsed
@@ -168,7 +194,7 @@ export function BillingDesk() {
       method: "POST",
       body: JSON.stringify({
         planTier,
-        promoCode: promoCode.trim(),
+        promoCode: checkoutPromoCode(),
         uiMode: "hosted",
       }),
     });
@@ -194,7 +220,7 @@ export function BillingDesk() {
         method: "POST",
         body: JSON.stringify({
           planTier,
-          promoCode: promoCode.trim(),
+          promoCode: checkoutPromoCode(),
           uiMode: "embedded",
         }),
       });
@@ -233,7 +259,7 @@ export function BillingDesk() {
     try {
       const result = await api<CheckoutStart>("/api/pos/addon", {
         method: "POST",
-        body: JSON.stringify({ uiMode: "hosted", promoCode: promoCode.trim() }),
+        body: JSON.stringify({ uiMode: "hosted", promoCode: checkoutPromoCode() }),
       });
       if (result.unlocked) {
         setNotice("Blossom POS is unlocked for this company.");
@@ -245,6 +271,51 @@ export function BillingDesk() {
       window.location.href = result.url;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not start POS checkout.");
+      setBusy("");
+    }
+  }
+
+  async function applyPromoCode() {
+    const code = promoCode.trim();
+    setPromoError("");
+    setError("");
+    if (!code) {
+      setPromoError("Enter a promo code.");
+      return;
+    }
+    setBusy("promo");
+    try {
+      const result = await api<ApplyPromoResult>("/api/billing/apply-promo", {
+        method: "POST",
+        body: JSON.stringify({ promoCode: code }),
+      });
+      if (result.unlocked) {
+        embeddedCheckout.current?.destroy?.();
+        embeddedCheckout.current = null;
+        setEmbeddedOpen(false);
+        await openUnlockedWorkspace(result.promoCode);
+        return;
+      }
+      if (result.applied && result.promoCode && result.percentOff != null) {
+        const message = result.message || `Code ${result.promoCode} applied — ${result.percentOff}% off will be included at checkout`;
+        setAppliedPromo({
+          promoCode: result.promoCode,
+          percentOff: result.percentOff,
+          message,
+        });
+        setNotice(message);
+        if (embeddedOpen && hostedFallbackPlan) {
+          embeddedCheckout.current?.destroy?.();
+          embeddedCheckout.current = null;
+          setEmbeddedOpen(false);
+          await startCheckout(hostedFallbackPlan);
+          return;
+        }
+      }
+    } catch (err) {
+      setAppliedPromo(null);
+      setPromoError(err instanceof Error ? err.message : "That promo code is not valid.");
+    } finally {
       setBusy("");
     }
   }
@@ -275,6 +346,65 @@ export function BillingDesk() {
       <div ref={errorRef} className="sticky top-[5.75rem] z-10 scroll-mt-28 lg:top-4">
         {error ? <ErrorBanner message={error} /> : null}
       </div>
+      <section
+        id="billing-promo-code"
+        className="sticky top-[5.75rem] z-20 mb-5 rounded-3xl border-2 border-pine bg-white p-4 shadow-sm sm:p-5 lg:top-4"
+      >
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Promo code</p>
+        <h2 className="mt-1 font-display text-2xl text-pine-deep">Have a promo code?</h2>
+        <p className="mt-2 text-sm leading-6 text-muted">
+          Enter a code and tap Apply promo code. Complimentary codes unlock payroll and POS immediately.
+          After you choose a plan, Stripe Checkout also has an Add promotion code box.
+        </p>
+        <form
+          className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void applyPromoCode();
+          }}
+        >
+          <label className="block min-w-0 flex-1 text-sm">
+            Promo code
+            <input
+              className={`mt-1 min-h-11 w-full rounded-2xl border px-3 text-base ${
+                promoError ? "border-red-500 ring-1 ring-red-500" : "border-line"
+              }`}
+              value={promoCode}
+              onChange={(event) => {
+                setPromoCode(event.target.value.toUpperCase());
+                setPromoError("");
+                if (appliedPromo && event.target.value.toUpperCase() !== appliedPromo.promoCode) {
+                  setAppliedPromo(null);
+                }
+              }}
+              placeholder="Enter code"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-invalid={promoError ? true : undefined}
+              aria-describedby={promoError ? "billing-promo-error" : appliedPromo ? "billing-promo-applied" : undefined}
+            />
+          </label>
+          <Button type="submit" className="w-full sm:w-auto" disabled={busy !== ""}>
+            {busy === "promo" ? "Applying…" : "Apply promo code"}
+          </Button>
+        </form>
+        {promoError ? (
+          <p
+            id="billing-promo-error"
+            ref={promoErrorRef}
+            role="alert"
+            className="mt-2 text-sm font-semibold text-red-700"
+          >
+            {promoError}
+          </p>
+        ) : null}
+        {appliedPromo ? (
+          <p id="billing-promo-applied" className="mt-3">
+            <Badge tone="good">{appliedPromo.message}</Badge>
+          </p>
+        ) : null}
+      </section>
       <p className="mb-4 rounded-2xl border border-line bg-white px-4 py-3 text-sm leading-6 text-muted">
         Plans renew monthly until canceled anytime from Billing → Manage billing or by contacting 432-994-5563.
       </p>
@@ -282,7 +412,9 @@ export function BillingDesk() {
         <p
           role="status"
           className={`mb-4 rounded-2xl border px-4 py-3 text-sm font-medium ${
-            notice.toLowerCase().includes("unlocked") || notice.toLowerCase().includes("payment succeeded")
+            notice.toLowerCase().includes("unlocked") ||
+            notice.toLowerCase().includes("payment succeeded") ||
+            notice.toLowerCase().includes("applied")
               ? "border-green-500 bg-green-50 text-green-800"
               : "border-line bg-white text-pine-deep"
           }`}
@@ -323,24 +455,6 @@ export function BillingDesk() {
               : "Blossom Payroll set a custom monthly price for this company. Checkout uses this amount."}
             {billing.customPricingNote ? ` ${billing.customPricingNote}` : ""}
           </p>
-        </section>
-      ) : null}
-      {billing && billing.customMonthlyPrice == null ? (
-        <section className="mb-5 rounded-3xl border border-line bg-white p-5">
-          <h2 className="font-display text-2xl text-pine-deep">Promo code</h2>
-          <p className="mt-2 text-sm leading-6 text-muted">
-            Plans stay at the published monthly price unless you enter a promo code. Leave this blank to pay $49, $99, or $199.
-            A complimentary code unlocks payroll immediately with no card charge.
-          </p>
-          <label className="mt-3 block text-sm">
-            Promo code
-            <input
-              className="mt-1 min-h-11 w-full rounded-2xl border border-line px-3"
-              value={promoCode}
-              onChange={(event) => setPromoCode(event.target.value.toUpperCase())}
-              placeholder="Optional"
-            />
-          </label>
         </section>
       ) : null}
       {billing ? (

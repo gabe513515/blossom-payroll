@@ -1,12 +1,13 @@
 import { requireOwner, viewerJson } from "@/lib/access";
 import {
+  complimentaryUnlockFromPromo,
   ensurePromoCoupon,
+  ensureStripePromotionCodes,
   readCompanyBilling,
   saveStripeCustomer,
   stripeCheckoutReady,
   stripeClient,
   stripePublishableKey,
-  unlockCompanyComplimentary,
 } from "@/lib/billing";
 import {
   checkoutSessionCreateParams,
@@ -47,12 +48,12 @@ export async function POST(request: Request) {
 
     const promo = await lookupPromoCode(body.promoCode);
     if (promo && promo.percentOff >= 100) {
-      await unlockCompanyComplimentary({
+      await complimentaryUnlockFromPromo({
         companyId: owner.companyId,
         planTier: plan.tier,
-        note: promo.note || "Founder complimentary full-access promo code",
+        promo,
       });
-      return viewerJson({ unlocked: true, planTier: plan.tier, promoCode: promo.code });
+      return viewerJson({ unlocked: true, planTier: plan.tier, promoCode: promo.code, posUnlocked: true });
     }
 
     if (!stripeCheckoutReady()) {
@@ -80,10 +81,10 @@ export async function POST(request: Request) {
       await saveStripeCustomer(owner.companyId, customerId);
     }
 
+    await ensureStripePromotionCodes(stripe);
     const customPrice = billing.customMonthlyPriceCents != null;
-    const checkoutPromo = customPrice ? null : promo;
-    const coupon = checkoutPromo
-      ? await ensurePromoCoupon(stripe, checkoutPromo.code, checkoutPromo.percentOff, checkoutPromo.duration)
+    const coupon = promo
+      ? await ensurePromoCoupon(stripe, promo.code, promo.percentOff, promo.duration)
       : null;
     const unitAmount = billing.customMonthlyPriceCents ?? Math.round(plan.monthlyPrice * 100);
     const origin = appOrigin(request);

@@ -14,6 +14,24 @@ export function normalizePromoCode(value: unknown): string {
   return value.trim().toUpperCase();
 }
 
+function promoFromRow(row: {
+  code: string;
+  percent_off: number | string;
+  duration: string;
+  active: boolean | number;
+  note: string;
+}): PromoCode | null {
+  if (!(row.active === true || row.active === 1)) return null;
+  const percentOff = Number(row.percent_off);
+  if (!Number.isFinite(percentOff) || percentOff <= 0 || percentOff > 100) return null;
+  return {
+    code: row.code,
+    percentOff,
+    duration: row.duration || "once",
+    note: row.note || "",
+  };
+}
+
 export async function lookupPromoCode(raw: unknown): Promise<PromoCode | null> {
   const code = normalizePromoCode(raw);
   if (!code) return null;
@@ -24,20 +42,38 @@ export async function lookupPromoCode(raw: unknown): Promise<PromoCode | null> {
     active: boolean | number;
     note: string;
   }>("select code, percent_off, duration, active, note from promo_codes where upper(code) = $1", [code]);
-  const row = rows[0];
-  if (!row || !(row.active === true || row.active === 1)) {
+  const promo = rows[0] ? promoFromRow(rows[0]) : null;
+  if (!promo) {
     throw new HttpError(400, "That promo code is not valid.");
   }
-  const percentOff = Number(row.percent_off);
-  if (!Number.isFinite(percentOff) || percentOff <= 0 || percentOff > 100) {
-    throw new HttpError(400, "That promo code is not valid.");
-  }
-  return {
-    code: row.code,
-    percentOff,
-    duration: row.duration || "once",
-    note: row.note || "",
-  };
+  return promo;
+}
+
+export async function listActivePromoCodes(): Promise<PromoCode[]> {
+  const rows = await sql<{
+    code: string;
+    percent_off: number | string;
+    duration: string;
+    active: boolean | number;
+    note: string;
+  }>("select code, percent_off, duration, active, note from promo_codes");
+  return rows.map(promoFromRow).filter((promo): promo is PromoCode => promo != null);
+}
+
+export const FOUNDER_PROMO: PromoCode = {
+  code: "ADMINKEY12",
+  percentOff: 100,
+  duration: "forever",
+  note: "Founder complimentary full-access promo code",
+};
+
+export function promoCodesForStripeSync(codes: PromoCode[]): PromoCode[] {
+  if (codes.some((promo) => promo.code.toUpperCase() === FOUNDER_PROMO.code)) return codes;
+  return [...codes, FOUNDER_PROMO];
+}
+
+export function partialPromoAppliedMessage(code: string, percentOff: number): string {
+  return `Code ${code} applied — ${percentOff}% off will be included at checkout`;
 }
 
 export function discountedMonthlyPrice(monthlyPrice: number, percentOff: number): number {

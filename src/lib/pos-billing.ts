@@ -120,6 +120,7 @@ export function posAddonCheckoutParams(input: {
   customerId: string;
   companyId: number;
   uiMode: CheckoutUiMode;
+  coupon?: string | null;
 }): Stripe.Checkout.SessionCreateParams {
   const embedded = input.uiMode === "embedded";
   const successPath = `${input.origin}/pos?addon=success&session_id={CHECKOUT_SESSION_ID}`;
@@ -161,5 +162,6 @@ export function posAddonCheckoutParams(input: {
         addon: "pos",
       },
     },
+    ...(input.coupon ? { discounts: [{ coupon: input.coupon }] } : { allow_promotion_codes: true }),
   };
 }

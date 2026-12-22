@@ -8,7 +8,11 @@ import {
   subscriptionPeriodEnd,
 } from "@/lib/billing";
 import { planByTier } from "@/lib/plans";
-import { companyIdForPosSubscription, savePosSubscription } from "@/lib/pos-billing";
+import {
+  checkoutSessionPaymentComplete,
+  unlockComplimentaryCheckoutPromo,
+} from "@/lib/checkout";
+import { companyIdForPosSubscription, savePosSubscription, unlockPosAddon } from "@/lib/pos-billing";
 import { companyIdForConnectAccount, saveConnectFlags } from "@/lib/pos-connect";
 import { completePendingCardSale, getPosSaleByCheckoutSession } from "@/lib/pos";
 import { readPosCompany } from "@/lib/pos-billing";
@@ -96,7 +100,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    if (event.type === "checkout.session.completed") {
+    if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
       let session = event.data.object as Stripe.Checkout.Session;
       if (session.metadata?.kind === "pos_card_sale") {
         if (event.account) {
@@ -104,26 +108,41 @@ export async function POST(request: Request) {
         }
         await fulfillPosCardSale(stripe, session, event.account ?? null);
       } else if (session.mode === "subscription") {
-        let subscriptionId = stripeId(session.subscription);
-        if (!subscriptionId) {
-          session = await stripe.checkout.sessions.retrieve(session.id);
-          subscriptionId = stripeId(session.subscription);
-        }
-        const companyId = Number(session.metadata?.companyId || session.client_reference_id);
-        if (subscriptionId) {
-          if (session.metadata?.addon === "pos") {
-            await savePosSubscription({
-              companyId: Number.isInteger(companyId) && companyId > 0 ? companyId : null,
-              subscriptionId,
-              status: "active",
-            });
-          } else {
-            await persistSubscription(
+        session = await stripe.checkout.sessions.retrieve(session.id, {
+          expand: ["subscription", "discounts.promotion_code"],
+        });
+        const paymentReady =
+          checkoutSessionPaymentComplete(session) ||
+          (session.status === "complete" && session.payment_status !== "unpaid");
+        if (paymentReady) {
+          const subscriptionId = stripeId(session.subscription);
+          const companyId = Number(session.metadata?.companyId || session.client_reference_id);
+          const resolvedCompany = Number.isInteger(companyId) && companyId > 0 ? companyId : null;
+          if (subscriptionId) {
+            if (session.metadata?.addon === "pos") {
+              await savePosSubscription({
+                companyId: resolvedCompany,
+                subscriptionId,
+                status: "active",
+              });
+            } else {
+              await persistSubscription(
+                stripe,
+                subscriptionId,
+                resolvedCompany,
+                session.metadata?.planTier ?? null,
+              );
+            }
+          }
+          if (resolvedCompany) {
+            await unlockComplimentaryCheckoutPromo({
               stripe,
-              subscriptionId,
-              Number.isInteger(companyId) && companyId > 0 ? companyId : null,
-              session.metadata?.planTier ?? null,
-            );
+              session,
+              companyId: resolvedCompany,
+            });
+            if (session.metadata?.addon === "pos" && session.payment_status === "no_payment_required") {
+              await unlockPosAddon(resolvedCompany, "Complimentary POS access");
+            }
           }
         }
       }
