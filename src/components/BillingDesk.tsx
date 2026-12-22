@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, money } from "@/lib/api";
 import { Button, ErrorBanner, PageHeader } from "@/components/ui";
@@ -28,6 +29,13 @@ type BillingState = {
     currentPeriodEnd: string | null;
     canManage: boolean;
     paidAccess?: boolean;
+  };
+  posAddon?: {
+    name: string;
+    monthlyPrice: number;
+    active: boolean;
+    billingExempt: boolean;
+    subscriptionId: string | null;
   };
 };
 
@@ -219,6 +227,28 @@ export function BillingDesk() {
     }
   }
 
+  async function startPosAddon() {
+    setBusy("pos");
+    setError("");
+    try {
+      const result = await api<CheckoutStart>("/api/pos/addon", {
+        method: "POST",
+        body: JSON.stringify({ uiMode: "hosted", promoCode: promoCode.trim() }),
+      });
+      if (result.unlocked) {
+        setNotice("Blossom POS is unlocked for this company.");
+        await load();
+        setBusy("");
+        return;
+      }
+      if (!result.url) throw new Error("Stripe did not return a checkout page.");
+      window.location.href = result.url;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start POS checkout.");
+      setBusy("");
+    }
+  }
+
   async function openPortal() {
     setBusy("portal");
     setError("");
@@ -332,6 +362,32 @@ export function BillingDesk() {
               </Button>
             </div>
           ) : null}
+        </section>
+      ) : null}
+      {billing?.posAddon ? (
+        <section className="mb-5 rounded-3xl border border-line bg-white p-5">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Add-on</p>
+          <h2 className="mt-2 font-display text-2xl text-pine-deep">Blossom POS + P&L + Daily Restock — $100/mo</h2>
+          <p className="mt-2 text-sm leading-6 text-muted">
+            Touch-friendly register, live profit and loss, and a daily restock sheet. Each business is the Merchant of
+            Record. Card payouts go to the merchant through Stripe Connect. Cash POS works on day one.
+            {billing.posAddon.billingExempt ? " This company is billing-exempt, so POS can be unlocked with no card charge." : ""}
+          </p>
+          <p className="mt-2 font-display text-3xl text-pine-deep">
+            {money(billing.posAddon.monthlyPrice)}
+            <span className="text-base text-muted"> / month</span>
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {billing.posAddon.active ? (
+              <Link href="/pos" className="inline-flex min-h-11 items-center rounded-full bg-pine px-4 text-sm font-medium text-white">
+                Open POS
+              </Link>
+            ) : (
+              <Button onClick={() => void startPosAddon()} disabled={busy !== ""}>
+                {busy === "pos" ? "Opening checkout…" : billing.posAddon.billingExempt ? "Unlock POS" : "Add POS for $100/mo"}
+              </Button>
+            )}
+          </div>
         </section>
       ) : null}
       <div className="grid gap-3 md:grid-cols-3">

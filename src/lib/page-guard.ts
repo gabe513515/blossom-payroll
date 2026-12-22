@@ -45,3 +45,7 @@ export async function requireAdminPage(path: string): Promise<CompanyViewer> {
   if (viewer.role !== "admin") redirect("/");
   return viewer;
 }
+
+export async function requireCompanyPage(path: string): Promise<CompanyViewer> {
+  return companyViewer(path);
+}

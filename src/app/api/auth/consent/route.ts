@@ -1,5 +1,5 @@
 import { requireViewer, viewerJson } from "@/lib/access";
-import { recordTermsConsent, requireTermsAccepted, termsConsentForEmail } from "@/lib/consent";
+import { recordTermsConsent, requireTermsAccepted, TERMS_VERSION, termsConsentForEmail } from "@/lib/consent";
 import { asRecord, jsonError } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     requireTermsAccepted(body.termsAccepted);
     const accountId = viewer.sub.startsWith("password:") ? Number(viewer.sub.slice("password:".length)) : null;
     await recordTermsConsent({ accountId, email: viewer.email });
-    return viewerJson({ ok: true, termsVersion: "2026-12-22" });
+    return viewerJson({ ok: true, termsVersion: TERMS_VERSION });
   } catch (error) {
     return jsonError(error);
   }

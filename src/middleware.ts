@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { isPosHostname, posSubdomainRewritePath } from "@/lib/pos-host";
 
 const PUBLIC_EXACT = new Set([
   "/",
@@ -83,12 +84,25 @@ function originAllowed(request: NextRequest): boolean {
   }
 }
 
+function posRewrite(request: NextRequest): NextResponse | null {
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (!isPosHostname(host)) return null;
+  const rewritten = posSubdomainRewritePath(request.nextUrl.pathname);
+  if (!rewritten) return null;
+  const url = request.nextUrl.clone();
+  url.pathname = rewritten;
+  return NextResponse.rewrite(url);
+}
+
 export function middleware(request: NextRequest) {
   if (!originAllowed(request)) {
     return NextResponse.json({ error: "This request origin is not allowed." }, { status: 403 });
   }
 
-  const pathname = request.nextUrl.pathname;
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  const incomingPath = request.nextUrl.pathname;
+  const pathname =
+    isPosHostname(host) && (incomingPath === "/" || incomingPath === "") ? "/pos" : incomingPath;
   const adminPage = pathname === "/admin" || pathname.startsWith("/admin/");
   const adminApi = pathname === "/api/admin" || pathname.startsWith("/api/admin/");
   if ((adminPage || adminApi) && !signedIn(request)) {
@@ -98,12 +112,14 @@ export function middleware(request: NextRequest) {
     return signInRedirect(request);
   }
 
-  if (isPublic(pathname)) return NextResponse.next();
+  const rewrite = posRewrite(request);
+
+  if (isPublic(pathname)) return rewrite ?? NextResponse.next();
   if ((process.env.CURSOR_APP_ID?.trim() ?? "") === "") {
-    if (pathname.startsWith("/api/") || signedIn(request) || pathname === "/admin") return NextResponse.next();
-    return NextResponse.next();
+    if (pathname.startsWith("/api/") || signedIn(request) || pathname === "/admin") return rewrite ?? NextResponse.next();
+    return rewrite ?? NextResponse.next();
   }
-  if (signedIn(request)) return NextResponse.next();
+  if (signedIn(request)) return rewrite ?? NextResponse.next();
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: { "cache-control": "private, no-store" } });
   }

@@ -530,7 +530,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
                 return;
               }
               if (signup && termsAccepted) {
-                document.cookie = "blossom_terms=2026-12-22; path=/; max-age=1800; samesite=lax";
+                document.cookie = "blossom_terms=2026-12-22-v2; path=/; max-age=1800; samesite=lax";
               }
             }}
             className={`mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full px-4 text-sm font-medium ${
