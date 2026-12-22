@@ -7,6 +7,7 @@ import {
   PLANS,
   type PlanTier,
 } from "./plans";
+import { listActivePromoCodes, promoCodesForStripeSync, type PromoCode } from "./promo";
 
 export const LAUNCH_COUPON_ID = "blossom-launch-50";
 
@@ -229,26 +230,143 @@ export async function unlockCompanyComplimentary(input: {
   );
 }
 
+export function stripePromoCouponId(code: string): string {
+  return `blossom-promo-${code.toLowerCase()}`;
+}
+
+function stripeErrorCode(error: unknown): string {
+  if (typeof error === "object" && error !== null && "code" in error && typeof error.code === "string") {
+    return error.code;
+  }
+  return "";
+}
+
+function stripeErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function stripeResourceAlreadyExists(error: unknown): boolean {
+  const code = stripeErrorCode(error);
+  if (code === "resource_already_exists") return true;
+  return /already exists/i.test(stripeErrorMessage(error));
+}
+
 export async function ensurePromoCoupon(
   stripe: Stripe,
   code: string,
   percentOff: number,
   duration: string = "once",
 ): Promise<string> {
-  const couponId = `blossom-promo-${code.toLowerCase()}`;
+  const couponId = stripePromoCouponId(code);
   try {
     const existing = await stripe.coupons.retrieve(couponId);
     if (existing.valid) return existing.id;
   } catch {
     // Create the coupon the first time this promo code is used at checkout.
   }
-  const created = await stripe.coupons.create({
-    id: couponId,
-    percent_off: percentOff,
-    duration: stripeCouponDuration(duration),
-    name: `Blossom Payroll promo ${code}`,
+  try {
+    const created = await stripe.coupons.create({
+      id: couponId,
+      percent_off: percentOff,
+      duration: stripeCouponDuration(duration),
+      name: `Blossom Payroll promo ${code}`,
+    });
+    return created.id;
+  } catch (error) {
+    if (!stripeResourceAlreadyExists(error)) throw error;
+    const existing = await stripe.coupons.retrieve(couponId);
+    return existing.id;
+  }
+}
+
+const PROMO_SYNC_TTL_MS = 5 * 60 * 1000;
+let promoSyncCompletedAt = 0;
+let promoSyncInFlight: Promise<void> | null = null;
+
+export function resetStripePromotionCodeCache(): void {
+  promoSyncCompletedAt = 0;
+  promoSyncInFlight = null;
+}
+
+function couponIdFromPromotion(promotion: Stripe.PromotionCode | { promotion?: { coupon?: string | { id: string } | null } }): string | null {
+  const coupon = promotion.promotion?.coupon;
+  if (!coupon) return null;
+  return typeof coupon === "string" ? coupon : coupon.id;
+}
+
+async function ensureStripePromotionCode(stripe: Stripe, promo: PromoCode, couponId: string): Promise<void> {
+  const code = promo.code.toUpperCase();
+  const listed = await stripe.promotionCodes.list({ code, limit: 10 });
+  const existing = listed.data.find((item) => item.code.toUpperCase() === code);
+  if (existing) {
+    const existingCoupon = couponIdFromPromotion(existing);
+    if (existing.active && (!existingCoupon || existingCoupon === couponId)) return;
+    if (!existing.active) {
+      try {
+        await stripe.promotionCodes.update(existing.id, { active: true });
+        return;
+      } catch (error) {
+        if (!stripeResourceAlreadyExists(error)) throw error;
+        return;
+      }
+    }
+    return;
+  }
+  try {
+    await stripe.promotionCodes.create({
+      promotion: { type: "coupon", coupon: couponId },
+      code,
+      active: true,
+    });
+  } catch (error) {
+    if (!stripeResourceAlreadyExists(error)) throw error;
+  }
+}
+
+async function syncStripePromotionCodes(stripe: Stripe): Promise<void> {
+  const codes = promoCodesForStripeSync(await listActivePromoCodes());
+  for (const promo of codes) {
+    try {
+      const couponId = await ensurePromoCoupon(stripe, promo.code, promo.percentOff, promo.duration);
+      await ensureStripePromotionCode(stripe, promo, couponId);
+    } catch (error) {
+      if (stripeResourceAlreadyExists(error)) continue;
+      console.error("Stripe promotion code sync failed", promo.code, stripeErrorMessage(error));
+    }
+  }
+}
+
+export async function ensureStripePromotionCodes(stripe: Stripe): Promise<void> {
+  if (promoSyncCompletedAt > 0 && Date.now() - promoSyncCompletedAt < PROMO_SYNC_TTL_MS) return;
+  if (promoSyncInFlight) {
+    await promoSyncInFlight;
+    return;
+  }
+  promoSyncInFlight = syncStripePromotionCodes(stripe)
+    .then(() => {
+      promoSyncCompletedAt = Date.now();
+    })
+    .catch((error: unknown) => {
+      console.error("Stripe promotion code sync failed", stripeErrorMessage(error));
+    })
+    .finally(() => {
+      promoSyncInFlight = null;
+    });
+  await promoSyncInFlight;
+}
+
+export async function complimentaryUnlockFromPromo(input: {
+  companyId: number;
+  planTier: string;
+  promo: PromoCode;
+}): Promise<void> {
+  await unlockCompanyComplimentary({
+    companyId: input.companyId,
+    planTier: input.planTier,
+    note: input.promo.note || "Founder complimentary full-access promo code",
   });
-  return created.id;
+  const { unlockPosAddon } = await import("./pos-billing");
+  await unlockPosAddon(input.companyId, input.promo.note || "Complimentary POS access");
 }
 
 export async function ensureLaunchCoupon(stripe: Stripe): Promise<string | null> {

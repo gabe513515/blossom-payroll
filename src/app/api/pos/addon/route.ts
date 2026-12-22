@@ -1,5 +1,8 @@
 import { requireOwner, viewerJson } from "@/lib/access";
 import {
+  complimentaryUnlockFromPromo,
+  ensurePromoCoupon,
+  ensureStripePromotionCodes,
   readCompanyBilling,
   saveStripeCustomer,
   stripeCheckoutReady,
@@ -7,7 +10,14 @@ import {
   stripeId,
   stripePublishableKey,
 } from "@/lib/billing";
-import { isStripeError, logStripeError, stripeCheckoutUserMessage, type CheckoutUiMode } from "@/lib/checkout";
+import {
+  checkoutSessionPaymentComplete,
+  isStripeError,
+  logStripeError,
+  stripeCheckoutUserMessage,
+  unlockComplimentaryCheckoutPromo,
+  type CheckoutUiMode,
+} from "@/lib/checkout";
 import { posApi } from "@/lib/pos-access";
 import {
   companyHasPosAccess,
@@ -37,22 +47,31 @@ export async function GET(request: Request) {
     if (!sessionId) throw new HttpError(400, "Checkout session is required.");
     const stripe = stripeClient();
     if (!stripe) throw new HttpError(503, "Billing is not configured. Contact support or add STRIPE_SECRET_KEY.");
-    const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ["subscription"] });
+    const session = await stripe.checkout.sessions.retrieve(sessionId, {
+      expand: ["subscription", "discounts.promotion_code"],
+    });
     const sessionCompanyId = Number(session.metadata?.companyId || session.client_reference_id);
     if (sessionCompanyId !== owner.companyId) {
       throw new HttpError(403, "That checkout session does not belong to this company.");
     }
     if (session.metadata?.addon !== "pos") throw new HttpError(400, "That checkout session is not a POS add-on.");
-    const paid =
-      session.status === "complete" &&
-      (session.payment_status === "paid" || session.payment_status === "no_payment_required");
-    if (!paid) return viewerJson({ paid: false, status: session.status, paymentStatus: session.payment_status });
+    if (!checkoutSessionPaymentComplete(session)) {
+      return viewerJson({ paid: false, status: session.status, paymentStatus: session.payment_status });
+    }
     const subscriptionId = stripeId(session.subscription);
     await savePosSubscription({
       companyId: owner.companyId,
       subscriptionId,
       status: "active",
     });
+    await unlockComplimentaryCheckoutPromo({
+      stripe,
+      session,
+      companyId: owner.companyId,
+    });
+    if (session.payment_status === "no_payment_required") {
+      await unlockPosAddon(owner.companyId, "Complimentary POS access");
+    }
     const company = await readPosCompany(owner.companyId);
     return viewerJson({ paid: companyHasPosAccess(company), status: "active" });
   });
@@ -73,8 +92,17 @@ export async function POST(request: Request) {
 
     const promo = body.promoCode ? await lookupPromoCode(body.promoCode) : null;
     if (company.billingExempt || (promo && promo.percentOff >= 100)) {
-      await unlockPosAddon(owner.companyId, promo?.note || "Complimentary POS access");
-      return viewerJson({ unlocked: true, promoCode: promo?.code ?? null });
+      if (promo && promo.percentOff >= 100) {
+        const billing = await readCompanyBilling(owner.companyId);
+        await complimentaryUnlockFromPromo({
+          companyId: owner.companyId,
+          planTier: billing.planTier ?? "scale",
+          promo,
+        });
+      } else {
+        await unlockPosAddon(owner.companyId, promo?.note || "Complimentary POS access");
+      }
+      return viewerJson({ unlocked: true, promoCode: promo?.code ?? null, posUnlocked: true });
     }
 
     if (!stripeCheckoutReady()) {
@@ -95,6 +123,10 @@ export async function POST(request: Request) {
       await saveStripeCustomer(owner.companyId, customerId);
     }
 
+    await ensureStripePromotionCodes(stripe);
+    const coupon = promo
+      ? await ensurePromoCoupon(stripe, promo.code, promo.percentOff, promo.duration)
+      : null;
     const origin = appOrigin(request);
     const uiMode = requestedUiMode(body.uiMode, stripePublishableKey() !== "");
     try {
@@ -104,6 +136,7 @@ export async function POST(request: Request) {
           customerId,
           companyId: owner.companyId,
           uiMode,
+          coupon,
         }),
       );
       if (uiMode === "embedded") {

@@ -40,6 +40,7 @@ describe("Stripe Checkout session payload", () => {
     assert.equal(product?.tax_code, SAAS_BUSINESS_TAX_CODE);
     assert.deepEqual(params.managed_payments, { enabled: false });
     assert.equal(params.mode, "subscription");
+    assert.equal(params.allow_promotion_codes, true);
   });
 
   it("uses hosted Checkout redirect URLs for Starter, Growth, and Scale", () => {

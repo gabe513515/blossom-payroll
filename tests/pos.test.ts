@@ -186,6 +186,16 @@ describe("POS billing, subdomain, and cash sale flow", () => {
     assert.equal(params.line_items?.[0]?.price_data?.product_data?.tax_code, "txcd_10103001");
     assert.deepEqual(params.managed_payments, { enabled: false });
     assert.equal(params.metadata?.addon, "pos");
+    assert.equal(params.allow_promotion_codes, true);
+    const discounted = posAddonCheckoutParams({
+      origin: "https://blossompayroll.com",
+      customerId: "cus_pos",
+      companyId: 7,
+      uiMode: "hosted",
+      coupon: "blossom-promo-launch50",
+    });
+    assert.deepEqual(discounted.discounts, [{ coupon: "blossom-promo-launch50" }]);
+    assert.equal(discounted.allow_promotion_codes, undefined);
   });
 
   it("rewrites pos.blossompayroll.com home to /pos and keeps auth and legal paths", () => {

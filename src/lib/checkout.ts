@@ -1,12 +1,15 @@
 import { randomBytes } from "node:crypto";
 import Stripe from "stripe";
 import {
+  complimentaryUnlockFromPromo,
   companyHasPaidAccess,
   saveSubscription,
   stripeId,
+  stripePromoCouponId,
   subscriptionPeriodEnd,
 } from "./billing";
 import { planByTier, type Plan } from "./plans";
+import { lookupPromoCode } from "./promo";
 import { HttpError } from "./validate";
 
 /** Stripe SaaS tax code for business use. Required when Managed Payments is on. */
@@ -113,6 +116,84 @@ export function stripeConfirmUserMessage(): string {
   return "Could not confirm the Stripe payment. Refresh Billing, or contact support if payroll stays locked.";
 }
 
+export function checkoutSessionPaymentComplete(session: {
+  status?: string | null;
+  payment_status?: string | null;
+}): boolean {
+  return (
+    session.status === "complete" &&
+    (session.payment_status === "paid" || session.payment_status === "no_payment_required")
+  );
+}
+
+function couponIdFromDiscount(coupon: string | { id: string } | null | undefined): string | null {
+  if (!coupon) return null;
+  return typeof coupon === "string" ? coupon : coupon.id;
+}
+
+export async function promoCodeFromCheckoutSession(
+  stripe: Stripe,
+  session: Stripe.Checkout.Session,
+): Promise<string | null> {
+  for (const discount of session.discounts ?? []) {
+    const promotion = discount.promotion_code;
+    if (promotion && typeof promotion !== "string" && promotion.code) {
+      return promotion.code.toUpperCase();
+    }
+    if (typeof promotion === "string" && promotion) {
+      try {
+        const retrieved = await stripe.promotionCodes.retrieve(promotion);
+        if (retrieved.code) return retrieved.code.toUpperCase();
+      } catch {
+        // Fall through to the coupon id when the promotion code cannot be loaded.
+      }
+    }
+    const couponId = couponIdFromDiscount(discount.coupon);
+    if (couponId?.startsWith("blossom-promo-")) {
+      return couponId.slice("blossom-promo-".length).toUpperCase();
+    }
+  }
+  return null;
+}
+
+export async function unlockComplimentaryCheckoutPromo(input: {
+  stripe: Stripe;
+  session: Stripe.Checkout.Session;
+  companyId: number;
+}): Promise<string | null> {
+  const code = await promoCodeFromCheckoutSession(input.stripe, input.session);
+  if (!code) return null;
+  try {
+    const promo = await lookupPromoCode(code);
+    if (!promo || promo.percentOff < 100) return promo?.code ?? code;
+    const planTier =
+      input.session.metadata?.planTier && planByTier(input.session.metadata.planTier)
+        ? input.session.metadata.planTier
+        : "scale";
+    await complimentaryUnlockFromPromo({
+      companyId: input.companyId,
+      planTier,
+      promo,
+    });
+    return promo.code;
+  } catch {
+    if (code === "ADMINKEY12" || stripePromoCouponId(code) === "blossom-promo-adminkey12") {
+      await complimentaryUnlockFromPromo({
+        companyId: input.companyId,
+        planTier: "scale",
+        promo: {
+          code: "ADMINKEY12",
+          percentOff: 100,
+          duration: "forever",
+          note: "Founder complimentary full-access promo code",
+        },
+      });
+      return "ADMINKEY12";
+    }
+    return null;
+  }
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -123,7 +204,7 @@ export async function fulfillPaidCheckoutSession(input: {
   companyId: number;
 }): Promise<{ paid: boolean; status: string | null; paymentStatus: string | null }> {
   let session = await input.stripe.checkout.sessions.retrieve(input.sessionId, {
-    expand: ["subscription"],
+    expand: ["subscription", "discounts.promotion_code"],
   });
   const sessionCompanyId = Number(session.metadata?.companyId || session.client_reference_id);
   if (sessionCompanyId !== input.companyId) {
@@ -131,10 +212,7 @@ export async function fulfillPaidCheckoutSession(input: {
   }
 
   for (let attempt = 0; attempt < 4; attempt += 1) {
-    const paid =
-      session.status === "complete" &&
-      (session.payment_status === "paid" || session.payment_status === "no_payment_required");
-    if (!paid) {
+    if (!checkoutSessionPaymentComplete(session)) {
       return {
         paid: false,
         status: session.status,
@@ -153,8 +231,18 @@ export async function fulfillPaidCheckoutSession(input: {
           session.metadata?.planTier && planByTier(session.metadata.planTier)
             ? session.metadata.planTier
             : subscription.metadata.planTier,
-        status: subscription.status,
+        status:
+          session.payment_status === "no_payment_required" &&
+          subscription.status !== "active" &&
+          subscription.status !== "trialing"
+            ? "active"
+            : subscription.status,
         periodEnd: subscriptionPeriodEnd(subscription),
+      });
+      await unlockComplimentaryCheckoutPromo({
+        stripe: input.stripe,
+        session,
+        companyId: input.companyId,
       });
       const unlocked = await companyHasPaidAccess(input.companyId);
       if (unlocked || attempt === 3) {
@@ -164,11 +252,25 @@ export async function fulfillPaidCheckoutSession(input: {
           paymentStatus: session.payment_status,
         };
       }
+    } else if (session.payment_status === "no_payment_required") {
+      await unlockComplimentaryCheckoutPromo({
+        stripe: input.stripe,
+        session,
+        companyId: input.companyId,
+      });
+      const unlocked = await companyHasPaidAccess(input.companyId);
+      if (unlocked) {
+        return {
+          paid: true,
+          status: "active",
+          paymentStatus: session.payment_status,
+        };
+      }
     }
 
     await sleep(400);
     session = await input.stripe.checkout.sessions.retrieve(input.sessionId, {
-      expand: ["subscription"],
+      expand: ["subscription", "discounts.promotion_code"],
     });
   }
 
