@@ -145,6 +145,9 @@ export function BillingDesk() {
         description="Choose a plan and complete card payment before payroll opens. Enter card details in Stripe Checkout. Access stays locked until the charge succeeds."
       />
       {error ? <ErrorBanner message={error} /> : null}
+      <p className="mb-4 rounded-2xl border border-line bg-white px-4 py-3 text-sm leading-6 text-muted">
+        Plans renew monthly until canceled anytime from Billing → Manage billing or by contacting 432-994-5563.
+      </p>
       {notice ? <p className="mb-4 rounded-2xl border border-line bg-white px-4 py-3 text-sm text-pine-deep">{notice}</p> : null}
       {billing?.setupNote ? (
         <p className="mb-4 rounded-2xl border border-line bg-white px-4 py-3 text-sm leading-6 text-alert">{billing.setupNote}</p>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button, ErrorBanner, Field, inputClass } from "@/components/ui";
+import { PublicFooter } from "@/components/PublicFooter";
 
 type Careers = {
   companyName: string;
@@ -116,6 +117,7 @@ export default function CareersPage() {
           </form>
         ) : null}
       </div>
+      <PublicFooter />
     </main>
   );
 }

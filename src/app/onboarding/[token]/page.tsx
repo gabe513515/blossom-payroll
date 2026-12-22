@@ -3,7 +3,11 @@
 import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Button, ErrorBanner, Field, inputClass } from "@/components/ui";
+import { I9LegalNotice } from "@/components/I9LegalNotice";
+import { I9OfficialUpload } from "@/components/I9OfficialUpload";
+import { PublicFooter } from "@/components/PublicFooter";
 
 type OnboardingState = {
   companyName: string;
@@ -26,7 +30,10 @@ type OnboardingState = {
   accountExists: boolean;
   onboardingStatus: string;
   detailsCompleted: boolean;
+  w4Completed: boolean;
   i9Completed: boolean;
+  i9OfficialPdfUploaded?: boolean;
+  i9OfficialPdfFilename?: string;
   record: {
     phone: string;
     addressLine1: string;
@@ -56,6 +63,7 @@ export default function OnboardingPage() {
   const [signature, setSignature] = useState("");
   const [declineReason, setDeclineReason] = useState("");
   const [password, setPassword] = useState("");
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [details, setDetails] = useState({
     phone: "",
     addressLine1: "",
@@ -66,12 +74,20 @@ export default function OnboardingPage() {
     emergencyName: "",
     emergencyPhone: "",
     emergencyRelation: "",
-    w4FilingStatus: "single",
-    w4ExtraWithholding: "0",
     bankName: "",
     bankRouting: "",
     bankAccount: "",
     bankAccountType: "checking",
+  });
+  const [w4, setW4] = useState({
+    mode: "standard" as "standard" | "advanced" | "exempt",
+    w4FilingStatus: "single",
+    w4MultipleJobs: false,
+    w4DependentsAmount: "0",
+    w4OtherIncome: "0",
+    w4Deductions: "0",
+    w4ExtraWithholding: "0",
+    w4Exempt: false,
   });
   const [i9, setI9] = useState({
     legalFirstName: "",
@@ -118,8 +134,9 @@ export default function OnboardingPage() {
     if (!state.offerSignedAt) return 1;
     if (state.onboardingStatus === "offer_accepted" || state.onboardingStatus === "offer_sent") return 2;
     if (!state.detailsCompleted) return 3;
-    if (!state.i9Completed) return 4;
-    return 5;
+    if (!state.w4Completed) return 4;
+    if (!state.i9Completed) return 5;
+    return 6;
   }, [state]);
 
   async function submit(path: string, body: unknown) {
@@ -150,7 +167,7 @@ export default function OnboardingPage() {
       {state ? (
         <div className="grid gap-4">
           <p className="text-sm text-muted">
-            {state.companyName} · Step {Math.min(step, 4)} of 4
+            {state.companyName} · Step {Math.min(step, 5)} of 5
           </p>
           {step === 0 ? (
             <section className="grid gap-3 rounded-3xl border border-line bg-card p-5">
@@ -191,7 +208,16 @@ export default function OnboardingPage() {
               <Field label="Password">
                 <input className={inputClass} type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
               </Field>
-              <Button disabled={saving} onClick={() => void submit("/account", { password })}>
+              <label className="flex items-start gap-3 text-sm leading-6">
+                <input type="checkbox" className="mt-1" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} />
+                <span>
+                  I agree to the{" "}
+                  <Link href="/terms" className="text-pine underline" target="_blank">Terms of Service</Link>
+                  {" "}and{" "}
+                  <Link href="/privacy" className="text-pine underline" target="_blank">Privacy Policy</Link>
+                </span>
+              </label>
+              <Button disabled={saving} onClick={() => void submit("/account", { password, termsAccepted })}>
                 Save password and continue
               </Button>
             </section>
@@ -228,17 +254,6 @@ export default function OnboardingPage() {
               <Field label="Relationship">
                 <input className={inputClass} value={details.emergencyRelation} onChange={(event) => setDetails({ ...details, emergencyRelation: event.target.value })} />
               </Field>
-              <Field label="W-4 filing status">
-                <select className={inputClass} value={details.w4FilingStatus} onChange={(event) => setDetails({ ...details, w4FilingStatus: event.target.value })}>
-                  <option value="single">Single or married filing separately</option>
-                  <option value="married">Married filing jointly</option>
-                  <option value="married_higher">Married, but withhold at higher single rate</option>
-                  <option value="head_of_household">Head of household</option>
-                </select>
-              </Field>
-              <Field label="Extra withholding per paycheck">
-                <input className={inputClass} value={details.w4ExtraWithholding} onChange={(event) => setDetails({ ...details, w4ExtraWithholding: event.target.value })} />
-              </Field>
               <p className="text-sm text-muted">Direct deposit is optional. Account numbers are stored for payroll and shown later only as last 4 digits.</p>
               <Field label="Bank name">
                 <input className={inputClass} value={details.bankName} onChange={(event) => setDetails({ ...details, bankName: event.target.value })} />
@@ -255,14 +270,91 @@ export default function OnboardingPage() {
                   <option value="savings">Savings</option>
                 </select>
               </Field>
-              <Button disabled={saving} onClick={() => void submit("/details", { ...details, w4ExtraWithholding: Number(details.w4ExtraWithholding) })}>
+              <Button disabled={saving} onClick={() => void submit("/details", details)}>
                 Save onboarding details
               </Button>
             </section>
           ) : null}
           {step === 4 ? (
             <section className="grid gap-3 rounded-3xl border border-line bg-card p-5">
+              <h2 className="font-display text-2xl text-pine-deep">Form W-4 Withholding</h2>
+              <p className="text-sm leading-6 text-muted">
+                Choose standard withholding or complete the extra W-4 steps. These elections save to your payroll profile and drive federal withholding on each paycheck. Extra withholding is a dollar amount per pay period.
+              </p>
+              <Field label="Withholding choice">
+                <select
+                  className={inputClass}
+                  value={w4.mode}
+                  onChange={(event) => {
+                    const mode = event.target.value === "advanced" || event.target.value === "exempt" ? event.target.value : "standard";
+                    setW4({ ...w4, mode, w4Exempt: mode === "exempt" });
+                  }}
+                >
+                  <option value="standard">Standard Withholding</option>
+                  <option value="advanced">Complete Step 2, Step 3, and Step 4</option>
+                  <option value="exempt">Exempt from federal income tax withholding</option>
+                </select>
+              </Field>
+              {w4.mode !== "exempt" ? (
+                <Field label="Filing status">
+                  <select className={inputClass} value={w4.w4FilingStatus} onChange={(event) => setW4({ ...w4, w4FilingStatus: event.target.value })}>
+                    <option value="single">Single or married filing separately</option>
+                    <option value="married">Married filing jointly</option>
+                    <option value="head_of_household">Head of household</option>
+                  </select>
+                </Field>
+              ) : (
+                <p className="text-sm text-muted">Exempt means no federal income tax is withheld. Social Security and Medicare still apply.</p>
+              )}
+              {w4.mode === "advanced" ? (
+                <>
+                  <label className="flex items-start gap-3 text-sm leading-6">
+                    <input type="checkbox" className="mt-1" checked={w4.w4MultipleJobs} onChange={(event) => setW4({ ...w4, w4MultipleJobs: event.target.checked })} />
+                    Step 2: Multiple jobs or spouse works. Withhold at the higher single rate.
+                  </label>
+                  <Field label="Step 3: Dependents credit (annual $)">
+                    <input className={inputClass} value={w4.w4DependentsAmount} onChange={(event) => setW4({ ...w4, w4DependentsAmount: event.target.value })} />
+                  </Field>
+                  <Field label="Step 4(a): Other income (annual $)">
+                    <input className={inputClass} value={w4.w4OtherIncome} onChange={(event) => setW4({ ...w4, w4OtherIncome: event.target.value })} />
+                  </Field>
+                  <Field label="Step 4(b): Deductions (annual $)">
+                    <input className={inputClass} value={w4.w4Deductions} onChange={(event) => setW4({ ...w4, w4Deductions: event.target.value })} />
+                  </Field>
+                  <Field label="Step 4(c): Extra withholding per pay period ($)">
+                    <input className={inputClass} value={w4.w4ExtraWithholding} onChange={(event) => setW4({ ...w4, w4ExtraWithholding: event.target.value })} />
+                  </Field>
+                </>
+              ) : null}
+              <Button
+                disabled={saving}
+                onClick={() =>
+                  void submit("/w4", {
+                    w4FilingStatus: w4.w4FilingStatus,
+                    w4MultipleJobs: w4.mode === "advanced" ? w4.w4MultipleJobs : false,
+                    w4DependentsAmount: w4.mode === "advanced" ? Number(w4.w4DependentsAmount) : 0,
+                    w4OtherIncome: w4.mode === "advanced" ? Number(w4.w4OtherIncome) : 0,
+                    w4Deductions: w4.mode === "advanced" ? Number(w4.w4Deductions) : 0,
+                    w4ExtraWithholding: w4.mode === "advanced" ? Number(w4.w4ExtraWithholding) : 0,
+                    w4Exempt: w4.mode === "exempt",
+                  })
+                }
+              >
+                Save Form W-4
+              </Button>
+            </section>
+          ) : null}
+          {step === 5 ? (
+            <section className="grid gap-3 rounded-3xl border border-line bg-card p-5">
               <h2 className="font-display text-2xl text-pine-deep">Form I-9 Section 1</h2>
+              <I9LegalNotice />
+              <I9OfficialUpload
+                uploaded={Boolean(state.i9OfficialPdfUploaded)}
+                filename={state.i9OfficialPdfFilename}
+                uploadUrl={`/api/hire-onboarding/${encodeURIComponent(token)}/i9-pdf`}
+                downloadUrl={`/api/hire-onboarding/${encodeURIComponent(token)}/i9-pdf`}
+                onUploaded={() => void load()}
+              />
               <p className="text-sm leading-6 text-muted">
                 Blossom Payroll captures the digital Form I-9 workflow and audit trail. Do not enter a full Social Security number. Last 4 digits are optional.
               </p>
@@ -316,16 +408,19 @@ export default function OnboardingPage() {
               </Button>
             </section>
           ) : null}
-          {step === 5 ? (
+          {step === 6 ? (
             <section className="rounded-3xl border border-line bg-card p-5">
               <h2 className="font-display text-2xl text-pine-deep">Onboarding submitted</h2>
               <p className="mt-2 text-sm leading-6 text-muted">
-                Your offer, login, onboarding details, and Form I-9 Section 1 are on file. {state.companyName} will review them and complete Form I-9 Section 2. You can sign in anytime at /signin with {state.email}.
+                Your offer, login, onboarding details, Form W-4, and Form I-9 Section 1 are on file. {state.companyName} will review them and complete Form I-9 Section 2. You can sign in anytime at /signin with {state.email}.
               </p>
             </section>
           ) : null}
         </div>
       ) : null}
+      <div className="mt-8">
+        <PublicFooter />
+      </div>
     </main>
   );
 }

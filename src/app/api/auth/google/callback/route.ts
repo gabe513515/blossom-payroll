@@ -1,4 +1,5 @@
 import { discardUnconfirmedPasswordAccounts } from "@/lib/accounts";
+import { recordTermsConsent, TERMS_VERSION } from "@/lib/consent";
 import { exchangeGoogleCode, verifyGoogleIdToken } from "@/lib/google";
 import {
   appOrigin,
@@ -30,6 +31,10 @@ export async function GET(request: Request) {
     const tokens = await exchangeGoogleCode(request, code, saved.verifier);
     const profile = await verifyGoogleIdToken(tokens.idToken, saved.nonce);
     await discardUnconfirmedPasswordAccounts(profile.email);
+    const cookie = request.headers.get("cookie") ?? "";
+    if (cookie.includes(`blossom_terms=${TERMS_VERSION}`)) {
+      await recordTermsConsent({ email: profile.email });
+    }
     return redirectWithCookies(new URL(signedInHomePath(profile.email, true), appOrigin(request)), [
       await createSessionCookie(request, {
         sub: `google:${profile.sub}`,

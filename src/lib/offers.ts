@@ -78,6 +78,14 @@ export type OnboardingRecord = {
   emergencyRelation: string;
   w4FilingStatus: string;
   w4ExtraWithholding: number;
+  w4MultipleJobs: boolean;
+  w4DependentsAmount: number;
+  w4OtherIncome: number;
+  w4Deductions: number;
+  w4Exempt: boolean;
+  w4CompletedAt: string | null;
+  i9OfficialPdfUploaded: boolean;
+  i9OfficialPdfFilename: string;
   bankName: string;
   bankRoutingLast4: string;
   bankAccountLast4: string;
@@ -797,7 +805,10 @@ export async function publicOnboardingState(token: string) {
     onboardingStatus: record?.onboardingStatus ?? offer.status,
     i9Status: record?.i9Status ?? "not_started",
     detailsCompleted: Boolean(record?.detailsCompletedAt),
+    w4Completed: Boolean(record?.w4CompletedAt) || Boolean(record?.w4FilingStatus),
     i9Completed: record?.i9Status === "section_1_complete" || record?.i9Status === "verified",
+    i9OfficialPdfUploaded: Boolean(record?.i9OfficialPdfUploaded),
+    i9OfficialPdfFilename: record?.i9OfficialPdfFilename ?? "",
     record: record
       ? {
           phone: record.phone,
@@ -811,6 +822,11 @@ export async function publicOnboardingState(token: string) {
           emergencyRelation: record.emergencyRelation,
           w4FilingStatus: record.w4FilingStatus,
           w4ExtraWithholding: record.w4ExtraWithholding,
+          w4MultipleJobs: record.w4MultipleJobs,
+          w4DependentsAmount: record.w4DependentsAmount,
+          w4OtherIncome: record.w4OtherIncome,
+          w4Deductions: record.w4Deductions,
+          w4Exempt: record.w4Exempt,
           bankName: record.bankName,
           bankRoutingLast4: record.bankRoutingLast4,
           bankAccountLast4: record.bankAccountLast4,
@@ -935,12 +951,13 @@ export async function saveOnboardingDetails(token: string, input: Record<string,
   const emergencyName = requiredString(input.emergencyName, "Emergency contact name", 80);
   const emergencyPhone = requiredString(input.emergencyPhone, "Emergency contact phone", 40);
   const emergencyRelation = requiredString(input.emergencyRelation, "Emergency contact relationship", 40);
-  const filing = requiredString(input.w4FilingStatus, "W-4 filing status", 40);
-  if (filing !== "single" && filing !== "married" && filing !== "married_higher" && filing !== "head_of_household") {
+  const filingRaw = optionalString(input.w4FilingStatus, "W-4 filing status", 40);
+  const filing = filingRaw || "";
+  if (filing && filing !== "single" && filing !== "married" && filing !== "married_higher" && filing !== "head_of_household") {
     throw new HttpError(400, "Choose a W-4 filing status.");
   }
   const extra = input.w4ExtraWithholding == null || input.w4ExtraWithholding === "" ? 0 : requiredNumber(input.w4ExtraWithholding, "Extra withholding");
-  if (extra < 0 || extra > 50) throw new HttpError(400, "Extra withholding must be between 0 and 50.");
+  if (extra < 0 || extra > 10000) throw new HttpError(400, "Extra withholding must be a dollar amount between 0 and 10000.");
 
   const bankName = optionalString(input.bankName, "Bank name", 80);
   const routing = optionalString(input.bankRouting, "Routing number", 9);
@@ -974,7 +991,10 @@ export async function saveOnboardingDetails(token: string, input: Record<string,
   await sql(
     `update employee_onboarding
      set phone = $1, address_line1 = $2, address_line2 = $3, city = $4, state = $5, postal_code = $6,
-         emergency_name = $7, emergency_phone = $8, emergency_relation = $9, w4_filing_status = $10, w4_extra_withholding = $11,
+         emergency_name = $7, emergency_phone = $8, emergency_relation = $9,
+         w4_filing_status = case when $10 <> '' then $10 else w4_filing_status end,
+         w4_extra_withholding = case when $10 <> '' then $11 else w4_extra_withholding end,
+         w4_completed_at = case when $10 <> '' then now() else w4_completed_at end,
          bank_name = $12, bank_routing_last4 = $13, bank_account_last4 = $14, bank_account_type = $15,
          details_completed_at = now(),
          onboarding_status = case when i9_status in ('section_1_complete', 'verified') then 'pending_verification' else 'in_progress' end,
@@ -1010,10 +1030,42 @@ export async function saveOnboardingDetails(token: string, input: Record<string,
   return publicOnboardingState(token);
 }
 
+function moneyAmount(value: unknown, label: string, max: number): number {
+  if (value == null || value === "") return 0;
+  const amount = requiredNumber(value, label);
+  if (amount < 0 || amount > max) throw new HttpError(400, `${label} must be between 0 and ${max}.`);
+  return Math.round(amount * 100) / 100;
+}
+
+export async function saveW4Onboarding(token: string, input: Record<string, unknown>) {
+  const offer = await requireOpenOffer(token);
+  const record = await getOnboardingRecord(offer.companyId, offer.employeeId);
+  if (!record?.detailsCompletedAt) throw new HttpError(400, "Finish onboarding details before Form W-4.");
+  const exempt = input.w4Exempt === true || input.w4Exempt === "true";
+  const filing = exempt ? "single" : requiredString(input.w4FilingStatus, "W-4 filing status", 40);
+  if (!exempt && filing !== "single" && filing !== "married" && filing !== "married_higher" && filing !== "head_of_household") {
+    throw new HttpError(400, "Choose a W-4 filing status.");
+  }
+  const multipleJobs = input.w4MultipleJobs === true || input.w4MultipleJobs === "true" || filing === "married_higher";
+  const dependents = moneyAmount(input.w4DependentsAmount, "Dependents credit", 100000);
+  const otherIncome = moneyAmount(input.w4OtherIncome, "Other income", 1000000);
+  const deductions = moneyAmount(input.w4Deductions, "Deductions", 1000000);
+  const extra = moneyAmount(input.w4ExtraWithholding, "Extra withholding", 10000);
+  await sql(
+    `update employee_onboarding
+     set w4_filing_status = $1, w4_extra_withholding = $2, w4_multiple_jobs = $3, w4_dependents_amount = $4,
+         w4_other_income = $5, w4_deductions = $6, w4_exempt = $7, w4_completed_at = now(), updated_at = now()
+     where employee_id = $8 and company_id = $9`,
+    [filing, extra, multipleJobs, dependents, otherIncome, deductions, exempt, offer.employeeId, offer.companyId],
+  );
+  return publicOnboardingState(token);
+}
+
 export async function saveI9Section1(token: string, input: Record<string, unknown>) {
   const offer = await requireOpenOffer(token);
   const record = await getOnboardingRecord(offer.companyId, offer.employeeId);
   if (!record?.detailsCompletedAt) throw new HttpError(400, "Finish onboarding details before Form I-9.");
+  if (!record.w4CompletedAt && !record.w4FilingStatus) throw new HttpError(400, "Finish Form W-4 withholding before Form I-9.");
   const legalFirst = requiredString(input.legalFirstName, "Legal first name", 60);
   const legalLast = requiredString(input.legalLastName, "Legal last name", 60);
   const otherLast = optionalString(input.otherLastNames, "Other last names", 80);
@@ -1102,6 +1154,14 @@ function mapRecord(row: OnboardingRow): OnboardingRecord {
     emergencyRelation: text(row.emergency_relation),
     w4FilingStatus: text(row.w4_filing_status),
     w4ExtraWithholding: num(row.w4_extra_withholding as string | number),
+    w4MultipleJobs: row.w4_multiple_jobs === true || row.w4_multiple_jobs === 1,
+    w4DependentsAmount: num((row.w4_dependents_amount as string | number) ?? 0),
+    w4OtherIncome: num((row.w4_other_income as string | number) ?? 0),
+    w4Deductions: num((row.w4_deductions as string | number) ?? 0),
+    w4Exempt: row.w4_exempt === true || row.w4_exempt === 1,
+    w4CompletedAt: stamp(row.w4_completed_at),
+    i9OfficialPdfUploaded: Boolean(text(row.i9_official_pdf_filename)) && Number(row.i9_official_pdf_byte_size ?? 0) > 0,
+    i9OfficialPdfFilename: text(row.i9_official_pdf_filename),
     bankName: text(row.bank_name),
     bankRoutingLast4: text(row.bank_routing_last4),
     bankAccountLast4: text(row.bank_account_last4),
@@ -1151,6 +1211,8 @@ const recordSelect = `
   select o.employee_id, o.company_id, o.offer_id, e.first_name, e.last_name, e.email, e.role, d.name as department_name,
          e.pay_rate, e.pay_frequency, e.hire_date::text as hire_date, o.phone, o.address_line1, o.address_line2, o.city, o.state, o.postal_code,
          o.emergency_name, o.emergency_phone, o.emergency_relation, o.w4_filing_status, o.w4_extra_withholding,
+         o.w4_multiple_jobs, o.w4_dependents_amount, o.w4_other_income, o.w4_deductions, o.w4_exempt, o.w4_completed_at::text as w4_completed_at,
+         o.i9_official_pdf_filename, o.i9_official_pdf_byte_size,
          o.bank_name, o.bank_routing_last4, o.bank_account_last4, o.bank_account_type, o.details_completed_at::text as details_completed_at,
          o.i9_legal_first_name, o.i9_legal_last_name, o.i9_other_last_names, o.i9_address, o.i9_date_of_birth::text as i9_date_of_birth,
          o.i9_ssn_last4, o.i9_citizenship, o.i9_uscis_number_last4, o.i9_work_auth_expires::text as i9_work_auth_expires,

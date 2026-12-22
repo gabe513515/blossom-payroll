@@ -16,6 +16,11 @@ export type TaxInput = {
   socialSecurityOverride?: number | null;
   medicareOverride?: number | null;
   legacyRate?: number;
+  multipleJobs?: boolean;
+  dependentsAmount?: number;
+  otherIncome?: number;
+  deductions?: number;
+  exempt?: boolean;
 };
 
 export type TaxBreakdown = {
@@ -39,11 +44,12 @@ const STATE_RATES: Record<string, number> = {
 export function calculatePayrollTax(input: TaxInput): TaxBreakdown {
   const wages = Math.max(0, input.taxableWages);
   const periods = input.payFrequency === "weekly" ? 52 : 26;
-  const annual = wages * periods;
-  const standardDeduction = filingDeduction(input.filingStatus);
+  const filingStatus = input.multipleJobs ? "single" : input.filingStatus;
+  const annual = wages * periods + Math.max(0, input.otherIncome ?? 0);
+  const standardDeduction = filingDeduction(filingStatus) + Math.max(0, input.deductions ?? 0);
   const taxableAnnual = Math.max(0, annual - standardDeduction);
-  const federalAnnual = federalIncomeTax(taxableAnnual, input.filingStatus);
-  let federal = roundMoney(federalAnnual / periods + (input.extraWithholding ?? 0));
+  const federalAnnual = Math.max(0, federalIncomeTax(taxableAnnual, filingStatus) - Math.max(0, input.dependentsAmount ?? 0));
+  let federal = input.exempt ? 0 : roundMoney(federalAnnual / periods + (input.extraWithholding ?? 0));
   if (input.legacyRate && input.legacyRate > 0 && input.federalOverride == null) {
     federal = roundMoney(wages * Math.min(input.legacyRate, 0.37));
   }

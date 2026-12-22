@@ -23,6 +23,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
       email: offer.email,
       name: `${offer.firstName} ${offer.lastName}`,
       password: body.password,
+      termsAccepted: body.termsAccepted,
     });
     await bindCompanyLogin(account.email, accountSub(account));
     await markAccountCreated(token);

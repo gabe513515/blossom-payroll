@@ -206,7 +206,7 @@ export default function EmployeeRecordPage() {
 
           <section className="rounded-3xl border border-line bg-card p-4">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="font-medium">Form W-2, {data.w2.year}</h2>
+              <h2 className="font-medium">Year-End Wage & Tax Summary (For CPA / Filing Preparation — Not an Official IRS Form W-2), {data.w2.year}</h2>
               <Badge tone="pine">Year to date</Badge>
             </div>
             <p className="text-sm text-muted">

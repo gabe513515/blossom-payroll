@@ -93,6 +93,10 @@ export default function PayStubPage() {
         </tbody>
       </table>
       {stub.footer ? <p className="mt-6 text-xs text-muted">{stub.footer}</p> : null}
+      <p className="mt-4 text-xs leading-5 text-muted">
+        Federal and state withholding figures are estimates based on the employee&apos;s W-4 elections and employer settings.
+        The employer is responsible for tax verification and filing.
+      </p>
     </article>
   );
 }

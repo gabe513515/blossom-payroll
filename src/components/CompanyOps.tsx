@@ -12,7 +12,9 @@ type Timekeeping = {
   mealPaid: boolean;
   overtimeWeeklyHours: number;
   overtimeDailyHours: number | null;
+  overtimeMultiplier: number;
   roundingMinutes: number;
+  roundingMode: string;
   timezone: string;
 };
 
@@ -223,12 +225,24 @@ export function CompanyOps() {
           <Field label="Weekly overtime after hours">
             <input className={inputClass} value={config.overtimeWeeklyHours} onChange={(event) => setConfig({ ...config, overtimeWeeklyHours: Number(event.target.value) })} />
           </Field>
+          <p className="text-xs text-muted">FLSA requires overtime after 40 hours in a workweek. A higher threshold is not allowed.</p>
           <Field label="Daily overtime after hours">
             <input className={inputClass} value={config.overtimeDailyHours ?? ""} onChange={(event) => setConfig({ ...config, overtimeDailyHours: event.target.value === "" ? null : Number(event.target.value) })} />
           </Field>
+          <Field label="Overtime multiplier">
+            <input className={inputClass} value={config.overtimeMultiplier} onChange={(event) => setConfig({ ...config, overtimeMultiplier: Number(event.target.value) })} />
+          </Field>
+          <p className="text-xs text-muted">Overtime must be paid at 1.5 times the regular rate or higher.</p>
           <Field label="Rounding minutes">
             <input className={inputClass} value={config.roundingMinutes} onChange={(event) => setConfig({ ...config, roundingMinutes: Number(event.target.value) })} />
           </Field>
+          <Field label="Rounding mode">
+            <select className={inputClass} value={config.roundingMode === "down" ? "nearest" : config.roundingMode} onChange={(event) => setConfig({ ...config, roundingMode: event.target.value })}>
+              <option value="nearest">Nearest</option>
+              <option value="up">Up</option>
+            </select>
+          </Field>
+          <p className="text-xs text-muted">Rounding down is not available because it can shave employee time.</p>
           <Button type="submit">Save timekeeping rules</Button>
         </form>
       ) : null}

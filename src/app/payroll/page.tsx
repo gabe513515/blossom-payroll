@@ -357,7 +357,7 @@ function PayrollRegister() {
               href={`/api/payroll/export?year=${end.slice(0, 4)}`}
               className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm font-medium"
             >
-              Year-end summary CSV
+              Year-End Wage & Tax Summary (For CPA / Filing Preparation — Not an Official IRS Form W-2)
             </a>
             <a
               href={`/api/payroll/export?year=${end.slice(0, 4)}&checklist=1`}

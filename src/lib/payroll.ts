@@ -32,11 +32,9 @@ export function assertPayWindow(start: string, end: string, frequency: PayFreque
   }
 }
 
-export function extraWithholdingForPeriod(extra: number | undefined, taxableWages: number): number {
+export function extraWithholdingForPeriod(extra: number | undefined): number {
   const value = extra ?? 0;
   if (value <= 0) return 0;
-  // Onboarding stores extra withholding as a percent of taxable wages (0-50).
-  if (value <= 50) return roundMoney(taxableWages * (value / 100));
   return roundMoney(value);
 }
 
@@ -172,7 +170,12 @@ export function buildPayStubs(
       taxableWages: taxable,
       payFrequency: employee.payFrequency,
       filingStatus,
-      extraWithholding: extraWithholdingForPeriod(employee.w4ExtraWithholding, taxable),
+      extraWithholding: extraWithholdingForPeriod(employee.w4ExtraWithholding),
+      multipleJobs: Boolean(employee.w4MultipleJobs) || employee.w4FilingStatus === "married_higher",
+      dependentsAmount: employee.w4DependentsAmount ?? 0,
+      otherIncome: employee.w4OtherIncome ?? 0,
+      deductions: employee.w4Deductions ?? 0,
+      exempt: Boolean(employee.w4Exempt),
       state: employee.taxState || options?.companyTaxState || "",
       ytdSocialSecurityWages: options?.ytdSocialSecurityWages?.get(employee.id) ?? 0,
       federalOverride: employee.federalWithholdingOverride,

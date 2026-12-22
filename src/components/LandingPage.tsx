@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatPlanPrice, PLANS } from "@/lib/plans";
+import { PublicFooter } from "@/components/PublicFooter";
 
 const FEATURES = [
   { title: "Geofenced time clock", detail: "Clock-in, clock-out, meals, and breaks with worksite location checks." },
@@ -148,6 +149,9 @@ export function LandingPage() {
 
       <section id="pricing" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">Plans &amp; pricing</h2>
+        <p className="mt-3 max-w-3xl text-sm leading-6 text-muted">
+          Plans renew monthly until canceled anytime from Billing → Manage billing or by contacting 432-994-5563. There are no hidden setup fees.
+        </p>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           {PLANS.map((item) => {
             return (
@@ -191,20 +195,7 @@ export function LandingPage() {
         </div>
       </section>
 
-      <footer className="border-t border-line bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>Blossom Payroll</p>
-          <p>
-            <Link href="/privacy" className="text-pine-deep">Privacy</Link>
-            {" · "}
-            <Link href="/terms" className="text-pine-deep">Terms</Link>
-            {" · "}
-            <a href="tel:4329945563" className="text-pine-deep">432-994-5563</a>
-            {" · "}
-            <a href="mailto:gabeespinoza66@gmail.com" className="text-pine-deep">gabeespinoza66@gmail.com</a>
-          </p>
-        </div>
-      </footer>
+      <PublicFooter />
     </main>
   );
 }

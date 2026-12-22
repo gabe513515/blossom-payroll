@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { Badge, Button, ErrorBanner, Field, inputClass } from "@/components/ui";
 import { i9Label, onboardingLabel, statusTone } from "@/components/OfferDesk";
+import { I9LegalNotice } from "@/components/I9LegalNotice";
+import { I9OfficialUpload } from "@/components/I9OfficialUpload";
 
 export type VerificationRecord = {
   employeeId: number;
@@ -49,11 +51,14 @@ export type VerificationRecord = {
   i9EmployerTitle: string;
   i9EmployerSignedAt: string | null;
   i9FirstDay: string;
+  i9OfficialPdfUploaded?: boolean;
+  i9OfficialPdfFilename?: string;
+  w4MultipleJobs?: boolean;
+  w4DependentsAmount?: number;
+  w4OtherIncome?: number;
+  w4Deductions?: number;
+  w4Exempt?: boolean;
 };
-
-const LIST_A = ["U.S. Passport", "Permanent Resident Card", "Employment Authorization Document"];
-const LIST_B = ["Driver's license", "State ID card", "School ID card"];
-const LIST_C = ["Social Security card", "Birth certificate", "Employment authorization document"];
 
 export function VerificationPanel({ employeeId, onUpdated }: { employeeId: number; onUpdated?: () => void }) {
   const [record, setRecord] = useState<VerificationRecord | null>(null);
@@ -61,16 +66,16 @@ export function VerificationPanel({ employeeId, onUpdated }: { employeeId: numbe
   const [saving, setSaving] = useState(false);
   const [listType, setListType] = useState<"A" | "BC">("A");
   const [form, setForm] = useState({
-    listATitle: LIST_A[0],
-    listAAuthority: "U.S. Department of State",
+    listATitle: "",
+    listAAuthority: "",
     listANumber: "",
     listAExpires: "",
-    listBTitle: LIST_B[0],
+    listBTitle: "",
     listBAuthority: "",
     listBNumber: "",
     listBExpires: "",
-    listCTitle: LIST_C[0],
-    listCAuthority: "Social Security Administration",
+    listCTitle: "",
+    listCAuthority: "",
     listCNumber: "",
     listCExpires: "",
     firstDay: "",
@@ -144,6 +149,14 @@ export function VerificationPanel({ employeeId, onUpdated }: { employeeId: numbe
         </div>
       </div>
       <ErrorBanner message={error} />
+      <I9LegalNotice />
+      <I9OfficialUpload
+        uploaded={Boolean(record.i9OfficialPdfUploaded)}
+        filename={record.i9OfficialPdfFilename}
+        uploadUrl={`/api/employees/${employeeId}/i9-pdf`}
+        downloadUrl={`/api/employees/${employeeId}/i9-pdf`}
+        onUploaded={() => void load()}
+      />
       <dl className="grid gap-2 text-sm">
         <Row label="Offer signature" value={record.offerSignature || "Not signed"} />
         <Row label="Phone" value={record.phone || "Not submitted"} />
@@ -152,7 +165,7 @@ export function VerificationPanel({ employeeId, onUpdated }: { employeeId: numbe
           value={record.addressLine1 ? `${record.addressLine1}${record.addressLine2 ? `, ${record.addressLine2}` : ""}, ${record.city}, ${record.state} ${record.postalCode}` : "Not submitted"}
         />
         <Row label="Emergency contact" value={record.emergencyName ? `${record.emergencyName} · ${record.emergencyPhone}` : "Not submitted"} />
-        <Row label="W-4" value={w4Label(record.w4FilingStatus)} />
+        <Row label="W-4" value={w4Summary(record)} />
         <Row
           label="Direct deposit"
           value={record.bankAccountLast4 ? `${record.bankName || "Bank"} · account ending ${record.bankAccountLast4}` : "Not submitted"}
@@ -182,10 +195,10 @@ export function VerificationPanel({ employeeId, onUpdated }: { employeeId: numbe
         {listType === "A" ? (
           <>
             <Field label="List A document title">
-              <input className={inputClass} value={form.listATitle} onChange={(event) => setForm({ ...form, listATitle: event.target.value })} />
+              <input className={inputClass} placeholder="Document title from the form the employee presented" value={form.listATitle} onChange={(event) => setForm({ ...form, listATitle: event.target.value })} />
             </Field>
             <Field label="Issuing authority">
-              <input className={inputClass} value={form.listAAuthority} onChange={(event) => setForm({ ...form, listAAuthority: event.target.value })} />
+              <input className={inputClass} placeholder="Issuing authority" value={form.listAAuthority} onChange={(event) => setForm({ ...form, listAAuthority: event.target.value })} />
             </Field>
             <Field label="Document number">
               <input className={inputClass} value={form.listANumber} onChange={(event) => setForm({ ...form, listANumber: event.target.value })} />
@@ -197,19 +210,19 @@ export function VerificationPanel({ employeeId, onUpdated }: { employeeId: numbe
         ) : (
           <>
             <Field label="List B document title">
-              <input className={inputClass} value={form.listBTitle} onChange={(event) => setForm({ ...form, listBTitle: event.target.value })} />
+              <input className={inputClass} placeholder="Document title from the form the employee presented" value={form.listBTitle} onChange={(event) => setForm({ ...form, listBTitle: event.target.value })} />
             </Field>
             <Field label="List B issuing authority">
-              <input className={inputClass} value={form.listBAuthority} onChange={(event) => setForm({ ...form, listBAuthority: event.target.value })} />
+              <input className={inputClass} placeholder="Issuing authority" value={form.listBAuthority} onChange={(event) => setForm({ ...form, listBAuthority: event.target.value })} />
             </Field>
             <Field label="List B document number">
               <input className={inputClass} value={form.listBNumber} onChange={(event) => setForm({ ...form, listBNumber: event.target.value })} />
             </Field>
             <Field label="List C document title">
-              <input className={inputClass} value={form.listCTitle} onChange={(event) => setForm({ ...form, listCTitle: event.target.value })} />
+              <input className={inputClass} placeholder="Document title from the form the employee presented" value={form.listCTitle} onChange={(event) => setForm({ ...form, listCTitle: event.target.value })} />
             </Field>
             <Field label="List C issuing authority">
-              <input className={inputClass} value={form.listCAuthority} onChange={(event) => setForm({ ...form, listCAuthority: event.target.value })} />
+              <input className={inputClass} placeholder="Issuing authority" value={form.listCAuthority} onChange={(event) => setForm({ ...form, listCAuthority: event.target.value })} />
             </Field>
             <Field label="List C document number">
               <input className={inputClass} value={form.listCNumber} onChange={(event) => setForm({ ...form, listCNumber: event.target.value })} />
@@ -248,6 +261,19 @@ function w4Label(status: string): string {
   if (status === "married_higher") return "Married, withhold at higher single rate";
   if (status === "head_of_household") return "Head of household";
   return status || "Not submitted";
+}
+
+function w4Summary(record: VerificationRecord): string {
+  if (record.w4Exempt) return "Exempt from federal income tax withholding";
+  if (!record.w4FilingStatus) return "Not submitted";
+  const extras = [
+    record.w4MultipleJobs ? "multiple jobs" : "",
+    record.w4DependentsAmount ? `dependents $${record.w4DependentsAmount}` : "",
+    record.w4OtherIncome ? `other income $${record.w4OtherIncome}` : "",
+    record.w4Deductions ? `deductions $${record.w4Deductions}` : "",
+    record.w4ExtraWithholding ? `extra $${record.w4ExtraWithholding}` : "",
+  ].filter(Boolean);
+  return extras.length ? `${w4Label(record.w4FilingStatus)} · ${extras.join(" · ")}` : w4Label(record.w4FilingStatus);
 }
 
 function citizenshipLabel(status: string): string {

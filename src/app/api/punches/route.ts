@@ -26,12 +26,19 @@ export async function GET(request: Request) {
        order by punched_at, id`,
       [viewer.companyId, viewer.employeeId, today],
     );
+    const notice = (
+      await sql<{ gps_notice_acknowledged_at: string | null }>(
+        "select gps_notice_acknowledged_at::text as gps_notice_acknowledged_at from employees where id = $1 and company_id = $2",
+        [viewer.employeeId, viewer.companyId],
+      )
+    )[0];
     return viewerJson({
       state,
       config,
       mealCopy: mealCopy(config),
       today,
       punches: punches.map((row) => ({ type: row.punch_type, at: row.punched_at })),
+      gpsNoticeAcknowledged: Boolean(notice?.gps_notice_acknowledged_at),
     });
   } catch (error) {
     return jsonError(error);

@@ -3,6 +3,7 @@ import { sql } from "./db";
 import { industryLabel } from "./industries";
 import { centsToDollars, effectiveMonthlyPriceCents, stripeClient } from "./billing";
 import { planByTier } from "./plans";
+import { purgeExpiredCompanies } from "./retention";
 import { HttpError } from "./validate";
 
 export type SubscriptionBucket = "active" | "trial" | "past_due" | "canceled" | "free";
@@ -464,50 +465,6 @@ async function cancelStripeSubscription(subscriptionId: string | null): Promise<
   }
 }
 
-async function deleteCompanyRecords(companyId: number): Promise<void> {
-  await sql("delete from employee_onboarding where company_id = $1", [companyId]);
-  await sql("delete from hire_offers where company_id = $1", [companyId]);
-  await sql(
-    `delete from pay_stubs
-     where pay_run_id in (select id from pay_runs where company_id = $1)
-        or employee_id in (select id from employees where company_id = $1)`,
-    [companyId],
-  );
-  await sql("delete from timesheets where employee_id in (select id from employees where company_id = $1)", [companyId]);
-  await sql(
-    `delete from shifts
-     where employee_id in (select id from employees where company_id = $1)
-        or department_id in (select id from departments where company_id = $1)`,
-    [companyId],
-  );
-  await sql("delete from pto_requests where company_id = $1", [companyId]);
-  await sql(
-    "delete from employee_benefits where employee_id in (select id from employees where company_id = $1)",
-    [companyId],
-  );
-  await sql(
-    "delete from onboarding_tasks where employee_id in (select id from employees where company_id = $1)",
-    [companyId],
-  );
-  await sql(
-    "delete from candidates where opening_id in (select id from job_openings where company_id = $1)",
-    [companyId],
-  );
-  await sql("update employees set role_id = null where company_id = $1", [companyId]);
-  await sql("delete from employees where company_id = $1", [companyId]);
-  await sql("delete from job_roles where company_id = $1", [companyId]);
-  await sql("delete from job_openings where company_id = $1", [companyId]);
-  await sql("delete from pay_runs where company_id = $1", [companyId]);
-  await sql("delete from benefits where company_id = $1", [companyId]);
-  await sql("delete from policies where company_id = $1", [companyId]);
-  await sql("delete from departments where company_id = $1", [companyId]);
-  await sql("delete from company_invites where company_id = $1", [companyId]);
-  await sql("delete from company_specialists where company_id = $1", [companyId]);
-  await sql("delete from firm_active_company where company_id = $1", [companyId]);
-  await sql("delete from company_admins where company_id = $1", [companyId]);
-  await sql("delete from companies where id = $1", [companyId]);
-}
-
 export async function terminateCompany(
   companyId: number,
   confirmName: string,
@@ -544,7 +501,7 @@ export async function terminateCompany(
      where id = $1`,
     [companyId, reason],
   );
-  void deleteCompanyRecords;
+  void purgeExpiredCompanies({ confirm: true });
 
   const emails: TerminationEmail[] = [];
   for (const to of ownerEmails) {
