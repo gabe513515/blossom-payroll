@@ -43,7 +43,7 @@ export function InstallPrompt() {
       <p className="mt-1 text-sm leading-6 text-muted">
         {iosHint
           ? "On iPhone or iPad, tap Share, then Add to Home Screen. The same app installs on Android from this page."
-          : "Add Blossom Payroll Services to this Android phone. The same app installs on iPhone and iPad."}
+          : "Add Blossom Payroll to this Android phone. The same app installs on iPhone and iPad."}
       </p>
       <div className="mt-3 flex gap-2">
         {installEvent ? (

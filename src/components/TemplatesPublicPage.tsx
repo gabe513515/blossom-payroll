@@ -74,7 +74,7 @@ export function TemplatesPublicPage({ previewSlug }: { previewSlug?: string }) {
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full bg-pine px-5 text-sm font-semibold text-white">
-                Unlock instant access
+                Start a plan to get the library
               </Link>
               <Link href="/templates" className="inline-flex min-h-12 items-center rounded-full border border-line px-5 text-sm font-semibold text-pine-deep">
                 Back to all templates
@@ -102,7 +102,7 @@ export function TemplatesPublicPage({ previewSlug }: { previewSlug?: string }) {
         </div>
         <div className="mt-6">
           <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full bg-pine px-6 text-sm font-semibold text-white">
-            Join and unlock the library
+            Join and get the library
           </Link>
         </div>
       </section>

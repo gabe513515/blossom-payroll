@@ -79,7 +79,7 @@ export default function EmployeeRecordPage() {
       <PageHeader
         eyebrow="Employee record"
         title={data ? `${data.employee.firstName} ${data.employee.lastName}` : "Employee record"}
-        description="Benefits, 401(k), pay stubs, and the year-to-date W-2 for this person."
+        description="Benefits, 401(k), pay stubs, and year-end totals for this person."
         actions={
           <Link href={payroll ? "/directory" : "/"} className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm">
             {payroll ? "Back to directory" : "Back home"}
@@ -206,7 +206,7 @@ export default function EmployeeRecordPage() {
 
           <section className="rounded-3xl border border-line bg-card p-4">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="font-medium">Year-End Wage & Tax Summary (For CPA / Filing Preparation — Not an Official IRS Form W-2), {data.w2.year}</h2>
+              <h2 className="font-medium">Year-end wage and tax summary your CPA can use for W-2s, {data.w2.year}</h2>
               <Badge tone="pine">Year to date</Badge>
             </div>
             <p className="text-sm text-muted">

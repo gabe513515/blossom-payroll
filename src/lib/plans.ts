@@ -44,6 +44,11 @@ export function planByTier(tier: string): Plan | null {
   return PLANS.find((plan) => plan.tier === tier) ?? null;
 }
 
+export function planEmployeeLimitLabel(plan: Pick<Plan, "employeeLimit">): string {
+  if (plan.employeeLimit == null) return "Unlimited employees";
+  return `Up to ${plan.employeeLimit} employees`;
+}
+
 /** Automatic unbadged holiday discount is off. Manual promo codes still work at checkout. */
 export function launchOfferActive(now = new Date()): boolean {
   void now;

@@ -1,6 +1,8 @@
+import { AUTH_EMAIL_UNAVAILABLE, allowAuthPreviewFallback } from "./auth-preview";
 import { appBaseUrl, escapeHtml } from "./email-template";
 import { mailConfigured, sendMail, type MailResult } from "./mail";
 import { appOrigin } from "./session";
+import { HttpError } from "./validate";
 
 export function verificationBaseUrl(request: Request): string {
   const configured = process.env.APP_BASE_URL?.trim();
@@ -48,7 +50,11 @@ export async function sendVerificationEmail(
 <p style="margin:0 0 20px;font-size:13px;line-height:1.6;word-break:break-all;"><a href="${safeUrl}" style="color:#1a6fe0;">${safeUrl}</a></p>
 <p style="margin:0;font-size:13px;line-height:1.6;color:#5b6b82;">This code and link expire in 2 days. If you did not create a Blossom Payroll account, you can ignore this email.</p>`,
   });
-  const preview = mailed.status !== "sent" || !mailConfigured();
+  const undelivered = mailed.status !== "sent" || !mailConfigured();
+  if (undelivered && !allowAuthPreviewFallback()) {
+    throw new HttpError(503, AUTH_EMAIL_UNAVAILABLE);
+  }
+  const preview = undelivered && allowAuthPreviewFallback();
   return {
     mailed,
     previewUrl: preview ? verifyUrl : null,

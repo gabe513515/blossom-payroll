@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { EmailVerifyForm } from "@/components/EmailVerifyForm";
 import { IndustrySelect } from "@/components/IndustrySelect";
 import { PayScheduleSelect } from "@/components/PayScheduleSelect";
+import { UseCurrentLocationButton } from "@/components/UseCurrentLocationButton";
 import { AuthErrorAlert, Button, Field, FieldError, controlClass } from "@/components/ui";
 import {
   firstFieldErrorKey,
@@ -15,7 +16,7 @@ import {
 } from "@/lib/auth-form";
 import type { IndustryId } from "@/lib/industries";
 import type { PayFrequency } from "@/lib/types";
-import { PLANS, planByTier, type Plan } from "@/lib/plans";
+import { PLANS, planByTier, planEmployeeLimitLabel, type Plan } from "@/lib/plans";
 
 const ERRORS: Record<string, string> = {
   not_configured: "Google sign-in is not set up yet. Use email and password, or try Google again after it is configured.",
@@ -231,11 +232,11 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
               ? "Enter the 6-digit code from your email, or open the Confirm my email link in that message."
               : signup
               ? "Enter your company name, choose the industry and weekly or biweekly payroll, and create your login. Your company gets its own private workspace and starter roles for that type of business."
-              : "Sign in with email and password, or with Google, to open your company's workspace."}
+              : "Sign in with email and password to open your company's workspace."}
           </p>
           {signup && plan && !awaitingVerification ? (
             <p className="mt-4 rounded-2xl bg-[#ffe3ee] px-4 py-3 text-sm text-pine-deep">
-              Selected plan: <strong>{plan.name}</strong> (${plan.monthlyPrice.toFixed(2)} / month). You can confirm it on the Billing page after setup.
+              Selected plan: <strong>{plan.name}</strong> (${plan.monthlyPrice.toFixed(2)} / month, {planEmployeeLimitLabel(plan).toLowerCase()}). You can confirm it on the Billing page after setup.
             </p>
           ) : null}
           {signup && !plan && !awaitingVerification ? (
@@ -291,13 +292,21 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
                   <input className={controlClass()} value={address} onChange={(event) => setAddress(event.target.value)} />
                 </Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Latitude">
+                  <Field label="Worksite latitude (optional, needed for location check)">
                     <input className={controlClass()} value={latitude} onChange={(event) => setLatitude(event.target.value)} />
                   </Field>
-                  <Field label="Longitude">
+                  <Field label="Worksite longitude (optional, needed for location check)">
                     <input className={controlClass()} value={longitude} onChange={(event) => setLongitude(event.target.value)} />
                   </Field>
                 </div>
+                <UseCurrentLocationButton
+                  onLocated={(nextLatitude, nextLongitude) => {
+                    setLatitude(nextLatitude);
+                    setLongitude(nextLongitude);
+                    setError("");
+                  }}
+                  onError={setError}
+                />
                 <Field label="Perimeter radius (meters)">
                   <input className={controlClass()} value={radiusMeters} onChange={(event) => setRadiusMeters(event.target.value)} />
                 </Field>
@@ -430,7 +439,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
                         setNotice(
                           data.previewCode || data.previewUrl
                             ? `Confirmation email saved for preview.${data.previewCode ? ` Use code ${data.previewCode}.` : ""}`
-                            : "Confirmation email sent — check your inbox and spam folder.",
+                            : "Confirmation email sent. Check your inbox and spam folder.",
                         );
                       })
                       .catch((err: unknown) =>
@@ -490,7 +499,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
                   onClick={() => setPlan(item)}
                   className={`rounded-full border px-3 py-1 ${plan?.tier === item.tier ? "border-pine text-pine-deep" : "border-line"}`}
                 >
-                  {item.name} · ${item.monthlyPrice.toFixed(0)}/mo
+                  {item.name} · ${item.monthlyPrice.toFixed(0)}/mo · {planEmployeeLimitLabel(item)}
                 </Link>
               ))}
             </div>
@@ -510,15 +519,10 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
           </button>
           )}
           <p className="mt-6 text-xs text-muted">© 2026 Blossom Payroll · Owned by Gabriel Eduardo Rafael Espinoza</p>
-          {awaitingVerification ? null : configured === false ? (
-            <p className="mt-4 rounded-2xl bg-paper px-4 py-3 text-sm leading-6 text-muted">
-              Google sign-in is not configured yet. Email and password still work.
-            </p>
-          ) : null}
-          {awaitingVerification ? null : (
+          {awaitingVerification || configured !== true ? null : (
           <a
-            href={configured && (!signup || termsAccepted) ? "/api/auth/google" : undefined}
-            aria-disabled={!configured || (signup && !termsAccepted)}
+            href={!signup || termsAccepted ? "/api/auth/google" : undefined}
+            aria-disabled={signup && !termsAccepted}
             onClick={(event) => {
               if (signup && !termsAccepted) {
                 event.preventDefault();
@@ -533,9 +537,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
                 document.cookie = "blossom_terms=2026-12-22-v2; path=/; max-age=1800; samesite=lax";
               }
             }}
-            className={`mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full px-4 text-sm font-medium ${
-              configured ? "border border-line bg-white text-ink hover:bg-paper" : "pointer-events-none bg-line text-muted"
-            }`}
+            className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full border border-line bg-white px-4 text-sm font-medium text-ink hover:bg-paper"
           >
             {signup ? "Continue with Google" : "Sign in with Google"}
           </a>

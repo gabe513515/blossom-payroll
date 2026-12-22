@@ -1,5 +1,5 @@
 import { requireOwner, viewerJson } from "@/lib/access";
-import { readCompanyBilling, stripeCheckoutReady, stripeClient } from "@/lib/billing";
+import { BILLING_UNAVAILABLE_MESSAGE, readCompanyBilling, stripeCheckoutReady, stripeClient } from "@/lib/billing";
 import { accountKey, rateLimit } from "@/lib/rate-limit";
 import { appOrigin } from "@/lib/session";
 import { HttpError, jsonError } from "@/lib/validate";
@@ -16,14 +16,14 @@ export async function POST(request: Request) {
     if (!stripeCheckoutReady()) {
       throw new HttpError(
         503,
-        "Billing is not configured. Contact support or add STRIPE_SECRET_KEY before this company can open payroll.",
+        BILLING_UNAVAILABLE_MESSAGE,
       );
     }
     const stripe = stripeClient();
     if (!stripe) {
       throw new HttpError(
         503,
-        "Billing is not configured. Contact support or add STRIPE_SECRET_KEY before this company can open payroll.",
+        BILLING_UNAVAILABLE_MESSAGE,
       );
     }
     const billing = await readCompanyBilling(owner.companyId);

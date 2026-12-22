@@ -158,7 +158,7 @@ export function posAddonCheckoutParams(input: {
           unit_amount: unitAmount,
           recurring: { interval },
           product_data: {
-            name: `${POS_ADDON_NAME} — ${priceLabel}`,
+            name: `${POS_ADDON_NAME} · ${priceLabel}`,
             description: "Point of sale, profit and loss, daily inventory restock, and Food Waste Bin Charts for this company.",
             tax_code: SAAS_BUSINESS_TAX_CODE,
           },

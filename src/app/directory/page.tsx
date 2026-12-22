@@ -67,7 +67,7 @@ export default function DirectoryPage() {
     return (
       <section className="rounded-3xl border border-line bg-card p-5">
         <h1 className="font-display text-3xl text-pine-deep">Your record</h1>
-        <p className="mt-2 text-sm leading-6 text-muted">Open Pay to see your own stubs, W-2, and direct deposit.</p>
+        <p className="mt-2 text-sm leading-6 text-muted">Open Pay to see your own pay stubs, year-end totals, and direct deposit.</p>
       </section>
     );
   }

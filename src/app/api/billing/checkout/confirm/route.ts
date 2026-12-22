@@ -1,5 +1,5 @@
 import { requireOwner, viewerJson } from "@/lib/access";
-import { stripeClient } from "@/lib/billing";
+import { BILLING_UNAVAILABLE_MESSAGE, stripeClient } from "@/lib/billing";
 import {
   fulfillPaidCheckoutSession,
   isStripeError,
@@ -18,7 +18,7 @@ export async function GET(request: Request) {
     if (!sessionId) throw new HttpError(400, "Checkout session is required.");
     const stripe = stripeClient();
     if (!stripe) {
-      throw new HttpError(503, "Billing is not configured. Contact support or add STRIPE_SECRET_KEY.");
+      throw new HttpError(503, BILLING_UNAVAILABLE_MESSAGE);
     }
     const result = await fulfillPaidCheckoutSession({
       stripe,

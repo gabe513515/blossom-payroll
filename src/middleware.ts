@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isPosHostname, posSubdomainRewritePath } from "@/lib/pos-host";
+import { isKnownAppPath } from "@/lib/public-paths";
 import { publicRedirectFor } from "@/lib/public-redirects";
 
 const PUBLIC_EXACT = new Set([
@@ -130,6 +131,7 @@ export function middleware(request: NextRequest) {
   const rewrite = posRewrite(request);
 
   if (isPublic(pathname)) return rewrite ?? NextResponse.next();
+  if (!pathname.startsWith("/api/") && !isKnownAppPath(pathname)) return rewrite ?? NextResponse.next();
   if ((process.env.CURSOR_APP_ID?.trim() ?? "") === "") {
     if (pathname.startsWith("/api/") || signedIn(request) || pathname === "/admin") return rewrite ?? NextResponse.next();
     return rewrite ?? NextResponse.next();

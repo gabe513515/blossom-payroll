@@ -1,0 +1,62 @@
+const PUBLIC_EXACT = new Set([
+  "/",
+  "/pos",
+  "/templates",
+  "/signin",
+  "/signup",
+  "/verify",
+  "/forgot-password",
+  "/reset-password",
+  "/privacy",
+  "/terms",
+]);
+
+const PUBLIC_PREFIXES = ["/templates/", "/onboarding/", "/careers/", "/apply/"];
+
+const KNOWN_EXACT = new Set([
+  ...PUBLIC_EXACT,
+  "/admin",
+  "/audit",
+  "/benefits",
+  "/billing",
+  "/clients",
+  "/clock",
+  "/company",
+  "/directory",
+  "/hiring",
+  "/invites",
+  "/my-pay",
+  "/payroll",
+  "/policies",
+  "/promotions",
+  "/pto",
+  "/schedule",
+  "/security",
+  "/stats",
+  "/timesheets",
+]);
+
+const KNOWN_PREFIXES = [
+  "/admin/",
+  "/apply/",
+  "/careers/",
+  "/directory/",
+  "/onboarding/",
+  "/paystubs/",
+  "/templates/",
+];
+
+export function isPublicPath(pathname: string): boolean {
+  if (PUBLIC_EXACT.has(pathname)) return true;
+  return PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
+export function isKnownAppPath(pathname: string): boolean {
+  if (KNOWN_EXACT.has(pathname)) return true;
+  return KNOWN_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
+/** Unknown URLs should render the 404 page instead of hanging on the access check. */
+export function canRenderWithoutAccessCheck(pathname: string): boolean {
+  return isPublicPath(pathname) || !isKnownAppPath(pathname);
+}

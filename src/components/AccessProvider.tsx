@@ -7,8 +7,10 @@ import { SignInScreen } from "@/components/SignInScreen";
 import { IndustrySelect } from "@/components/IndustrySelect";
 import { PayScheduleSelect } from "@/components/PayScheduleSelect";
 import { EmailVerifyForm } from "@/components/EmailVerifyForm";
+import { UseCurrentLocationButton } from "@/components/UseCurrentLocationButton";
 import { Button, Field, inputClass } from "@/components/ui";
 import type { IndustryId } from "@/lib/industries";
+import { canRenderWithoutAccessCheck } from "@/lib/public-paths";
 import type { PayFrequency } from "@/lib/types";
 
 export type Access = {
@@ -31,22 +33,7 @@ export type Access = {
 const AccessContext = createContext<Access | null>(null);
 
 function isPublicPath(pathname: string): boolean {
-  return (
-    pathname === "/" ||
-    pathname === "/pos" ||
-    pathname === "/templates" ||
-    pathname.startsWith("/templates/") ||
-    pathname === "/signin" ||
-    pathname === "/signup" ||
-    pathname === "/verify" ||
-    pathname === "/forgot-password" ||
-    pathname === "/reset-password" ||
-    pathname === "/privacy" ||
-    pathname === "/terms" ||
-    pathname.startsWith("/onboarding/") ||
-    pathname.startsWith("/careers/") ||
-    pathname.startsWith("/apply/")
-  );
+  return canRenderWithoutAccessCheck(pathname);
 }
 
 export function AccessProvider({ children }: { children: React.ReactNode }) {
@@ -133,7 +120,7 @@ function ConfirmEmailGate({ email }: { email: string }) {
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll</p>
         <h1 className="mt-2 font-display text-3xl text-pine-deep">Confirm your email</h1>
         <p className="mt-3 text-sm leading-6 text-muted">
-          {email} is signed in, but this email is not confirmed yet. Enter the 6-digit code from your email, or tap Confirm my email in that message. If this address is already on a company record, the company admin or payroll specialist can also confirm the account. You can confirm it by signing in with Google using the same email.
+          {email} is signed in, but this email is not confirmed yet. Enter the 6-digit code from your email, or tap Confirm my email in that message. If this address is already on a company record, the company admin or payroll specialist can also confirm the account.
         </p>
         <div className="mt-5">
           <EmailVerifyForm email={email} />
@@ -247,7 +234,7 @@ function CompanySetup({ access, onReady }: { access: Access; onReady: () => void
   return (
     <section className="mx-auto max-w-xl px-4 py-10">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll Services</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll</p>
         <button
           type="button"
           className="min-h-11 shrink-0 rounded-full border border-line px-4 text-sm text-pine-deep"
@@ -299,13 +286,21 @@ function CompanySetup({ access, onReady }: { access: Access; onReady: () => void
           <input className={inputClass} value={address} onChange={(event) => setAddress(event.target.value)} />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Latitude">
+          <Field label="Worksite latitude (optional, needed for location check)">
             <input className={inputClass} value={latitude} onChange={(event) => setLatitude(event.target.value)} />
           </Field>
-          <Field label="Longitude">
+          <Field label="Worksite longitude (optional, needed for location check)">
             <input className={inputClass} value={longitude} onChange={(event) => setLongitude(event.target.value)} />
           </Field>
         </div>
+        <UseCurrentLocationButton
+          onLocated={(nextLatitude, nextLongitude) => {
+            setLatitude(nextLatitude);
+            setLongitude(nextLongitude);
+            setError("");
+          }}
+          onError={setError}
+        />
         <Field label="Perimeter radius (meters)">
           <input className={inputClass} value={radiusMeters} onChange={(event) => setRadiusMeters(event.target.value)} />
         </Field>
@@ -363,7 +358,7 @@ export function ManagerOnly({ children }: { children: React.ReactNode }) {
       <section className="rounded-3xl border border-line bg-card p-5">
         <h1 className="font-display text-3xl text-pine-deep">Company admin only</h1>
         <p className="mt-2 text-sm leading-6 text-muted">
-          Payroll, pay rates, bank details, and tax filings stay with the company admin and the payroll specialist. Managers approve timesheets and PTO. Employees see their own records.
+          Payroll, pay rates, bank details, and year-end wage totals stay with the company admin and the payroll specialist. Managers approve timesheets and PTO. Employees see their own records.
         </p>
       </section>
     );

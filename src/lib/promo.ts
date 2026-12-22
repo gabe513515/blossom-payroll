@@ -73,7 +73,7 @@ export function promoCodesForStripeSync(codes: PromoCode[]): PromoCode[] {
 }
 
 export function partialPromoAppliedMessage(code: string, percentOff: number): string {
-  return `Code ${code} applied — ${percentOff}% off will be included at checkout`;
+  return `Code ${code} applied. ${percentOff}% off will be included at checkout.`;
 }
 
 export function discountedMonthlyPrice(monthlyPrice: number, percentOff: number): number {

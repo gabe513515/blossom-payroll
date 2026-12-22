@@ -125,7 +125,7 @@ export async function createCompany(
       "Employee Handbook",
       "Handbook",
       "Hours, attendance, pay, and who to call.",
-      `${name} uses Blossom Payroll Services for scheduling, timesheets, payroll, pay stubs, W-2s, benefits, and HR. Staff see their own records. The company admin controls pay, timesheets, payroll, and job roles.`,
+      `${name} uses Blossom Payroll for scheduling, timesheets, payroll, pay stubs and year-end totals, benefits, and HR. Staff see their own records. The company admin controls pay, timesheets, payroll, and job roles.`,
     ],
   );
 

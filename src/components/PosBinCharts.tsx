@@ -280,9 +280,7 @@ export function PosBinCharts({
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Optional for food shops</p>
         <h2 className="mt-2 font-display text-3xl text-pine-deep">Bin Charts & Food Waste Control</h2>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-muted">
-          If this shop consistently sells 4 breakfast sandwiches at 5:00 AM, the 5:00 AM bin should be 4 sandwiches.
-          Prepping 15 creates waste and food cost variance. Bin Charts use completed POS sales to recommend an hourly
-          build-to count, then track prep, waste, and profit after waste.
+          Bin Charts use completed POS sales to recommend an hourly build-to count, then track prep, waste, and profit after waste.
         </p>
         <ul className="mt-4 grid gap-2 text-sm leading-6 text-ink">
           <li>Hourly bin / par counts from real item sales in this company timezone.</li>
@@ -404,6 +402,8 @@ export function PosBinCharts({
           <h3 className="font-medium">Food cost variance vs profit · {variance.label}</h3>
           <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2 xl:grid-cols-3">
             <p>POS revenue {cents(variance.posRevenueCents)}</p>
+            <p>Food cost incl. waste {cents(variance.actualFoodCostCents)} · {variance.actualFoodCostPct}%</p>
+            <p className="text-muted sm:col-span-2 xl:col-span-3">Food cost incl. waste is the ingredient cost of items sold plus logged waste.</p>
             <p>Theoretical food cost {cents(variance.theoreticalFoodCostCents)} · {variance.theoreticalFoodCostPct}%</p>
             <p>Waste units {variance.wasteUnits}</p>
             <p>Actual food cost {cents(variance.actualFoodCostCents)} · {variance.actualFoodCostPct}%</p>

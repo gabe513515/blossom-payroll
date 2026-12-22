@@ -89,7 +89,7 @@ export function EmailVerifyForm({
           `Confirmation email saved for preview.${data.previewCode ? ` Use code ${data.previewCode}.` : ""}`,
         );
       } else {
-        setNotice("Confirmation email sent — check your inbox and spam folder.");
+        setNotice("Confirmation email sent. Check your inbox and spam folder.");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not resend the confirmation email.");

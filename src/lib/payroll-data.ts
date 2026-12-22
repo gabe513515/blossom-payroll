@@ -58,7 +58,7 @@ type StubRow = {
 export type PayrollWarning = {
   employeeId: number;
   employeeName: string;
-  kind: "direct_deposit" | "w4" | "geofence";
+  kind: "direct_deposit" | "w4" | "geofence" | "tax_state";
   detail: string;
   href: string;
 };
@@ -142,10 +142,24 @@ export async function previewPayroll(companyId: number, start: string, end: stri
   return { employees: included, exceptions, stubs, alreadyPaid, timesheets: unpaidRows };
 }
 
-async function payrollWarnings(companyId: number, stubs: PayStub[], timesheets: { employeeId: number; geofenceFlagged?: boolean }[]): Promise<PayrollWarning[]> {
+async function payrollWarnings(
+  companyId: number,
+  stubs: PayStub[],
+  timesheets: { employeeId: number; geofenceFlagged?: boolean }[],
+  taxState: string,
+): Promise<PayrollWarning[]> {
   const employees = await listEmployees(companyId);
   const byId = new Map(employees.map((employee) => [employee.id, employee]));
   const warnings: PayrollWarning[] = [];
+  if (!taxState.trim()) {
+    warnings.push({
+      employeeId: 0,
+      employeeName: "Company",
+      kind: "tax_state",
+      detail: "Tax state is not set, so state withholding is $0.",
+      href: "/company",
+    });
+  }
   for (const stub of stubs) {
     const employee = byId.get(stub.employeeId);
     if (!employee) continue;
@@ -256,7 +270,7 @@ export async function loadPayroll(companyId: number, start: string, end: string,
   }
 
   const employerTaxes = employerTaxTotals(stubs);
-  const warnings = await payrollWarnings(companyId, stubs, periodTimesheets);
+  const warnings = await payrollWarnings(companyId, stubs, periodTimesheets, company.tax_state ?? "");
 
   return {
     start,
@@ -268,7 +282,7 @@ export async function loadPayroll(companyId: number, start: string, end: string,
     payrollDisplayName: company.payroll_display_name || company.name,
     payrollFooter: company.payroll_footer,
     taxDisclosure:
-      "Federal, state, Social Security (6.2%), and Medicare (1.45%) amounts are payroll withholding estimates. External tax filing and remittance stay separate unless a filing integration is connected.",
+      "Federal, state, Social Security (6.2%), and Medicare (1.45%) amounts are payroll withholding estimates. Blossom does not file or pay payroll taxes. Your business or your CPA files and pays them.",
     status: run?.status ?? "preview",
     runId: run?.id ?? null,
     canRun: !run && exceptions.length === 0 && stubs.length > 0 && end < businessToday(company.timezone) && activeFrequency === schedule,

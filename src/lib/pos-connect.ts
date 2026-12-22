@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import { stripeClient } from "./billing";
+import { BILLING_UNAVAILABLE_MESSAGE, stripeClient } from "./billing";
 import { sql } from "./db";
 import { readPosCompany } from "./pos-billing";
 import { HttpError } from "./validate";
@@ -68,7 +68,7 @@ export async function ensureConnectAccount(input: {
 }): Promise<{ accountId: string; chargesEnabled: boolean; payoutsEnabled: boolean }> {
   const stripe = stripeClient();
   if (!stripe) {
-    throw new HttpError(503, "Stripe is not configured. Add STRIPE_SECRET_KEY to connect card payouts.");
+    throw new HttpError(503, BILLING_UNAVAILABLE_MESSAGE);
   }
   const company = await readPosCompany(input.companyId);
   if (company.posStripeAccountId) {
@@ -126,7 +126,7 @@ export async function createConnectOnboardingLink(input: {
 }): Promise<{ url: string; accountId: string }> {
   const stripe = stripeClient();
   if (!stripe) {
-    throw new HttpError(503, "Stripe is not configured. Add STRIPE_SECRET_KEY to connect card payouts.");
+    throw new HttpError(503, BILLING_UNAVAILABLE_MESSAGE);
   }
   const account = await ensureConnectAccount(input);
   try {

@@ -9,6 +9,7 @@ import {
   stripeClient,
   stripeId,
   stripePublishableKey,
+  BILLING_UNAVAILABLE_MESSAGE,
 } from "@/lib/billing";
 import {
   checkoutSessionPaymentComplete,
@@ -47,7 +48,7 @@ export async function GET(request: Request) {
     const sessionId = new URL(request.url).searchParams.get("session_id") ?? "";
     if (!sessionId) throw new HttpError(400, "Checkout session is required.");
     const stripe = stripeClient();
-    if (!stripe) throw new HttpError(503, "Billing is not configured. Contact support or add STRIPE_SECRET_KEY.");
+    if (!stripe) throw new HttpError(503, BILLING_UNAVAILABLE_MESSAGE);
     const session = await stripe.checkout.sessions.retrieve(sessionId, {
       expand: ["subscription", "discounts.promotion_code"],
     });
@@ -109,10 +110,10 @@ export async function POST(request: Request) {
     }
 
     if (!stripeCheckoutReady()) {
-      throw new HttpError(503, "Billing is not configured. Contact support or add STRIPE_SECRET_KEY.");
+      throw new HttpError(503, BILLING_UNAVAILABLE_MESSAGE);
     }
     const stripe = stripeClient();
-    if (!stripe) throw new HttpError(503, "Billing is not configured. Contact support or add STRIPE_SECRET_KEY.");
+    if (!stripe) throw new HttpError(503, BILLING_UNAVAILABLE_MESSAGE);
 
     const billing = await readCompanyBilling(owner.companyId);
     let customerId = billing.stripeCustomerId;

@@ -53,16 +53,20 @@ describe("public POS page routing", () => {
   it("keeps signed-out /pos public in the access shell", () => {
     const access = readFileSync("src/components/AccessProvider.tsx", "utf8");
     const shell = readFileSync("src/components/AppShell.tsx", "utf8");
-    assert.match(access, /pathname === "\/pos"/);
-    assert.match(shell, /pathname === "\/pos"/);
+    assert.match(access, /canRenderWithoutAccessCheck/);
+    assert.match(shell, /canRenderWithoutAccessCheck/);
+    const paths = readFileSync("src/lib/public-paths.ts", "utf8");
+    assert.match(paths, /"\/pos"/);
   });
 
   it("keeps signed-out /templates public in the access shell", () => {
     const access = readFileSync("src/components/AccessProvider.tsx", "utf8");
     const shell = readFileSync("src/components/AppShell.tsx", "utf8");
     const page = readFileSync("src/app/templates/page.tsx", "utf8");
-    assert.match(access, /pathname === "\/templates"/);
-    assert.match(shell, /pathname === "\/templates"/);
+    assert.match(access, /canRenderWithoutAccessCheck/);
+    assert.match(shell, /canRenderWithoutAccessCheck/);
+    const paths = readFileSync("src/lib/public-paths.ts", "utf8");
+    assert.match(paths, /"\/templates"/);
     assert.match(page, /TemplatesPublicPage/);
     assert.match(page, /TemplatesLibrary/);
   });

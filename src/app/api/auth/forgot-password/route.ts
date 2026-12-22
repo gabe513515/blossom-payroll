@@ -1,4 +1,5 @@
 import { requestPasswordReset } from "@/lib/accounts";
+import { AUTH_EMAIL_UNAVAILABLE, allowAuthPreviewFallback } from "@/lib/auth-preview";
 import { mailConfigured, sendMail } from "@/lib/mail";
 import { accountKey, clientKey, rateLimit } from "@/lib/rate-limit";
 import { appOrigin } from "@/lib/session";
@@ -26,7 +27,10 @@ export async function POST(request: Request) {
         text: `Reset your password: ${resetUrl}\nThis link expires in 2 hours. If you did not ask for a reset, ignore this email.`,
         html: `<p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#10233f;">Reset your password. This link expires in 2 hours. If you did not ask for a reset, ignore this email.</p><p style="margin:0;"><a href="${resetUrl}" style="color:#1a6fe0;">${resetUrl}</a></p>`,
       });
-      if (mailed.status !== "sent" || !mailConfigured()) previewUrl = resetUrl;
+      if (mailed.status !== "sent" || !mailConfigured()) {
+        if (allowAuthPreviewFallback()) previewUrl = resetUrl;
+        else throw new HttpError(503, AUTH_EMAIL_UNAVAILABLE);
+      }
     }
     return Response.json(
       { ok: true, previewUrl, mailConfigured: mailConfigured() },

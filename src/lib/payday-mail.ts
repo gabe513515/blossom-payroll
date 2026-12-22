@@ -26,12 +26,12 @@ export async function sendPaydayEmails(companyId: number, runId: number): Promis
     try {
       const result = await sendMail({
         to: email,
-        subject: "You got paid",
-        text: `Hi ${row.first_name},\n\nYour paycheck is ready. Net pay: $${net}.\nOpen your pay stub: ${href}\n`,
+        subject: "Your pay stub is ready",
+        text: `Hi ${row.first_name},\n\nYour pay stub for this period is ready. Net pay: $${net}.\nOpen your pay stub: ${href}\n`,
         html: brandedEmailHtml({
-          title: "You got paid",
+          title: "Your pay stub is ready",
           bodyHtml: `<p style="margin:0 0 12px;font-size:15px;line-height:1.7;">Hi ${escapeHtml(row.first_name)},</p>
-            <p style="margin:0 0 12px;font-size:15px;line-height:1.7;">Your paycheck is ready. Net pay: <strong>$${escapeHtml(net)}</strong>.</p>
+            <p style="margin:0 0 12px;font-size:15px;line-height:1.7;">Your pay stub for this period is ready. Net pay: <strong>$${escapeHtml(net)}</strong>.</p>
             <p style="margin:0;"><a href="${escapeHtml(href)}" style="color:#1a6fe0;">Open your pay stub</a></p>`,
         }),
       });

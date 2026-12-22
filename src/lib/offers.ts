@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { discardUnconfirmedPasswordAccounts } from "./accounts";
+import { assertBillingAllowsStaff } from "./billing-guard";
 import { sql } from "./db";
 import { blossomLogoUrl, BLOSSOM_LOGO_ALT } from "./email-template";
 import { canonicalOnboardingUrl, sendMail, type MailResult } from "./mail";
@@ -350,7 +351,7 @@ function emailBody(input: OfferLetterInput, letter: string, url: string): string
   return [
     `Hello ${input.firstName},`,
     "",
-    `Welcome to ${input.companyName}. We are glad you are joining the team.`,
+    `We're happy to offer you the ${input.role} position at ${input.companyName}.`,
     "",
     `${input.companyName} sent you an offer letter through Blossom Payroll.`,
     "",
@@ -379,14 +380,13 @@ function emailBody(input: OfferLetterInput, letter: string, url: string): string
     "",
     "Warmly,",
     `${input.companyName}`,
-    "Blossom Payroll Services",
+    "Blossom Payroll",
   ].join("\n");
 }
 
 export function offerLetterHtml(input: OfferLetterInput, url: string): string {
   const company = escapeHtml(input.companyName);
   const firstName = escapeHtml(input.firstName);
-  const lastName = escapeHtml(input.lastName);
   const role = escapeHtml(input.role);
   const department = escapeHtml(input.departmentName);
   const payRate = escapeHtml(`$${input.payRate.toFixed(2)} per hour`);
@@ -429,7 +429,7 @@ export function offerLetterHtml(input: OfferLetterInput, url: string): string {
               <td style="padding:32px;">
                 <p style="margin:0 0 12px;font-size:18px;line-height:1.5;color:#0d3f8f;">Hello ${firstName},</p>
                 <p style="margin:0 0 20px;font-size:16px;line-height:1.7;color:#10233f;">
-                  Welcome to ${company}. We are delighted to offer you a place on the team, ${firstName} ${lastName}. Review the details below, then use the button to sign your offer and set up your account.
+                  We&apos;re happy to offer you the ${role} position at ${company}. Review the details below, then use the button to sign your offer and set up your account.
                 </p>
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f8ff;border:1px solid #d5e4f6;border-radius:18px;padding:8px 20px;">
                   <tr>
@@ -471,7 +471,7 @@ export function offerLetterHtml(input: OfferLetterInput, url: string): string {
                   If you did not expect this email, you can ignore it.
                 </p>
                 <p style="margin:22px 0 0;font-size:15px;line-height:1.6;color:#10233f;">
-                  Warmly,<br />${company}<br />Blossom Payroll Services
+                  Warmly,<br />${company}<br />Blossom Payroll
                 </p>
               </td>
             </tr>
@@ -529,6 +529,7 @@ export async function createOffer(
   createdBy: string,
   input: Record<string, unknown>,
 ): Promise<{ offer: HireOffer; email: OfferEmailPreview }> {
+  await assertBillingAllowsStaff(companyId);
   const firstName = requiredString(input.firstName, "First name", 60);
   const lastName = requiredString(input.lastName, "Last name", 60);
   const email = emailAddress(input.email);

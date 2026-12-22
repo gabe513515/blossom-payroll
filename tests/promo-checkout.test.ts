@@ -279,7 +279,7 @@ describe("/api/billing/apply-promo", () => {
     assert.equal(payload.unlocked, false);
     assert.equal(payload.promoCode, "LAUNCH50");
     assert.equal(payload.percentOff, 50);
-    assert.equal(payload.message, "Code LAUNCH50 applied — 50% off will be included at checkout");
+    assert.equal(payload.message, "Code LAUNCH50 applied. 50% off will be included at checkout.");
   });
 
   it("unlocks payroll and POS immediately with ADMINKEY12", async () => {

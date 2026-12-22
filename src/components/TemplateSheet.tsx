@@ -93,6 +93,8 @@ export function TemplateSheet({ slug }: { slug: OpsTemplateSlug }) {
         {slug === "bin-chart" ? <BinChartSheet /> : null}
         {slug === "maintenance" ? <MaintenanceBlankSheet /> : null}
         {slug === "shift-checklist" ? (
+          <>
+          <p className="mb-4 text-sm text-muted">Saved on this device.</p>
           <ShiftChecklistSheet
             opening={opening}
             closing={closing}
@@ -103,6 +105,7 @@ export function TemplateSheet({ slug }: { slug: OpsTemplateSlug }) {
             onChangeOpening={(next) => persistChecklist(next, closing)}
             onChangeClosing={(next) => persistChecklist(opening, next)}
           />
+          </>
         ) : null}
         {slug === "temp-log" ? <TempLogSheet /> : null}
         {slug === "waste-variance" ? <WasteSheet /> : null}
