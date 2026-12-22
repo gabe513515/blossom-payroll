@@ -75,7 +75,11 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
           }
         }
       }
-      window.location.href = "/";
+      const me = await fetch("/api/me").then((response) => response.json().catch(() => ({}))) as {
+        superAdmin?: boolean;
+        companyId?: number | null;
+      };
+      window.location.href = me.superAdmin && me.companyId == null ? "/admin" : "/";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not sign in.");
     } finally {

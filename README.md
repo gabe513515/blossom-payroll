@@ -15,6 +15,8 @@ The firm can add a client and record a branded invite for the company owner. Acc
 
 The same web app installs on Android and on iPhone or iPad. Android can install it from the browser prompt. On iPhone or iPad, use Share, then Add to Home Screen.
 
+The platform owner can open `/admin` after signing in at `/signin` with the Super Admin email. That dashboard is locked to `SUPER_ADMIN_EMAIL` (default `gabeespinoza66@gmail.com`) and shows read-only company, user, payroll, and billing totals. Other signed-in users cannot open it.
+
 The Christmas special is 50% off the first month of Blossom Payroll from December 21 through December 26, 2026. It is shown on the public landing page and on the company owner's Billing page. Employees, managers, and payroll specialists do not see the offer after they sign in.
 
 Company owners can open Billing to choose Starter (up to 15 employees, $49/month), Growth (up to 50 employees, $99/month), or Scale (unlimited employees, $199/month). Checkout and the billing portal run on Stripe. Card numbers are not collected in this app. Live checkout starts after `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are added in App Secrets. Until then, the Billing page still shows the plans and a setup note.

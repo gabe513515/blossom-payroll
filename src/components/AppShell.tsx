@@ -21,6 +21,7 @@ import {
   Landmark,
   Mail,
   UserPlus,
+  Shield,
   Users,
 } from "lucide-react";
 
@@ -46,7 +47,10 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   const payroll = canRunPayroll(access);
   const manager = access.role === "manager";
   const payHref = access.employeeId ? `/directory/${access.employeeId}` : "/";
-  const nav: NavItem[] = payroll
+  const superAdminLink: NavItem[] = access.superAdmin ? [{ href: "/admin", label: "Super Admin", icon: Shield }] : [];
+  const nav: NavItem[] = access.superAdmin && access.companyId == null
+    ? [{ href: "/admin", label: "Super Admin", icon: Shield }]
+    : payroll
     ? [
         { href: "/", label: "Home", icon: Home },
         ...(access.role === "admin" ? [{ href: "/billing", label: "Billing", icon: CreditCard }] : []),
@@ -62,6 +66,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         { href: "/benefits", label: "Benefits", icon: HeartHandshake },
         { href: "/policies", label: "HR", icon: BookOpen },
         { href: "/stats", label: "Labor", icon: BarChart3 },
+        ...superAdminLink,
       ]
     : manager
       ? [
@@ -74,6 +79,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           { href: payHref, label: "Pay", icon: Banknote },
           { href: "/benefits", label: "Benefits", icon: HeartHandshake },
           { href: "/policies", label: "HR", icon: BookOpen },
+          ...superAdminLink,
         ]
       : [
           { href: "/", label: "Home", icon: Home },
@@ -83,8 +89,11 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           { href: payHref, label: "Pay", icon: Banknote },
           { href: "/benefits", label: "Benefits", icon: HeartHandshake },
           { href: "/policies", label: "HR", icon: BookOpen },
+          ...superAdminLink,
         ];
-  const mobileNav = payroll
+  const mobileNav = access.superAdmin && access.companyId == null
+    ? [{ href: "/admin", label: "Super Admin", icon: Shield }]
+    : payroll
     ? [
         { href: "/", label: "Home", icon: Home },
         { href: "/schedule", label: "Schedule", icon: CalendarDays },
@@ -176,6 +185,11 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             <p className="text-[11px] uppercase tracking-[0.16em] text-copper">Blossom</p>
             <p className="font-display text-2xl text-pine-deep">Payroll Services</p>
             {access.firm ? <MobileCompanySwitch /> : <p className="text-xs text-muted">{access.companyName}</p>}
+            {access.superAdmin ? (
+              <Link href="/admin" className="mt-1 inline-block text-xs text-pine">
+                Super Admin
+              </Link>
+            ) : null}
           </div>
           <button
             type="button"
