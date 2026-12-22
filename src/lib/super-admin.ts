@@ -1,17 +1,31 @@
 import { requireViewer, type Viewer } from "./access";
 
-const DEFAULT_SUPER_ADMIN_EMAIL = "gabeespinoza66@gmail.com";
+const DEFAULT_SUPER_ADMIN_EMAILS = ["gabeespinoza66@gmail.com", "timothygalloway2006@gmail.com"];
 const privateHeaders = { "cache-control": "private, no-store" };
 
-export function superAdminEmail(): string {
-  const configured = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase() ?? "";
-  return configured || DEFAULT_SUPER_ADMIN_EMAIL;
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function addConfiguredEmails(emails: Set<string>, value: string | undefined) {
+  if (!value) return;
+  for (const part of value.split(",")) {
+    const email = normalizeEmail(part);
+    if (email !== "") emails.add(email);
+  }
+}
+
+export function superAdminEmails(): string[] {
+  const emails = new Set(DEFAULT_SUPER_ADMIN_EMAILS);
+  addConfiguredEmails(emails, process.env.SUPER_ADMIN_EMAIL);
+  addConfiguredEmails(emails, process.env.SUPER_ADMIN_EMAILS);
+  return [...emails];
 }
 
 export function isSuperAdminEmail(email: string, emailVerified: boolean): boolean {
   if (!emailVerified) return false;
-  const normalized = email.trim().toLowerCase();
-  return normalized !== "" && normalized === superAdminEmail();
+  const normalized = normalizeEmail(email);
+  return normalized !== "" && superAdminEmails().includes(normalized);
 }
 
 export function isSuperAdminViewer(viewer: Pick<Viewer, "email" | "emailVerified">): boolean {
