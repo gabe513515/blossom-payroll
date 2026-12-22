@@ -85,7 +85,12 @@ export async function POST(request: Request) {
     }
     const payRate = requiredNumber(body.payRate, "Pay rate");
     if (payRate <= 0 || payRate > 500) throw new HttpError(400, "Pay rate must be between 0 and 500.");
-    const withholdingRate = body.withholdingRate == null ? 0.18 : requiredNumber(body.withholdingRate, "Withholding rate");
+    const flatWithholdingOverride = body.flatWithholdingOverride === true || body.flatWithholdingOverride === "true";
+    const withholdingRate = flatWithholdingOverride
+      ? body.withholdingRate == null
+        ? 0.18
+        : requiredNumber(body.withholdingRate, "Withholding rate")
+      : 0;
     if (withholdingRate < 0 || withholdingRate > 0.5) {
       throw new HttpError(400, "Withholding rate must be between 0 and 50%.");
     }
@@ -99,8 +104,8 @@ export async function POST(request: Request) {
 
     const inserted = await sql<{ id: number }>(
       `insert into employees
-        (company_id, first_name, last_name, role, role_id, department_id, pay_rate, withholding_rate, retirement_rate, pay_frequency, access_level, app_role, phone, email, hire_date, status)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        (company_id, first_name, last_name, role, role_id, department_id, pay_rate, withholding_rate, retirement_rate, pay_frequency, access_level, app_role, phone, email, hire_date, status, flat_withholding_override)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
        returning id`,
       [
         manager.companyId,
@@ -119,6 +124,7 @@ export async function POST(request: Request) {
         email,
         requiredDate(body.hireDate, "Hire date"),
         employeeStatus(body.status ?? "active"),
+        flatWithholdingOverride,
       ],
     );
     await discardUnconfirmedPasswordAccounts(email);

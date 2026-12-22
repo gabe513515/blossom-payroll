@@ -71,18 +71,35 @@ export async function listPaidDates(companyId: number): Promise<Set<string>> {
 
 export async function previewPayroll(companyId: number, start: string, end: string, frequency: PayFrequency) {
   assertPayWindow(start, end, frequency);
-  const [employees, timesheets, weekTimesheets, alreadyPaid] = await Promise.all([
+  const year = end.slice(0, 4);
+  const [employees, timesheets, weekTimesheets, alreadyPaid, company, ytdRows] = await Promise.all([
     listEmployees(companyId),
     listTimesheets(companyId, start, end),
     listTimesheets(companyId, startOfWeek(start), end),
     listPaidDates(companyId),
+    getCompanyProfile(companyId),
+    sql<{ employee_id: number; wages: string | number }>(
+      `select s.employee_id, coalesce(sum(s.gross_pay - s.retirement_employee), 0) as wages
+       from pay_stubs s
+       join pay_runs r on r.id = s.pay_run_id
+       where r.company_id = $1
+         and r.period_end >= $2
+         and r.period_end < $3
+       group by s.employee_id`,
+      [companyId, `${year}-01-01`, `${Number(year) + 1}-01-01`],
+    ),
   ]);
+  const ytdSocialSecurityWages = new Map<number, number>();
+  for (const row of ytdRows) ytdSocialSecurityWages.set(row.employee_id, num(row.wages));
   const included = employees.filter((employee) => employee.status !== "inactive");
   const includedIds = new Set(included.map((employee) => employee.id));
   const periodRows = timesheets.filter((row) => includedIds.has(row.employeeId));
   const unpaidRows = periodRows.filter((row) => !alreadyPaid.has(paidKey(row.employeeId, row.workDate)));
   const exceptions = payrollExceptions(unpaidRows);
-  const stubs = buildPayStubs(included, unpaidRows, weekTimesheets, alreadyPaid, end);
+  const stubs = buildPayStubs(included, unpaidRows, weekTimesheets, alreadyPaid, end, {
+    companyTaxState: company.tax_state,
+    ytdSocialSecurityWages,
+  });
   return { employees: included, exceptions, stubs, alreadyPaid };
 }
 

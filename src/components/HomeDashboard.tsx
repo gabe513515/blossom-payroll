@@ -33,7 +33,7 @@ const SERVICES = [
   {
     href: "/benefits#retirement",
     title: "401(k)",
-    detail: "Employees choose a contribution. If they contribute, Blossom adds an additional 3% of eligible wages.",
+    detail: "Employees choose a contribution. If they contribute, the company adds an additional 3% of eligible wages.",
   },
   {
     href: "/benefits",
@@ -73,7 +73,7 @@ export function HomeDashboard() {
       title: "Pay stubs and W-2",
       detail: "Open your pay stubs, year-to-date W-2, and direct deposit.",
     },
-    { href: "/benefits#retirement", title: "401(k)", detail: "Choose your contribution. If you contribute, Blossom adds 3%." },
+    { href: "/benefits#retirement", title: "401(k)", detail: "Choose your contribution. If you contribute, the company adds 3%." },
     { href: "/benefits", title: "Benefits", detail: "See the medical, dental, time off, and meal benefits for your role." },
     { href: "/policies", title: "HR policies", detail: "Read the handbook, attendance, PTO, safety, and payroll policies." },
   ];

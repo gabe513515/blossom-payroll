@@ -14,7 +14,7 @@ export const ONBOARDING_TEMPLATE = [
   ["Safety walkthrough", "Exits, extinguishers, first aid, and chemical cabinet reviewed."],
   ["Shadow shifts", "Two shadow shifts with the trainer."],
   ["Benefits election", "Medical, dental, and PTO eligibility reviewed."],
-  ["401(k) election", "Contribution choice recorded. Blossom adds 3% only if the employee contributes."],
+  ["401(k) election", "Contribution choice recorded. The company adds 3% only if the employee contributes."],
   ["Direct deposit", "Payroll deposit details confirmed."],
 ] as const;
 
@@ -198,6 +198,17 @@ export async function listOnboarding(companyId: number): Promise<OnboardingTask[
   }));
 }
 
+async function companyMailingAddress(companyId: number): Promise<string> {
+  const rows = await sql<{ address: string }>(
+    `select address from company_worksites
+     where company_id = $1
+     order by is_primary desc, id
+     limit 1`,
+    [companyId],
+  );
+  return rows[0]?.address?.trim() || "";
+}
+
 export async function employeeRecord(companyId: number, employeeId: number, companyName: string) {
   const employee = await getEmployee(companyId, employeeId);
   if (!employee) return null;
@@ -242,7 +253,8 @@ export async function employeeRecord(companyId: number, employeeId: number, comp
     ),
   ]);
 
-  const yearStubs = stubs.filter((stub) => stub.period_start.startsWith("2026") && (stub.status === "paid" || stub.status === "processed"));
+  const year = Number(businessToday().slice(0, 4));
+  const yearStubs = stubs.filter((stub) => stub.period_start.startsWith(String(year)) && (stub.status === "paid" || stub.status === "processed"));
   const wages = yearStubs.reduce((sum, stub) => sum + num(stub.gross_pay) - num(stub.retirement_employee), 0);
   const withheld = yearStubs.reduce((sum, stub) => sum + num(stub.withholding), 0);
   const tips = yearStubs.reduce((sum, stub) => sum + num(stub.tips), 0);
@@ -274,9 +286,9 @@ export async function employeeRecord(companyId: number, employeeId: number, comp
       paidAt: stub.paid_at,
     })),
     w2: {
-      year: 2026,
+      year,
       employerName: companyName,
-      employerAddress: "418 Pine Street",
+      employerAddress: await companyMailingAddress(companyId),
       wages: Math.round(wages * 100) / 100,
       withheld: Math.round(withheld * 100) / 100,
       tips: Math.round(tips * 100) / 100,

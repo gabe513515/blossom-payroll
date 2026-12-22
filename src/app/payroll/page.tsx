@@ -357,7 +357,7 @@ function PayrollRegister() {
       {stub ? (
         <Modal title={stub.employeeName} onClose={() => setStub(null)}>
           <p className="text-sm text-muted">
-            {stub.role} · {money(stub.payRate)}/hr · withholding {(stub.withholdingRate * 100).toFixed(1)}%
+            {stub.role} · {money(stub.payRate)}/hr · withholding {money(stub.withholding)}
           </p>
           <dl className="mt-4 grid gap-2 text-sm">
             <Row label="Regular pay" value={`${hoursLabel(stub.regularHours)} · ${money(stub.regularPay)}`} />
@@ -369,7 +369,7 @@ function PayrollRegister() {
               value={`${(stub.retirementRate * 100).toFixed(0)}% · ${money(stub.retirementEmployee)}`}
             />
             <Row
-              label="Blossom 401(k)"
+              label="Company 401(k)"
               value={stub.retirementRate > 0 ? `3% · ${money(stub.retirementEmployer)}` : "No contribution, $0.00"}
             />
             <Row label="Federal withholding" value={money(stub.federalWithholding ?? 0)} />

@@ -563,8 +563,8 @@ export async function createOffer(
   try {
     const insertedEmployee = await sql<{ id: number }>(
       `insert into employees
-        (company_id, first_name, last_name, role, role_id, department_id, pay_rate, withholding_rate, retirement_rate, pay_frequency, access_level, app_role, phone, email, hire_date, status)
-       values ($1, $2, $3, $4, $5, $6, $7, 0.18, 0, $8, 'staff', 'employee', $9, $10, $11, 'active')
+        (company_id, first_name, last_name, role, role_id, department_id, pay_rate, withholding_rate, retirement_rate, pay_frequency, access_level, app_role, phone, email, hire_date, status, flat_withholding_override)
+       values ($1, $2, $3, $4, $5, $6, $7, 0, 0, $8, 'staff', 'employee', $9, $10, $11, 'active', false)
        returning id`,
       [
         companyId,
@@ -923,11 +923,6 @@ export async function markAccountCreated(token: string) {
   );
 }
 
-function filingRate(status: W4FilingStatus, extra: number): number {
-  const base = status === "married" ? 0.1 : status === "married_higher" ? 0.22 : status === "head_of_household" ? 0.12 : 0.12;
-  return Math.min(0.5, Math.round((base + extra / 100) * 1000) / 1000);
-}
-
 export async function saveOnboardingDetails(token: string, input: Record<string, unknown>) {
   const offer = await requireOpenOffer(token);
   if (!offer.offerSignedAt) throw new HttpError(400, "Sign the offer letter first.");
@@ -958,15 +953,22 @@ export async function saveOnboardingDetails(token: string, input: Record<string,
     const { encryptSecret, last4 } = await import("./crypto-secret");
     await sql(
       `update employees
-       set phone = $1, withholding_rate = $2, bank_routing = $3, bank_account = $4, bank_account_type = $5, bank_last4 = $6, updated_at = now()
-       where id = $7 and company_id = $8`,
-      [phone, filingRate(filing, extra), encryptSecret(routing), encryptSecret(account), accountType, last4(account), offer.employeeId, offer.companyId],
+       set phone = $1, bank_routing = $2, bank_account = $3, bank_account_type = $4, bank_last4 = $5, updated_at = now()
+       where id = $6 and company_id = $7`,
+      [phone, encryptSecret(routing), encryptSecret(account), accountType, last4(account), offer.employeeId, offer.companyId],
     );
   } else {
     await sql(
-      `update employees set phone = $1, withholding_rate = $2, updated_at = now() where id = $3 and company_id = $4`,
-      [phone, filingRate(filing, extra), offer.employeeId, offer.companyId],
+      `update employees set phone = $1, updated_at = now() where id = $2 and company_id = $3`,
+      [phone, offer.employeeId, offer.companyId],
     );
+  }
+  if (/^[A-Za-z]{2}$/.test(state)) {
+    await sql(`update employees set tax_state = $1, updated_at = now() where id = $2 and company_id = $3`, [
+      state.toUpperCase(),
+      offer.employeeId,
+      offer.companyId,
+    ]);
   }
 
   await sql(

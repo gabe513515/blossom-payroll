@@ -30,6 +30,7 @@ type Draft = {
   departmentId: number;
   payRate: string;
   withholdingPercent: string;
+  flatWithholdingOverride: boolean;
   payFrequency: PayFrequency;
   accessLevel: AccessLevel;
   appRole: "manager" | "employee" | "admin";
@@ -47,7 +48,8 @@ const blank = (role: JobRole | undefined, departmentId: number, payFrequency: Pa
   roleId: role?.id ?? 0,
   departmentId: role?.departmentId ?? departmentId,
   payRate: (role?.defaultPayRate ?? 16).toFixed(2),
-  withholdingPercent: "18",
+  withholdingPercent: "",
+  flatWithholdingOverride: false,
   payFrequency,
   accessLevel: "staff",
   appRole: "employee",
@@ -173,7 +175,8 @@ function DirectoryDesk() {
       const payload = {
         ...draft,
         payRate: Number(draft.payRate),
-        withholdingRate: Number(draft.withholdingPercent) / 100,
+        withholdingRate: draft.flatWithholdingOverride ? Number(draft.withholdingPercent) / 100 : 0,
+        flatWithholdingOverride: draft.flatWithholdingOverride,
         sendOfferEmail: !draft.id && Boolean(draft.email.trim()) && draft.sendOfferEmail,
       };
       if (draft.id) {
@@ -318,7 +321,13 @@ function DirectoryDesk() {
               </div>
               <div>
                 <dt className="text-xs text-muted">Withholding</dt>
-                <dd>{(employee.withholdingRate * 100).toFixed(1)}%</dd>
+                <dd>
+                  {employee.flatWithholdingOverride
+                    ? `${(employee.withholdingRate * 100).toFixed(1)}% flat`
+                    : employee.w4FilingStatus
+                      ? `W-4 ${employee.w4FilingStatus.replaceAll("_", " ")}`
+                      : "IRS W-4 brackets"}
+                </dd>
               </div>
               <div>
                 <dt className="text-xs text-muted">Pay schedule</dt>
@@ -370,7 +379,8 @@ function DirectoryDesk() {
                     roleId: employee.roleId ?? roles.find((role) => role.name === employee.role)?.id ?? 0,
                     departmentId: employee.departmentId,
                     payRate: employee.payRate.toFixed(2),
-                    withholdingPercent: (employee.withholdingRate * 100).toFixed(1),
+                    withholdingPercent: employee.flatWithholdingOverride ? (employee.withholdingRate * 100).toFixed(1) : "",
+                    flatWithholdingOverride: Boolean(employee.flatWithholdingOverride),
                     payFrequency: employee.payFrequency,
                     accessLevel: employee.accessLevel,
                     appRole: employee.appRole,
@@ -471,8 +481,35 @@ function DirectoryDesk() {
               <Field label="Pay rate">
                 <input className={inputClass} value={draft.payRate} onChange={(event) => setDraft({ ...draft, payRate: event.target.value })} />
               </Field>
-              <Field label="Withholding %">
-                <input className={inputClass} value={draft.withholdingPercent} onChange={(event) => setDraft({ ...draft, withholdingPercent: event.target.value })} />
+              <Field label="Federal withholding">
+                <label className="flex items-start gap-3 rounded-2xl border border-line bg-paper px-3 py-3 text-sm leading-6">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={draft.flatWithholdingOverride}
+                    onChange={(event) =>
+                      setDraft({
+                        ...draft,
+                        flatWithholdingOverride: event.target.checked,
+                        withholdingPercent: event.target.checked ? draft.withholdingPercent || "18" : "",
+                      })
+                    }
+                  />
+                  <span>
+                    <span className="font-medium">Use a flat-rate override</span>
+                    <span className="mt-1 block text-muted">
+                      Leave this off to withhold federal tax from the employee W-4 and IRS brackets.
+                    </span>
+                  </span>
+                </label>
+                {draft.flatWithholdingOverride ? (
+                  <input
+                    className={`${inputClass} mt-2`}
+                    value={draft.withholdingPercent}
+                    onChange={(event) => setDraft({ ...draft, withholdingPercent: event.target.value })}
+                    placeholder="Flat withholding %"
+                  />
+                ) : null}
               </Field>
               <Field label="Pay schedule">
                 <select

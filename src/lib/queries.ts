@@ -42,6 +42,9 @@ type EmployeeRow = {
   medicare_withholding_override: string | number | null;
   permission_role_id: number | null;
   worksite_id: number | null;
+  flat_withholding_override?: boolean | number | null;
+  w4_filing_status?: string | null;
+  w4_extra_withholding?: string | number | null;
 };
 
 type ShiftRow = {
@@ -130,6 +133,9 @@ export function mapEmployee(row: EmployeeRow): Employee {
     medicareWithholdingOverride: row.medicare_withholding_override == null ? null : num(row.medicare_withholding_override),
     permissionRoleId: row.permission_role_id,
     worksiteId: row.worksite_id,
+    flatWithholdingOverride: row.flat_withholding_override === true || row.flat_withholding_override === 1,
+    w4FilingStatus: row.w4_filing_status ?? "",
+    w4ExtraWithholding: row.w4_extra_withholding == null ? 0 : num(row.w4_extra_withholding),
   };
 }
 
@@ -213,9 +219,11 @@ const employeeSelect = `
          e.pay_rate, e.withholding_rate, e.retirement_rate, e.pay_frequency, e.access_level, e.app_role, e.phone, e.email, e.hire_date::text as hire_date, e.status,
          e.bank_routing, e.bank_account, e.bank_account_type, e.bank_last4, e.tax_state,
          e.federal_withholding_override, e.state_withholding_override, e.ss_withholding_override, e.medicare_withholding_override,
-         e.permission_role_id, e.worksite_id
+         e.permission_role_id, e.worksite_id, e.flat_withholding_override,
+         o.w4_filing_status, o.w4_extra_withholding
   from employees e
   join departments d on d.id = e.department_id
+  left join employee_onboarding o on o.employee_id = e.id
 `;
 
 const shiftSelect = `

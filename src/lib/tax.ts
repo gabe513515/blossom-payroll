@@ -49,7 +49,8 @@ export function calculatePayrollTax(input: TaxInput): TaxBreakdown {
   }
   if (input.federalOverride != null) federal = roundMoney(Math.max(0, input.federalOverride));
 
-  const stateRate = STATE_RATES[(input.state ?? "").toUpperCase()] ?? 0.04;
+  const stateCode = (input.state ?? "").trim().toUpperCase();
+  const stateRate = stateCode ? (STATE_RATES[stateCode] ?? 0.04) : 0;
   let state = roundMoney(wages * stateRate);
   if (input.stateOverride != null) state = roundMoney(Math.max(0, input.stateOverride));
 
@@ -69,15 +70,22 @@ export function calculatePayrollTax(input: TaxInput): TaxBreakdown {
   };
 }
 
+function normalizedFilingStatus(status: string | undefined): string {
+  if (status === "married_higher") return "single";
+  return status ?? "single";
+}
+
 function filingDeduction(status: string | undefined): number {
-  if (status === "married") return 30_000;
-  if (status === "head_of_household") return 22_500;
+  const filing = normalizedFilingStatus(status);
+  if (filing === "married") return 30_000;
+  if (filing === "head_of_household") return 22_500;
   return 15_000;
 }
 
 function federalIncomeTax(annual: number, status: string | undefined): number {
+  const filing = normalizedFilingStatus(status);
   const brackets =
-    status === "married"
+    filing === "married"
       ? [
           [23_850, 0.1],
           [96_950, 0.12],
