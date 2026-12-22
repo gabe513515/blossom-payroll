@@ -33,6 +33,8 @@ describe("signup verification email", () => {
     assert.ok(stored);
     assert.equal(htmlIncludesLogo(stored?.html ?? ""), true);
     assert.match(stored?.body ?? "", /https:\/\/blossompayroll\.com\/verify\?token=/);
+    assert.match(stored?.body ?? "", /Your confirmation code is \d{6}/);
+    assert.match(stored?.html ?? "", /Confirm my email/);
     assert.doesNotMatch(stored?.body ?? "", /onrender\.com/);
 
     const retry = await signup(

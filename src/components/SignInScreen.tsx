@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { EmailVerifyForm } from "@/components/EmailVerifyForm";
 import { IndustrySelect } from "@/components/IndustrySelect";
 import { PayScheduleSelect } from "@/components/PayScheduleSelect";
 import { AuthErrorAlert, Button, Field, FieldError, controlClass } from "@/components/ui";
@@ -51,6 +52,8 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
   const [twoFactorCode, setTwoFactorCode] = useState("");
   const [previewCode, setPreviewCode] = useState("");
   const [awaitingVerification, setAwaitingVerification] = useState(false);
+  const [unverifiedAccount, setUnverifiedAccount] = useState(false);
+  const [resendingUnverified, setResendingUnverified] = useState(false);
   const [address, setAddress] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
@@ -102,6 +105,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
   async function submit() {
     setError("");
     setNotice("");
+    setUnverifiedAccount(false);
     const nextErrors = validateAuthForm({
       signup: mode === "signup",
       companyName,
@@ -126,13 +130,19 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
       });
       const data = (await response.json().catch(() => ({}))) as {
         error?: string;
+        code?: string;
         needs2fa?: boolean;
         previewCode?: string | null;
         previewUrl?: string | null;
         verificationRequired?: boolean;
         mailStatus?: "sent" | "preview" | "failed" | null;
       };
-      if (!response.ok) throw new Error(data.error || "Could not sign in.");
+      if (!response.ok) {
+        if (data.code === "unverified_account") {
+          setUnverifiedAccount(true);
+        }
+        throw new Error(data.error || "Could not sign in.");
+      }
       if (data.needs2fa) {
         setNeeds2fa(true);
         setPreviewCode(data.previewCode ?? "");
@@ -142,13 +152,13 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
       if (data.verificationRequired) {
         if (data.mailStatus === "failed") {
           setError("The confirmation email could not be delivered. You can resend it from the confirmation screen.");
-          setNotice("Confirm this email before payroll opens.");
+          setNotice("Confirm this email before payroll opens. Enter the 6-digit code from your email.");
         } else if (data.previewUrl) {
           setNotice(
-            `Confirm this email before payroll opens. Email is not configured on this host, so use this link: ${data.previewUrl}`,
+            `Confirm this email before payroll opens. Email is not configured on this host, so use code ${data.previewCode ?? ""}.`,
           );
         } else {
-          setNotice("Check your email for a confirmation link before payroll opens. Check your inbox and spam folder.");
+          setNotice("Check your email for a 6-digit confirmation code and a Confirm my email button. Check your inbox and spam folder.");
         }
         setAwaitingVerification(true);
       }
@@ -172,9 +182,9 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
         if (!created || !created.ok) {
           // Fall back to the "Create your company" step, pre-filled with the name.
           try {
-            window.sessionStorage.setItem(COMPANY_KEY, companyName.trim());
-            window.sessionStorage.setItem(INDUSTRY_KEY, industry);
-            window.sessionStorage.setItem(SCHEDULE_KEY, paySchedule);
+            window.localStorage.setItem(COMPANY_KEY, companyName.trim());
+            window.localStorage.setItem(INDUSTRY_KEY, industry);
+            window.localStorage.setItem(SCHEDULE_KEY, paySchedule);
           } catch {
             /* ignore */
           }
@@ -203,9 +213,9 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
 
   return (
     <main className="grid min-h-screen place-items-center bg-paper px-4 py-10">
-      <section className="w-full max-w-md overflow-hidden rounded-[2rem] border border-line bg-white shadow-[0_12px_40px_rgba(13,63,143,0.08)]">
+      <section className="w-full min-w-0 max-w-md overflow-hidden rounded-[2rem] border border-line bg-white shadow-[0_12px_40px_rgba(13,63,143,0.08)]">
         <div className="h-2 bg-[linear-gradient(90deg,#1a6fe0,#5b9dff,#e2558a)]" />
-        <div className="p-6 sm:p-8">
+        <div className="min-w-0 p-6 sm:p-8">
           <Image
             src="/blossom-logo.jpg"
             alt="Cherry blossom tree logo for Blossom Payroll"
@@ -215,18 +225,20 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
             priority
           />
           <Link href="/" className="mt-5 inline-block text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll</Link>
-          <h1 className="mt-2 font-display text-4xl text-pine-deep">{signup ? "Add your company" : "Sign in"}</h1>
+          <h1 className="mt-2 font-display text-4xl text-pine-deep">{awaitingVerification ? "Confirm your email" : signup ? "Add your company" : "Sign in"}</h1>
           <p className="mt-3 text-sm leading-6 text-muted">
-            {signup
+            {awaitingVerification
+              ? "Enter the 6-digit code from your email, or open the Confirm my email link in that message."
+              : signup
               ? "Enter your company name, choose the industry and weekly or biweekly payroll, and create your login. Your company gets its own private workspace and starter roles for that type of business."
               : "Sign in with email and password, or with Google, to open your company's workspace."}
           </p>
-          {signup && plan ? (
+          {signup && plan && !awaitingVerification ? (
             <p className="mt-4 rounded-2xl bg-[#ffe3ee] px-4 py-3 text-sm text-pine-deep">
               Selected plan: <strong>{plan.name}</strong> (${plan.monthlyPrice.toFixed(2)} / month). You can confirm it on the Billing page after setup.
             </p>
           ) : null}
-          {signup && !plan ? (
+          {signup && !plan && !awaitingVerification ? (
             <p className="mt-4 text-sm text-muted">
               Not sure which plan?{" "}
               <Link href="/#pricing" className="text-pine underline">
@@ -236,13 +248,16 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
             </p>
           ) : null}
           <form
-            className="mt-5 grid gap-3"
+            className="mt-5 grid min-w-0 gap-3"
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
+              if (awaitingVerification) return;
               void submit();
             }}
           >
+            {awaitingVerification ? null : (
+              <>
             {signup ? (
               <Field label="Company name">
                 <input
@@ -382,19 +397,54 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
                 <FieldError message={fieldErrors.termsAccepted} />
               </div>
             ) : null}
+              </>
+            )}
             <div ref={bannerRef} className="grid gap-3">
               {error ? <AuthErrorAlert message={error} /> : null}
               {notice ? <p className="rounded-xl border border-line bg-paper px-4 py-3 text-sm leading-6 text-ink">{notice}</p> : null}
+              {unverifiedAccount ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={resendingUnverified || !email}
+                  onClick={() => {
+                    setResendingUnverified(true);
+                    void fetch("/api/auth/resend-verification", {
+                      method: "POST",
+                      headers: { "content-type": "application/json" },
+                      body: JSON.stringify({ email }),
+                    })
+                      .then(async (response) => {
+                        const data = (await response.json().catch(() => ({}))) as {
+                          error?: string;
+                          mailStatus?: "sent" | "preview" | "failed";
+                          previewUrl?: string | null;
+                          previewCode?: string | null;
+                        };
+                        if (!response.ok) throw new Error(data.error || "Could not resend the confirmation email.");
+                        if (data.mailStatus === "failed") {
+                          throw new Error("The confirmation email could not be delivered. Try again in a few minutes.");
+                        }
+                        setError("");
+                        setUnverifiedAccount(false);
+                        setNotice(
+                          data.previewCode || data.previewUrl
+                            ? `Confirmation email saved for preview.${data.previewCode ? ` Use code ${data.previewCode}.` : ""}`
+                            : "Confirmation email sent — check your inbox and spam folder.",
+                        );
+                      })
+                      .catch((err: unknown) =>
+                        showFormError(err instanceof Error ? err.message : "Could not resend the confirmation email."),
+                      )
+                      .finally(() => setResendingUnverified(false));
+                  }}
+                >
+                  {resendingUnverified ? "Sending…" : "Resend confirmation email"}
+                </Button>
+              ) : null}
             </div>
             {awaitingVerification ? (
-              <Button
-                type="button"
-                onClick={() => {
-                  window.location.href = "/";
-                }}
-              >
-                Continue to email confirmation
-              </Button>
+              <EmailVerifyForm email={email} />
             ) : needs2fa ? (
               <Button
                 type="button"
@@ -431,7 +481,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
             {" · "}
             <Link href="/terms" className="underline">Terms of Service</Link>
           </p>
-          {signup ? (
+          {signup && !awaitingVerification ? (
             <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted">
               {PLANS.map((item) => (
                 <Link
@@ -445,6 +495,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
               ))}
             </div>
           ) : null}
+          {awaitingVerification ? null : (
           <button
             type="button"
             className="mt-3 text-sm text-pine"
@@ -457,12 +508,14 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
           >
             {signup ? "Already have an account? Sign in" : "New company? Add your company"}
           </button>
+          )}
           <p className="mt-6 text-xs text-muted">© 2026 Blossom Payroll · Owned by Gabriel Eduardo Rafael Espinoza</p>
-          {configured === false ? (
+          {awaitingVerification ? null : configured === false ? (
             <p className="mt-4 rounded-2xl bg-paper px-4 py-3 text-sm leading-6 text-muted">
               Google sign-in is not configured yet. Email and password still work.
             </p>
           ) : null}
+          {awaitingVerification ? null : (
           <a
             href={configured && (!signup || termsAccepted) ? "/api/auth/google" : undefined}
             aria-disabled={!configured || (signup && !termsAccepted)}
@@ -486,6 +539,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
           >
             {signup ? "Continue with Google" : "Sign in with Google"}
           </a>
+          )}
         </div>
       </section>
     </main>

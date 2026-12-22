@@ -47,13 +47,14 @@ export async function POST(request: Request) {
       throw new HttpError(400, "This email is already confirmed.");
     }
 
-    const token = await issueVerificationToken(account.id);
-    const sent = await sendVerificationEmail(request, account.email, token);
+    const issued = await issueVerificationToken(account.id);
+    const sent = await sendVerificationEmail(request, account.email, issued.verifyToken, issued.verifyCode);
     return Response.json(
       {
         ok: true,
         mailStatus: sent.mailed.status,
         previewUrl: sent.previewUrl,
+        previewCode: sent.previewCode,
       },
       { headers: { "cache-control": "private, no-store" } },
     );

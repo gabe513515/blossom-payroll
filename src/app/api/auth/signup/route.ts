@@ -17,12 +17,14 @@ export async function POST(request: Request) {
     if (email && !(await rateLimit(accountKey("signup", email), 5, 15 * 60 * 1000))) {
       throw new HttpError(429, "Too many accounts were created from this network. Try again later.");
     }
-    const { account, verifyToken } = await createPasswordAccount(body);
+    const { account, verifyToken, verifyCode } = await createPasswordAccount(body);
     let previewUrl: string | null = null;
+    let previewCode: string | null = null;
     let mailStatus: "sent" | "preview" | "failed" | null = null;
-    if (verifyToken) {
-      const sent = await sendVerificationEmail(request, account.email, verifyToken);
+    if (verifyToken && verifyCode) {
+      const sent = await sendVerificationEmail(request, account.email, verifyToken, verifyCode);
       previewUrl = sent.previewUrl;
+      previewCode = sent.previewCode;
       mailStatus = sent.mailed.status;
     }
     const response = Response.json(
@@ -31,6 +33,7 @@ export async function POST(request: Request) {
         emailVerified: false,
         verificationRequired: true,
         previewUrl,
+        previewCode,
         mailConfigured: mailConfigured(),
         mailStatus,
       },

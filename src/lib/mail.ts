@@ -24,6 +24,15 @@ function mailReplyTo(): string {
   return process.env.MAIL_REPLY_TO?.trim() || process.env.SUPER_ADMIN_EMAIL?.trim() || "";
 }
 
+function replyToFor(message: MailMessage): string {
+  const replyTo = mailReplyTo();
+  if (!replyTo) return "";
+  const recipient = message.to.trim().toLowerCase();
+  if (replyTo.toLowerCase() === recipient) return "";
+  if (extractAddress(replyTo).toLowerCase() === recipient) return "";
+  return replyTo;
+}
+
 function sanitizeMailLogDetail(detail: string): string {
   return detail
     .replace(/https?:\/\/[^\s"'<>]+/gi, "[url]")
@@ -78,7 +87,7 @@ async function deliverMail(message: MailMessage): Promise<MailResult> {
           subject: message.subject,
           text: message.text,
           ...(message.html ? { html: message.html } : {}),
-          ...(mailReplyTo() ? { reply_to: mailReplyTo() } : {}),
+          ...(replyToFor(message) ? { reply_to: replyToFor(message) } : {}),
         }),
       });
       const raw = await response.text().catch(() => "");
@@ -97,6 +106,7 @@ async function deliverMail(message: MailMessage): Promise<MailResult> {
           detail: (providerError || raw).slice(0, 240) || "Resend could not send the email.",
         };
       }
+      console.info("Email sent via Resend", { id: parsed?.id ?? null, subject: message.subject });
       return { status: "sent", provider: "resend", detail: "Offer letter email sent with Resend." };
     } catch (error) {
       return {
@@ -169,7 +179,7 @@ function extractAddress(value: string): string {
 
 function smtpPayload(message: MailMessage): string {
   const headers = [`From: ${mailFrom()}`, `To: ${message.to}`, `Subject: ${message.subject}`, "MIME-Version: 1.0"];
-  const replyTo = mailReplyTo();
+  const replyTo = replyToFor(message);
   if (replyTo) headers.push(`Reply-To: ${replyTo}`);
   if (!message.html) {
     return [...headers, "Content-Type: text/plain; charset=utf-8", "", message.text.replace(/^\./gm, ".."), "."].join("\r\n");

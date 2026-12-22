@@ -145,6 +145,16 @@ export async function createSessionCookie(request: Request, user: Omit<SessionUs
   return cookieHeader(request, SESSION_COOKIE, seal(session), SESSION_TTL_SECONDS);
 }
 
+export async function resealSessionCookie(
+  request: Request,
+  session: SessionUser,
+  updates: Partial<Pick<SessionUser, "emailVerified" | "name" | "email">>,
+): Promise<string> {
+  const next: SessionUser = { ...session, ...updates };
+  const maxAge = Math.max(0, next.exp - Math.floor(Date.now() / 1000));
+  return cookieHeader(request, SESSION_COOKIE, seal(next), maxAge || SESSION_TTL_SECONDS);
+}
+
 export async function readSession(request: Request): Promise<SessionUser | null> {
   const session = unseal<SessionUser>(readCookie(request, SESSION_COOKIE));
   if (!session?.sub || !session.email || session.exp * 1000 <= Date.now()) return null;

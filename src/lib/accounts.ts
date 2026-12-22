@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { recordTermsConsent, requireTermsAccepted } from "./consent";
 import { sql } from "./db";
 import { hashPassword, passwordProblem, verifyPassword } from "./password";
@@ -19,6 +19,21 @@ function tokenHash(token: string): string {
   return createHash("sha256").update(token).digest("base64url");
 }
 
+function hashesMatch(left: string, right: string): boolean {
+  const a = Buffer.from(left);
+  const b = Buffer.from(right);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export function generateVerificationCode(): string {
+  return String(randomInt(100000, 1000000));
+}
+
+export type IssuedVerification = {
+  verifyToken: string;
+  verifyCode: string;
+};
+
 async function emailOpensExistingAccess(email: string): Promise<boolean> {
   const rows = await sql<{ found: number }>(
     `select 1 as found
@@ -32,15 +47,16 @@ async function emailOpensExistingAccess(email: string): Promise<boolean> {
   return Boolean(rows[0]);
 }
 
-export async function issueVerificationToken(accountId: number): Promise<string> {
+export async function issueVerificationToken(accountId: number): Promise<IssuedVerification> {
   const verifyToken = randomToken();
+  const verifyCode = generateVerificationCode();
   await sql(
     `update password_accounts
-     set verify_token_hash = $1, verify_expires_at = now() + interval '2 days'
-     where id = $2 and email_verified = false`,
-    [tokenHash(verifyToken), accountId],
+     set verify_token_hash = $1, verify_code_hash = $2, verify_expires_at = now() + interval '2 days'
+     where id = $3 and email_verified = false`,
+    [tokenHash(verifyToken), tokenHash(verifyCode), accountId],
   );
-  return verifyToken;
+  return { verifyToken, verifyCode };
 }
 
 export async function passwordAccountByEmail(emailValue: string): Promise<(PasswordAccount & { passwordHash: string }) | null> {
@@ -64,7 +80,9 @@ export async function passwordAccountByEmail(emailValue: string): Promise<(Passw
   };
 }
 
-export async function createPasswordAccount(input: Record<string, unknown>): Promise<{ account: PasswordAccount; verifyToken: string | null }> {
+export async function createPasswordAccount(
+  input: Record<string, unknown>,
+): Promise<{ account: PasswordAccount; verifyToken: string | null; verifyCode: string | null }> {
   const name = requiredString(input.name, "Name", 80);
   const email = emailAddress(input.email);
   if (typeof input.password !== "string") throw new HttpError(400, "Password is required.");
@@ -75,9 +93,15 @@ export async function createPasswordAccount(input: Record<string, unknown>): Pro
   if (existing) {
     if (existing.emailVerified) throw new HttpError(409, "An account already exists for that email.");
     const ok = await verifyPassword(input.password, existing.passwordHash);
-    if (!ok) throw new HttpError(401, "Email or password is incorrect.");
+    if (!ok) {
+      throw new HttpError(
+        409,
+        "This email already has an unconfirmed account. Resend the confirmation email, or sign in with the original password.",
+        "unverified_account",
+      );
+    }
     await recordTermsConsent({ accountId: existing.id, email });
-    const verifyToken = await issueVerificationToken(existing.id);
+    const issued = await issueVerificationToken(existing.id);
     return {
       account: {
         id: existing.id,
@@ -86,16 +110,18 @@ export async function createPasswordAccount(input: Record<string, unknown>): Pro
         emailVerified: false,
         companyConfirmed: existing.companyConfirmed,
       },
-      verifyToken,
+      verifyToken: issued.verifyToken,
+      verifyCode: issued.verifyCode,
     };
   }
   await emailOpensExistingAccess(email);
   const verifyToken = randomToken();
+  const verifyCode = generateVerificationCode();
   const inserted = await sql<{ id: number; email: string; name: string; email_verified: boolean; company_confirmed: boolean }>(
-    `insert into password_accounts (email, name, password_hash, email_verified, company_confirmed, verify_token_hash, verify_expires_at)
-     values ($1, $2, $3, false, false, $4, now() + interval '2 days')
+    `insert into password_accounts (email, name, password_hash, email_verified, company_confirmed, verify_token_hash, verify_code_hash, verify_expires_at)
+     values ($1, $2, $3, false, false, $4, $5, now() + interval '2 days')
      returning id, email, name, email_verified, company_confirmed`,
-    [email, name, await hashPassword(input.password), tokenHash(verifyToken)],
+    [email, name, await hashPassword(input.password), tokenHash(verifyToken), tokenHash(verifyCode)],
   );
   await recordTermsConsent({ accountId: inserted[0].id, email });
   return {
@@ -107,6 +133,7 @@ export async function createPasswordAccount(input: Record<string, unknown>): Pro
       companyConfirmed: Boolean(inserted[0].company_confirmed),
     },
     verifyToken,
+    verifyCode,
   };
 }
 
@@ -139,17 +166,84 @@ export async function signInPasswordAccount(input: Record<string, unknown>): Pro
   };
 }
 
-export async function verifyPasswordAccount(token: string): Promise<PasswordAccount> {
-  if (!token) throw new HttpError(400, "That confirmation link is invalid.");
-  const rows = await sql<{ id: number; email: string; name: string }>(
+async function markPasswordAccountVerified(accountId: number): Promise<void> {
+  await sql(
     `update password_accounts
-     set email_verified = true, company_confirmed = true, verify_token_hash = null, verify_expires_at = null
-     where verify_token_hash = $1 and verify_expires_at > now()
-     returning id, email, name`,
+     set email_verified = true, company_confirmed = true, verify_code_hash = null
+     where id = $1`,
+    [accountId],
+  );
+}
+
+function verifiedAccount(row: { id: number; email: string; name: string }): PasswordAccount {
+  return { id: row.id, email: row.email, name: row.name, emailVerified: true, companyConfirmed: true };
+}
+
+export async function passwordAccountByVerifyToken(token: string): Promise<(PasswordAccount & { expired: boolean }) | null> {
+  if (!token) return null;
+  const rows = await sql<{
+    id: number;
+    email: string;
+    name: string;
+    email_verified: boolean;
+    company_confirmed: boolean;
+    expired: boolean | number;
+  }>(
+    `select id, email, name, email_verified, company_confirmed,
+            case when verify_expires_at is null or verify_expires_at <= now() then true else false end as expired
+     from password_accounts
+     where verify_token_hash = $1`,
     [tokenHash(token)],
   );
-  if (!rows[0]) throw new HttpError(400, "That confirmation link is invalid or expired.");
-  return { id: rows[0].id, email: rows[0].email, name: rows[0].name, emailVerified: true, companyConfirmed: true };
+  if (!rows[0]) return null;
+  return {
+    id: rows[0].id,
+    email: rows[0].email,
+    name: rows[0].name,
+    emailVerified: Boolean(rows[0].email_verified) || Boolean(rows[0].company_confirmed),
+    companyConfirmed: Boolean(rows[0].company_confirmed),
+    expired: Boolean(rows[0].expired),
+  };
+}
+
+export async function verifyPasswordAccount(token: string): Promise<PasswordAccount> {
+  if (!token) throw new HttpError(400, "That confirmation link is invalid.");
+  const account = await passwordAccountByVerifyToken(token);
+  if (!account) throw new HttpError(400, "That confirmation link is invalid or expired.");
+  if (account.emailVerified) return verifiedAccount(account);
+  if (account.expired) throw new HttpError(400, "That confirmation link is invalid or expired.");
+  await markPasswordAccountVerified(account.id);
+  return verifiedAccount(account);
+}
+
+export async function verifyPasswordAccountByCode(emailValue: string, codeValue: string): Promise<PasswordAccount> {
+  const email = emailAddress(emailValue);
+  const code = typeof codeValue === "string" ? codeValue.trim() : "";
+  if (!/^\d{6}$/.test(code)) throw new HttpError(400, "Enter the 6-digit confirmation code from your email.");
+  const rows = await sql<{
+    id: number;
+    email: string;
+    name: string;
+    email_verified: boolean;
+    company_confirmed: boolean;
+    verify_code_hash: string | null;
+    expired: boolean | number;
+  }>(
+    `select id, email, name, email_verified, company_confirmed, verify_code_hash,
+            case when verify_expires_at is null or verify_expires_at <= now() then true else false end as expired
+     from password_accounts
+     where email = $1`,
+    [email],
+  );
+  const account = rows[0];
+  if (account && (Boolean(account.email_verified) || Boolean(account.company_confirmed))) {
+    return verifiedAccount(account);
+  }
+  if (!account?.verify_code_hash || Boolean(account.expired) || !hashesMatch(account.verify_code_hash, tokenHash(code))) {
+    throw new HttpError(400, "That confirmation code is invalid or expired.");
+  }
+  await markPasswordAccountVerified(account.id);
+  return verifiedAccount(account);
 }
 
 export async function discardUnconfirmedPasswordAccounts(email: string): Promise<void> {
@@ -191,7 +285,7 @@ export async function createOnboardingPasswordAccount(input: {
     if (!ok) throw new HttpError(401, "That email already has an account. Enter the existing password to continue.");
     await sql(
       `update password_accounts
-       set email_verified = true, company_confirmed = true, verify_token_hash = null, verify_expires_at = null
+       set email_verified = true, company_confirmed = true, verify_token_hash = null, verify_code_hash = null, verify_expires_at = null
        where id = $1`,
       [existing[0].id],
     );
@@ -301,7 +395,7 @@ export async function confirmCompanyPasswordAccount(companyId: number, email: st
   if (!allowed[0]) throw new HttpError(404, "That email is not on this company's records.");
   const updated = await sql<{ id: number }>(
     `update password_accounts
-     set email_verified = true, company_confirmed = true, verify_token_hash = null, verify_expires_at = null
+     set email_verified = true, company_confirmed = true, verify_token_hash = null, verify_code_hash = null, verify_expires_at = null
      where email = $1
      returning id`,
     [normalized],

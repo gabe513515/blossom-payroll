@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { SignInScreen } from "@/components/SignInScreen";
 import { IndustrySelect } from "@/components/IndustrySelect";
 import { PayScheduleSelect } from "@/components/PayScheduleSelect";
+import { EmailVerifyForm } from "@/components/EmailVerifyForm";
 import { Button, Field, inputClass } from "@/components/ui";
 import type { IndustryId } from "@/lib/industries";
 import type { PayFrequency } from "@/lib/types";
@@ -94,6 +95,7 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
     return <p className="px-4 py-8 text-sm text-muted">Checking access…</p>;
   }
   if (!access.emailVerified) {
+    if (pathname === "/verify") return children;
     return <ConfirmEmailGate email={access.email} />;
   }
   if (access.superAdmin) {
@@ -122,62 +124,18 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
 }
 
 function ConfirmEmailGate({ email }: { email: string }) {
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
-  const [sending, setSending] = useState(false);
-
-  async function resend() {
-    setSending(true);
-    setError("");
-    setNotice("");
-    try {
-      const response = await fetch("/api/auth/resend-verification", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const data = (await response.json().catch(() => ({}))) as {
-        error?: string;
-        mailStatus?: "sent" | "preview" | "failed";
-        previewUrl?: string | null;
-      };
-      if (!response.ok) throw new Error(data.error || "Could not resend the confirmation email.");
-      if (data.mailStatus === "failed") {
-        throw new Error("The confirmation email could not be delivered. Try again in a few minutes.");
-      }
-      if (data.previewUrl) {
-        setNotice(`Confirmation email saved for preview. Use this link: ${data.previewUrl}`);
-      } else {
-        setNotice("Confirmation email sent — check your inbox and spam folder");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not resend the confirmation email.");
-    } finally {
-      setSending(false);
-    }
-  }
-
   return (
     <main className="grid min-h-screen place-items-center bg-paper px-4">
       <section className="w-full max-w-md rounded-[2rem] border border-line bg-white p-6">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll</p>
         <h1 className="mt-2 font-display text-3xl text-pine-deep">Confirm your email</h1>
         <p className="mt-3 text-sm leading-6 text-muted">
-          {email} is signed in, but this email is not confirmed yet. Open the confirmation link from your email. If this address is already on a company record, the company admin or payroll specialist can also confirm the account. You can confirm it by signing in with Google using the same email.
+          {email} is signed in, but this email is not confirmed yet. Enter the 6-digit code from your email, or tap Confirm my email in that message. If this address is already on a company record, the company admin or payroll specialist can also confirm the account. You can confirm it by signing in with Google using the same email.
         </p>
-        {notice ? <p className="mt-3 text-sm leading-6 text-muted">{notice}</p> : null}
-        {error ? <p className="mt-3 text-sm text-alert">{error}</p> : null}
+        <div className="mt-5">
+          <EmailVerifyForm email={email} />
+        </div>
         <div className="mt-5 flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="min-h-11 rounded-full bg-pine px-4 text-sm text-white"
-            disabled={sending}
-            onClick={() => {
-              void resend();
-            }}
-          >
-            {sending ? "Sending…" : "Resend confirmation email"}
-          </button>
           <button
             type="button"
             className="min-h-11 rounded-full border border-line px-4 text-sm"
@@ -221,19 +179,22 @@ function CompanySetup({ access, onReady }: { access: Access; onReady: () => void
   useEffect(() => {
     if (access.firm) return;
     try {
-      const pending = window.sessionStorage.getItem("blossom-pending-company");
-      const pendingIndustry = window.sessionStorage.getItem("blossom-pending-industry");
-      const pendingSchedule = window.sessionStorage.getItem("blossom-pending-schedule");
+      const pending = window.localStorage.getItem("blossom-pending-company") ?? window.sessionStorage.getItem("blossom-pending-company");
+      const pendingIndustry = window.localStorage.getItem("blossom-pending-industry") ?? window.sessionStorage.getItem("blossom-pending-industry");
+      const pendingSchedule = window.localStorage.getItem("blossom-pending-schedule") ?? window.sessionStorage.getItem("blossom-pending-schedule");
       if (pending) {
         setName(pending);
+        window.localStorage.removeItem("blossom-pending-company");
         window.sessionStorage.removeItem("blossom-pending-company");
       }
       if (pendingIndustry) {
         setIndustry(pendingIndustry as IndustryId);
+        window.localStorage.removeItem("blossom-pending-industry");
         window.sessionStorage.removeItem("blossom-pending-industry");
       }
       if (pendingSchedule === "weekly" || pendingSchedule === "biweekly") {
         setPaySchedule(pendingSchedule);
+        window.localStorage.removeItem("blossom-pending-schedule");
         window.sessionStorage.removeItem("blossom-pending-schedule");
       }
     } catch {
