@@ -119,7 +119,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         ];
   const moreNav = nav.filter((item) => !mobileNav.some((mobile) => mobile.href === item.href && mobile.label === item.label));
   const [moreOpen, setMoreOpen] = useState(false);
-  const publicPath = pathname === "/" || pathname === "/signin" || pathname === "/signup" || pathname === "/verify" || pathname === "/forgot-password" || pathname === "/reset-password" || pathname === "/privacy" || pathname === "/terms" || pathname.startsWith("/careers/") || pathname.startsWith("/apply/");
+  const publicPath = pathname === "/" || pathname === "/pos" || pathname === "/signin" || pathname === "/signup" || pathname === "/verify" || pathname === "/forgot-password" || pathname === "/reset-password" || pathname === "/privacy" || pathname === "/terms" || pathname.startsWith("/careers/") || pathname.startsWith("/apply/");
   if (pathname.startsWith("/onboarding/") || pathname.startsWith("/careers/") || pathname.startsWith("/apply/")) return children;
   if (publicPath && !access.email) return children;
   if (access.superAdmin) {

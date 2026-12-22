@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isPosHostname, posSubdomainRewritePath } from "@/lib/pos-host";
+import { publicRedirectFor } from "@/lib/public-redirects";
 
 const PUBLIC_EXACT = new Set([
   "/",
+  "/pos",
   "/signin",
   "/signup",
   "/verify",
@@ -11,9 +13,12 @@ const PUBLIC_EXACT = new Set([
   "/reset-password",
   "/privacy",
   "/terms",
+  "/pricing",
+  "/login",
   "/robots.txt",
   "/sitemap.xml",
   "/og.jpg",
+  "/favicon.ico",
   "/manifest.webmanifest",
 ]);
 const PUBLIC_PREFIXES = [
@@ -97,6 +102,14 @@ function posRewrite(request: NextRequest): NextResponse | null {
 export function middleware(request: NextRequest) {
   if (!originAllowed(request)) {
     return NextResponse.json({ error: "This request origin is not allowed." }, { status: 403 });
+  }
+
+  const redirect = publicRedirectFor(request.nextUrl.pathname);
+  if (redirect) {
+    const url = request.nextUrl.clone();
+    url.pathname = redirect.pathname;
+    url.hash = redirect.hash ?? "";
+    return NextResponse.redirect(url, 308);
   }
 
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");

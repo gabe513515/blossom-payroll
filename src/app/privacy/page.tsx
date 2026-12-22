@@ -1,5 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicFooter } from "@/components/PublicFooter";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = pageMetadata({
+  title: "Privacy Policy",
+  description:
+    "How Blossom Payroll collects, protects, and retains employer, payroll, location, billing, and optional POS records. Card numbers are handled by Stripe.",
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (

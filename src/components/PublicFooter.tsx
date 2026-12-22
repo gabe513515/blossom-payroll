@@ -6,13 +6,15 @@ export function PublicFooter() {
       <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>© 2026 Blossom Payroll · Owned by Gabriel Eduardo Rafael Espinoza</p>
         <p>
-          <Link href="/privacy" className="text-pine-deep">Privacy</Link>
+          <Link href="/pos" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">POS</Link>
           {" · "}
-          <Link href="/terms" className="text-pine-deep">Terms</Link>
+          <Link href="/privacy" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Privacy</Link>
           {" · "}
-          <a href="tel:4329945563" className="text-pine-deep">432-994-5563</a>
+          <Link href="/terms" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Terms</Link>
           {" · "}
-          <a href="mailto:gabeespinoza66@gmail.com" className="text-pine-deep">gabeespinoza66@gmail.com</a>
+          <a href="tel:4329945563" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">432-994-5563</a>
+          {" · "}
+          <a href="mailto:gabeespinoza66@gmail.com" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">gabeespinoza66@gmail.com</a>
         </p>
       </div>
     </footer>
