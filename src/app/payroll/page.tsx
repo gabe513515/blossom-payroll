@@ -7,6 +7,7 @@ import { addDays, businessToday, formatDayLabel, formatRange, lastClosedPayPerio
 import { payFrequencyLabel, periodLength } from "@/lib/pay-schedule";
 import type { PayFrequency, PayStub, PayrollException } from "@/lib/types";
 import { ManagerOnly, useAccess } from "@/components/AccessProvider";
+import { PayScheduleSelect } from "@/components/PayScheduleSelect";
 import { Badge, Button, ErrorBanner, Modal, PageHeader } from "@/components/ui";
 
 type PayrollResponse = {
@@ -42,6 +43,14 @@ type PayrollResponse = {
     grossTotal: number;
     netTotal: number;
   }[];
+  autoPayroll?: {
+    enabled: boolean;
+    runDay: number;
+    nextRunOn: string | null;
+    pausedReason: string;
+    lastCheckAt: string | null;
+    paySchedule: PayFrequency;
+  };
 };
 
 export default function PayrollPage() {
@@ -65,6 +74,7 @@ function PayrollRegister() {
   const [achNote, setAchNote] = useState("");
   const [achSettingsOpen, setAchSettingsOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [savingSchedule, setSavingSchedule] = useState(false);
 
   async function load(nextStart = start, nextEnd = end, nextFrequency = frequency) {
     try {
@@ -116,6 +126,29 @@ function PayrollRegister() {
       setError(err instanceof Error ? err.message : "Could not run payroll.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function savePayrollMode(next: { paySchedule?: PayFrequency; autoPayrollEnabled?: boolean; autoPayrollRunDay?: number }) {
+    setSavingSchedule(true);
+    try {
+      await api("/api/payroll-settings", {
+        method: "PATCH",
+        body: JSON.stringify(next),
+      });
+      if (next.paySchedule) {
+        const closed = lastClosedPayPeriod(businessToday(), next.paySchedule);
+        setPaySchedule(next.paySchedule);
+        setFrequency(next.paySchedule);
+        setStart(closed.start);
+        setEnd(closed.end);
+      } else {
+        await load();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save payroll settings.");
+    } finally {
+      setSavingSchedule(false);
     }
   }
 
@@ -177,11 +210,12 @@ function PayrollRegister() {
         title="Pay register"
         description="Approved hours become gross pay, with overtime and tips. Federal, state, Social Security, and Medicare withholding come off each stub. External tax filing and remittance stay separate unless a filing integration is connected."
         actions={
-          <a href={`/api/payroll/export?start=${start}&end=${end}&frequency=${frequency}`}>
-            <Button variant="secondary">
-              <Download size={16} />
-              Export CSV
-            </Button>
+          <a
+            href={`/api/payroll/export?start=${start}&end=${end}&frequency=${frequency}`}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium"
+          >
+            <Download size={16} />
+            Export CSV
           </a>
         }
       />
@@ -190,12 +224,46 @@ function PayrollRegister() {
 
       <div className="mb-4 rounded-3xl border border-line bg-card p-4">
         <p className="text-xs uppercase tracking-wide text-muted">Company payroll schedule</p>
-        <p className="mt-1 font-medium">{payFrequencyLabel(paySchedule)} payroll</p>
-        <p className="mt-1 text-sm text-muted">
+        <div className="mt-3 max-w-md">
+          <PayScheduleSelect
+            value={paySchedule}
+            onChange={(value) => {
+              void savePayrollMode({ paySchedule: value });
+            }}
+          />
+        </div>
+        <div className="mt-4 grid gap-2">
+          <p className="text-sm font-medium">Payroll run mode</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant={data?.autoPayroll?.enabled ? "secondary" : "primary"}
+              disabled={savingSchedule}
+              onClick={() => void savePayrollMode({ autoPayrollEnabled: false })}
+            >
+              Click-to-Run (Manual)
+            </Button>
+            <Button
+              variant={data?.autoPayroll?.enabled ? "primary" : "secondary"}
+              disabled={savingSchedule}
+              onClick={() => void savePayrollMode({ autoPayrollEnabled: true })}
+            >
+              Automatic Payroll
+            </Button>
+          </div>
+          <p className="text-sm text-muted">
+            {data?.autoPayroll?.enabled
+              ? `Automatic Payroll is on. Next scheduled auto-run: ${data.autoPayroll.nextRunOn ?? "after the current period closes"}. It runs when a pay period ends and there are zero blocking timesheet, I-9, or W-4 exceptions.`
+              : "Manual payroll stays click-to-run. Review the register, then run payroll after the period closes."}
+          </p>
+          {data?.autoPayroll?.enabled && data.autoPayroll.pausedReason ? (
+            <p className="rounded-2xl border border-line bg-paper px-3 py-3 text-sm text-alert">{data.autoPayroll.pausedReason}</p>
+          ) : null}
+        </div>
+        <p className="mt-3 text-sm text-muted">
           {paySchedule === "weekly"
             ? "This company pays every week. Pay periods run Monday through Sunday, and deposits land the following Friday."
             : "This company pays every other week. Pay periods cover two weeks, Monday through Sunday, and deposits land the Friday after the period closes."}{" "}
-          Change the schedule anytime in Company settings.
+          Change the schedule here or in Company settings.
         </p>
         {frequency !== paySchedule ? (
           <p className="mt-2 text-sm text-muted">
@@ -285,15 +353,24 @@ function PayrollRegister() {
           ) : null}
 
           <div className="mb-4 flex flex-wrap gap-2">
-            <a href={`/api/payroll/export?year=${end.slice(0, 4)}`}>
-              <Button variant="secondary">Year-end summary CSV</Button>
+            <a
+              href={`/api/payroll/export?year=${end.slice(0, 4)}`}
+              className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm font-medium"
+            >
+              Year-end summary CSV
             </a>
-            <a href={`/api/payroll/export?year=${end.slice(0, 4)}&checklist=1`}>
-              <Button variant="secondary">W-2 readiness checklist</Button>
+            <a
+              href={`/api/payroll/export?year=${end.slice(0, 4)}&checklist=1`}
+              className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm font-medium"
+            >
+              W-2 readiness checklist
             </a>
             {currentRun ? (
-              <a href={`/paystubs/${currentRun.id}`}>
-                <Button variant="secondary">Print all stubs</Button>
+              <a
+                href={`/paystubs/${currentRun.id}`}
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm font-medium"
+              >
+                Print all stubs
               </a>
             ) : null}
           </div>

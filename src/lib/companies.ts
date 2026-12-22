@@ -1,3 +1,4 @@
+import { ensureCareersSlug } from "./careers";
 import { sql } from "./db";
 import { industryById, type IndustryId } from "./industries";
 import { asPayFrequency } from "./pay-schedule";
@@ -43,6 +44,7 @@ export async function createCompany(
     [name, setup.id, schedule, worksite?.timezone || "America/Chicago"],
   );
   const company = inserted[0];
+  await ensureCareersSlug(company.id, company.name);
   if (owner === "self") {
     await sql("insert into company_admins (company_id, sub, email) values ($1, $2, $3)", [company.id, sub, email]);
   } else {

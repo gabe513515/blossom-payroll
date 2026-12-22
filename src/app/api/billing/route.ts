@@ -1,24 +1,23 @@
-import { requireCompanyAllowUnpaid, viewerJson } from "@/lib/access";
+import { requireOwner, viewerJson } from "@/lib/access";
 import {
   employeeCount,
   publicPlans,
   readCompanyBilling,
   stripeCheckoutReady,
 } from "@/lib/billing";
-import { launchOfferActive } from "@/lib/plans";
 import { jsonError } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   try {
-    const owner = await requireCompanyAllowUnpaid(request);
+    const owner = await requireOwner(request);
     if (owner instanceof Response) return owner;
     const billing = await readCompanyBilling(owner.companyId);
     const ready = stripeCheckoutReady();
     return viewerJson({
       plans: publicPlans(),
-      launchOffer: launchOfferActive(),
+      launchOffer: false,
       stripeConfigured: ready,
       publishableKeyConfigured: Boolean(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() || process.env.STRIPE_PUBLISHABLE_KEY?.trim()),
       setupNote: ready

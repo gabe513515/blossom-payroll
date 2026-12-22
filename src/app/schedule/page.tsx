@@ -546,9 +546,9 @@ function DepartmentRows({
                     >
                       Add
                     </button>
-                  ) : (
+                  ) : employee.status !== "active" ? (
                     <span className="text-xs text-muted">On leave</span>
-                  )}
+                  ) : null}
                 </div>
               </td>
             );

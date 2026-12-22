@@ -58,6 +58,7 @@ export function BillingDesk() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
+  const [promoCode, setPromoCode] = useState("");
 
   async function load() {
     try {
@@ -101,7 +102,11 @@ export function BillingDesk() {
     try {
       const result = await api<{ url?: string; clientSecret?: string; publishableKey?: string }>("/api/billing/checkout", {
         method: "POST",
-        body: JSON.stringify({ planTier, uiMode: billing?.publishableKeyConfigured ? "embedded" : "hosted" }),
+        body: JSON.stringify({
+          planTier,
+          promoCode: promoCode.trim(),
+          uiMode: billing?.publishableKeyConfigured ? "embedded" : "hosted",
+        }),
       });
       if (result.clientSecret && result.publishableKey) {
         await openEmbeddedCheckout(result.publishableKey, result.clientSecret);
@@ -160,16 +165,21 @@ export function BillingDesk() {
           </p>
         </section>
       ) : null}
-      {billing?.launchOffer && billing.customMonthlyPrice == null ? (
-        <section className="mb-5 overflow-hidden rounded-[2rem] border border-line bg-pine-deep text-white">
-          <div className="h-2 bg-[linear-gradient(90deg,#1a6fe0,#e2558a,#1a6fe0)]" />
-          <div className="p-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#ffd0e0]">Launch offer</p>
-            <h2 className="mt-2 font-display text-3xl">50% off the first month</h2>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-white/80">
-              New employers who start Blossom Payroll from December 21 through December 26, 2026 pay half the monthly plan price on the first invoice.
-            </p>
-          </div>
+      {billing && billing.customMonthlyPrice == null ? (
+        <section className="mb-5 rounded-3xl border border-line bg-white p-5">
+          <h2 className="font-display text-2xl text-pine-deep">Promo code</h2>
+          <p className="mt-2 text-sm leading-6 text-muted">
+            Plans stay at the published monthly price unless you enter a promo code. Leave this blank to pay $49, $99, or $199.
+          </p>
+          <label className="mt-3 block text-sm">
+            Promo code
+            <input
+              className="mt-1 min-h-11 w-full rounded-2xl border border-line px-3"
+              value={promoCode}
+              onChange={(event) => setPromoCode(event.target.value.toUpperCase())}
+              placeholder="Optional"
+            />
+          </label>
         </section>
       ) : null}
       {billing ? (
@@ -197,11 +207,7 @@ export function BillingDesk() {
         {(billing?.plans ?? []).map((plan) => {
           const current = billing?.subscription.planTier === plan.tier && billing.subscription.status === "active";
           const custom = billing?.customMonthlyPrice != null;
-          const shownPrice = custom
-            ? billing.customMonthlyPrice
-            : billing?.launchOffer
-              ? plan.launchPrice
-              : plan.monthlyPrice;
+          const shownPrice = custom ? billing.customMonthlyPrice : plan.monthlyPrice;
           return (
             <article key={plan.tier} className="rounded-3xl border border-line bg-white p-5">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">{plan.name}</p>
@@ -211,11 +217,9 @@ export function BillingDesk() {
               </p>
               {custom ? (
                 <p className="mt-1 text-sm text-muted">Custom company price. Standard {plan.name} price is {money(plan.monthlyPrice)} / month.</p>
-              ) : billing?.launchOffer ? (
-                <p className="mt-1 text-sm text-muted">
-                  Launch price. Regular price {money(plan.monthlyPrice)} / month.
-                </p>
-              ) : null}
+              ) : (
+                <p className="mt-1 text-sm text-muted">Published monthly price.</p>
+              )}
               <p className="mt-3 text-sm leading-6 text-muted">
                 {plan.employeeLimit == null ? "Unlimited employees." : `Up to ${plan.employeeLimit} employees.`} {plan.summary}
               </p>

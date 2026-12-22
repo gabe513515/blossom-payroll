@@ -145,11 +145,12 @@ export default function TimesheetsPage() {
                 Add hours
               </Button>
               {manager ? (
-                <a href={`/api/timesheets/export?start=${start}&end=${end}`}>
-                  <Button variant="secondary">
-                    <Download size={16} />
-                    Export CSV
-                  </Button>
+                <a
+                  href={`/api/timesheets/export?start=${start}&end=${end}`}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium"
+                >
+                  <Download size={16} />
+                  Export CSV
                 </a>
               ) : null}
             </>

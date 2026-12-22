@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { launchOfferActive, launchPrice, PLANS } from "@/lib/plans";
+import { formatPlanPrice, PLANS } from "@/lib/plans";
 
 const FEATURES = [
   { title: "Geofenced time clock", detail: "Clock-in, clock-out, meals, and breaks with worksite location checks." },
@@ -36,13 +36,12 @@ function planForTeam(size: number) {
 }
 
 export function LandingPage() {
-  const launch = launchOfferActive();
   const [teamSize, setTeamSize] = useState("12");
   const [currentBill, setCurrentBill] = useState("250");
   const size = Math.max(1, Number(teamSize) || 1);
   const bill = Math.max(0, Number(currentBill) || 0);
   const plan = planForTeam(size);
-  const blossom = launch ? launchPrice(plan.monthlyPrice) : plan.monthlyPrice;
+  const blossom = plan.monthlyPrice;
   const monthlySave = Math.max(0, bill - blossom);
   const annualSave = monthlySave * 12;
   const comparison = useMemo(
@@ -118,7 +117,7 @@ export function LandingPage() {
             <input className="mt-1 min-h-11 w-full rounded-2xl border border-line px-3" value={currentBill} onChange={(event) => setCurrentBill(event.target.value)} />
           </label>
           <p className="text-sm md:col-span-2">
-            Matching plan: {plan.name} at ${blossom.toFixed(2)} / month. Monthly savings ${monthlySave.toFixed(2)}. Annual savings ${annualSave.toFixed(2)}.
+            Matching plan: {plan.name} at {formatPlanPrice(blossom)} / month. Monthly savings ${monthlySave.toFixed(2)}. Annual savings ${annualSave.toFixed(2)}.
           </p>
         </div>
       </section>
@@ -151,12 +150,11 @@ export function LandingPage() {
         <h2 className="font-display text-3xl text-pine-deep">Plans &amp; pricing</h2>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           {PLANS.map((item) => {
-            const price = launch ? launchPrice(item.monthlyPrice) : item.monthlyPrice;
             return (
               <article key={item.tier} className="rounded-3xl border border-line bg-white p-6">
                 <h3 className="font-display text-2xl text-pine-deep">{item.name}</h3>
                 <p className="mt-2 font-display text-4xl text-pine-deep">
-                  ${price.toFixed(2)}
+                  {formatPlanPrice(item.monthlyPrice)}
                   <span className="text-base text-muted"> / month</span>
                 </p>
                 <p className="mt-3 text-sm text-muted">{item.summary}</p>
@@ -201,7 +199,7 @@ export function LandingPage() {
             {" · "}
             <Link href="/terms" className="text-pine-deep">Terms</Link>
             {" · "}
-            <a href="tel:432-994-5563" className="text-pine-deep">432-994-5563</a>
+            <a href="tel:4329945563" className="text-pine-deep">432-994-5563</a>
             {" · "}
             <a href="mailto:gabeespinoza66@gmail.com" className="text-pine-deep">gabeespinoza66@gmail.com</a>
           </p>

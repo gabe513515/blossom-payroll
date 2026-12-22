@@ -236,7 +236,7 @@ export default function OnboardingPage() {
                   <option value="head_of_household">Head of household</option>
                 </select>
               </Field>
-              <Field label="Extra withholding %">
+              <Field label="Extra withholding per paycheck">
                 <input className={inputClass} value={details.w4ExtraWithholding} onChange={(event) => setDetails({ ...details, w4ExtraWithholding: event.target.value })} />
               </Field>
               <p className="text-sm text-muted">Direct deposit is optional. Account numbers are stored for payroll and shown later only as last 4 digits.</p>

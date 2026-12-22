@@ -553,8 +553,8 @@ export async function createOffer(
       [candidateId, companyId],
     );
     if (!candidate[0]) throw new HttpError(404, "Candidate was not found.");
-    if (candidate[0].stage !== "offer" && candidate[0].stage !== "hired") {
-      throw new HttpError(400, "Move the candidate to offer before sending the offer letter.");
+    if (candidate[0].stage === "declined") {
+      throw new HttpError(400, "This candidate declined. Reopen the application before sending an offer letter.");
     }
   }
 
@@ -1283,6 +1283,12 @@ export async function completeI9Section2(companyId: number, employeeId: number, 
       employeeId,
       companyId,
     ],
+  );
+  await sql(
+    `update onboarding_tasks
+     set done = true
+     where employee_id = $1 and title = 'I-9 Verification'`,
+    [employeeId],
   );
   return getOnboardingRecord(companyId, employeeId);
 }

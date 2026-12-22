@@ -1,4 +1,5 @@
 import { requireManager } from "@/lib/access";
+import { maybeRunAutomaticPayroll } from "@/lib/auto-payroll";
 import { businessToday, isIsoDate, lastClosedPayPeriod } from "@/lib/dates";
 import { asPayFrequency } from "@/lib/pay-schedule";
 import { loadPayroll } from "@/lib/payroll-data";
@@ -11,6 +12,7 @@ export async function GET(request: Request) {
   try {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
+    await maybeRunAutomaticPayroll(manager.companyId, { sub: manager.sub, email: manager.email }).catch(() => null);
     const company = await getCompanyProfile(manager.companyId);
     const schedule = asPayFrequency(company.pay_schedule);
     const url = new URL(request.url);

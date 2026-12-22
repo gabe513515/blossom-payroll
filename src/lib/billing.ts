@@ -3,7 +3,6 @@ import { sql } from "./db";
 import {
   LAUNCH_DISCOUNT_PERCENT,
   launchOfferActive,
-  launchPrice,
   planByTier,
   PLANS,
   type PlanTier,
@@ -91,13 +90,12 @@ export function stripeClient(): Stripe | null {
 }
 
 export function publicPlans() {
-  const launch = launchOfferActive();
   return PLANS.map((plan) => ({
     tier: plan.tier,
     name: plan.name,
     employeeLimit: plan.employeeLimit,
     monthlyPrice: plan.monthlyPrice,
-    launchPrice: launch ? launchPrice(plan.monthlyPrice) : plan.monthlyPrice,
+    launchPrice: plan.monthlyPrice,
     summary: plan.summary,
   }));
 }
@@ -210,21 +208,26 @@ export function subscriptionPeriodEnd(subscription: Stripe.Subscription): Date |
   return typeof unix === "number" ? new Date(unix * 1000) : null;
 }
 
-export async function ensureLaunchCoupon(stripe: Stripe): Promise<string | null> {
-  if (!launchOfferActive()) return null;
+export async function ensurePromoCoupon(stripe: Stripe, code: string, percentOff: number): Promise<string> {
+  const couponId = `blossom-promo-${code.toLowerCase()}`;
   try {
-    const existing = await stripe.coupons.retrieve(LAUNCH_COUPON_ID);
+    const existing = await stripe.coupons.retrieve(couponId);
     if (existing.valid) return existing.id;
   } catch {
-    // Create the launch coupon the first time checkout runs.
+    // Create the coupon the first time this promo code is used at checkout.
   }
   const created = await stripe.coupons.create({
-    id: LAUNCH_COUPON_ID,
-    percent_off: LAUNCH_DISCOUNT_PERCENT,
+    id: couponId,
+    percent_off: percentOff,
     duration: "once",
-    name: "Blossom Payroll launch offer",
+    name: `Blossom Payroll promo ${code}`,
   });
   return created.id;
+}
+
+export async function ensureLaunchCoupon(stripe: Stripe): Promise<string | null> {
+  if (!launchOfferActive()) return null;
+  return ensurePromoCoupon(stripe, "LAUNCH50", LAUNCH_DISCOUNT_PERCENT);
 }
 
 export async function companyIdForCustomer(customerId: string): Promise<number | null> {

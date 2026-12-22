@@ -24,8 +24,13 @@ const PUBLIC_PREFIXES = [
   "/privacy",
   "/terms",
   "/onboarding",
+  "/careers",
+  "/apply",
   "/api/auth/",
   "/api/hire-onboarding/",
+  "/api/careers",
+  "/api/apply",
+  "/api/payroll/auto-run",
   "/api/billing/webhook",
   "/api/health",
   "/manifest.webmanifest",
@@ -58,7 +63,13 @@ function originAllowed(request: NextRequest): boolean {
   const method = request.method.toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return true;
   if (!request.nextUrl.pathname.startsWith("/api/")) return true;
-  if (request.nextUrl.pathname === "/api/billing/webhook" || request.nextUrl.pathname === "/api/health") return true;
+  if (
+    request.nextUrl.pathname === "/api/billing/webhook" ||
+    request.nextUrl.pathname === "/api/health" ||
+    request.nextUrl.pathname === "/api/payroll/auto-run"
+  ) {
+    return true;
+  }
   const origin = request.headers.get("origin");
   const referer = request.headers.get("referer");
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.host;

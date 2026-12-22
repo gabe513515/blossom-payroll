@@ -24,7 +24,7 @@ export async function loadDashboard(viewer: CompanyViewer) {
     return loadEmployeeDashboard(viewer, period, payday, today);
   }
 
-  const [timesheets, pendingPto, onboarding, alerts, clockedIn] = await Promise.all([
+  const [timesheets, pendingPto, onboarding, alerts, clockedIn, i9Pending] = await Promise.all([
     listTimesheets(viewer.companyId, period.start, period.end),
     sql<{ count: number | string }>(
       "select count(*) as count from pto_requests where company_id = $1 and status = 'pending'",
@@ -33,6 +33,13 @@ export async function loadDashboard(viewer: CompanyViewer) {
     onboardingProgressForCompany(viewer.companyId),
     listComplianceAlerts(viewer.companyId),
     listClockedIn(viewer.companyId),
+    sql<{ employee_id: number; first_name: string; last_name: string }>(
+      `select e.id as employee_id, e.first_name, e.last_name
+       from employees e
+       join employee_onboarding o on o.employee_id = e.id
+       where e.company_id = $1 and e.status <> 'inactive' and o.i9_status = 'section_1_complete'`,
+      [viewer.companyId],
+    ),
   ]);
   const hours = timesheets.reduce((sum, row) => sum + row.paidHours, 0);
   let gross: number | null = null;
@@ -41,6 +48,12 @@ export async function loadDashboard(viewer: CompanyViewer) {
     gross = preview ? preview.stubs.reduce((sum, stub) => sum + stub.grossPay, 0) : 0;
   }
   const inProgress = onboarding.filter((row) => row.percent < 100).length;
+  const i9Alerts = i9Pending.map((row) => ({
+    id: `i9-${row.employee_id}`,
+    title: "Verify I-9 (Section 2)",
+    detail: `${row.first_name} ${row.last_name} submitted Form I-9 Section 1 and is waiting for manager verification.`,
+    href: `/directory/${row.employee_id}`,
+  }));
   return {
     role: viewer.role,
     payday,
@@ -51,7 +64,7 @@ export async function loadDashboard(viewer: CompanyViewer) {
     pendingPto: Number(pendingPto[0]?.count ?? 0),
     onboardingInProgress: inProgress,
     clockedIn,
-    alerts,
+    alerts: [...i9Alerts, ...alerts],
     showPay: payroll,
   };
 }

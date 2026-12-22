@@ -40,11 +40,16 @@ export function planByTier(tier: string): Plan | null {
   return PLANS.find((plan) => plan.tier === tier) ?? null;
 }
 
+/** Automatic unbadged holiday discount is off. Manual promo codes still work at checkout. */
 export function launchOfferActive(now = new Date()): boolean {
-  const day = now.toISOString().slice(0, 10);
-  return day >= LAUNCH_START && day <= LAUNCH_END;
+  void now;
+  return false;
 }
 
 export function launchPrice(monthlyPrice: number): number {
   return Math.round(monthlyPrice * (100 - LAUNCH_DISCOUNT_PERCENT)) / 100;
+}
+
+export function formatPlanPrice(monthlyPrice: number): string {
+  return `$${Number.isInteger(monthlyPrice) ? monthlyPrice.toFixed(0) : monthlyPrice.toFixed(2)}`;
 }

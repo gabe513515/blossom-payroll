@@ -8,7 +8,8 @@ export default function SignInPage() {
     fetch("/api/me")
       .then(async (response) => {
         if (!response.ok) return;
-        const me = (await response.json().catch(() => ({}))) as { superAdmin?: boolean };
+        const me = (await response.json().catch(() => ({}))) as { superAdmin?: boolean; signedOut?: boolean; email?: string };
+        if (me.signedOut || !me.email) return;
         window.location.replace(me.superAdmin ? "/admin" : "/");
       })
       .catch(() => undefined);

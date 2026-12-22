@@ -35,7 +35,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     );
     const candidate = rows[0];
     if (!candidate) throw new HttpError(404, "Candidate was not found.");
-    if (candidate.stage !== "offer") throw new HttpError(400, "Move the candidate to offer before hiring.");
+    if (candidate.stage === "declined" || candidate.stage === "hired") {
+      throw new HttpError(400, "This candidate cannot receive a new offer letter from the current stage.");
+    }
     const payRate = body.payRate == null ? Number(candidate.pay_min) : requiredNumber(body.payRate, "Pay rate");
     if (payRate <= 0 || payRate > 500) throw new HttpError(400, "Pay rate must be between 0 and 500.");
     const assignedRole = await ensureRoleByName(manager.companyId, candidate.title, candidate.department_id, payRate);

@@ -18,6 +18,11 @@ type CompanyProfile = {
   industry: IndustryId;
   industryLabel: string;
   paySchedule: PayFrequency;
+  autoPayrollEnabled?: boolean;
+  autoPayrollRunDay?: number;
+  autoPayrollNextRunOn?: string | null;
+  autoPayrollPausedReason?: string;
+  careersSlug?: string;
 };
 
 type RoleDraft = {
@@ -40,6 +45,8 @@ function CompanyDesk() {
   const [name, setName] = useState("");
   const [industry, setIndustry] = useState<IndustryId | "">("");
   const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
+  const [autoPayrollEnabled, setAutoPayrollEnabled] = useState(false);
+  const [autoPayrollRunDay, setAutoPayrollRunDay] = useState("1");
   const [roles, setRoles] = useState<JobRole[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [draft, setDraft] = useState<RoleDraft | null>(null);
@@ -58,6 +65,8 @@ function CompanyDesk() {
       setName(profile.company.name);
       setIndustry(profile.company.industry);
       setPaySchedule(profile.company.paySchedule === "weekly" ? "weekly" : "biweekly");
+      setAutoPayrollEnabled(Boolean(profile.company.autoPayrollEnabled));
+      setAutoPayrollRunDay(String(profile.company.autoPayrollRunDay ?? 1));
       setRoles(roleResult.roles);
       setDepartments(departmentResult.departments);
       setError("");
@@ -83,6 +92,8 @@ function CompanyDesk() {
           name,
           industry,
           paySchedule,
+          autoPayrollEnabled,
+          autoPayrollRunDay: Number(autoPayrollRunDay),
           pruneStarterRoles: Boolean((window as unknown as { blossomPruneRoles?: boolean }).blossomPruneRoles),
         }),
       });
@@ -154,6 +165,24 @@ function CompanyDesk() {
         </Field>
         <IndustrySelect value={industry} onChange={setIndustry} />
         <PayScheduleSelect value={paySchedule} onChange={setPaySchedule} />
+        <fieldset className="grid gap-2">
+          <legend className="text-sm font-medium">Payroll run mode</legend>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="radio" name="payroll-mode" checked={!autoPayrollEnabled} onChange={() => setAutoPayrollEnabled(false)} />
+            Click-to-Run (Manual)
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="radio" name="payroll-mode" checked={autoPayrollEnabled} onChange={() => setAutoPayrollEnabled(true)} />
+            Automatic Payroll
+          </label>
+          <Field label="Days after period close before auto-run">
+            <input className={inputClass} value={autoPayrollRunDay} onChange={(event) => setAutoPayrollRunDay(event.target.value)} />
+          </Field>
+          {autoPayrollEnabled && company?.autoPayrollNextRunOn ? (
+            <p className="text-sm text-muted">Next scheduled auto-run: {company.autoPayrollNextRunOn}</p>
+          ) : null}
+          {autoPayrollEnabled && company?.autoPayrollPausedReason ? <p className="text-sm text-alert">{company.autoPayrollPausedReason}</p> : null}
+        </fieldset>
         {company ? (
           <p className="text-sm text-muted">
             Current industry: {INDUSTRIES.find((item) => item.id === company.industry)?.label ?? company.industryLabel}

@@ -46,7 +46,7 @@ export async function listComplianceAlerts(companyId: number, employeeId: number
      from timesheets t
      join employees e on e.id = t.employee_id
      where e.company_id = $1
-       and (t.clock_out is null or t.clock_out = '')
+       and t.clock_out is null
        and ($2::int is null or t.employee_id = $2)`,
     [companyId, employeeId],
   );

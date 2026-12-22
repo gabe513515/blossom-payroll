@@ -21,6 +21,7 @@ export async function onboardingProgressForCompany(companyId: number, employeeId
     first_name: string;
     last_name: string;
     email: string;
+    account_id: number | null;
     offer_id: number | null;
     offer_status: string | null;
     onboarding_status: string | null;
@@ -33,6 +34,7 @@ export async function onboardingProgressForCompany(companyId: number, employeeId
     handbook_required: number | string;
   }>(
     `select e.id as employee_id, e.first_name, e.last_name, e.email,
+            (select a.id from password_accounts a where lower(a.email) = lower(e.email) limit 1) as account_id,
             o.offer_id, h.status as offer_status, o.onboarding_status, o.details_completed_at::text as details_completed_at,
             o.w4_filing_status, o.bank_account_last4, e.bank_last4 as employee_bank_last4, o.i9_status,
             (select count(*) from document_acknowledgments a
@@ -59,7 +61,7 @@ export async function onboardingProgressForCompany(companyId: number, employeeId
       row.onboarding_status === "in_progress" ||
       row.onboarding_status === "pending_verification" ||
       row.onboarding_status === "verified";
-    const accountCreated = Boolean(row.email);
+    const accountCreated = Boolean(row.account_id);
     const detailsAndW4 = Boolean(row.details_completed_at) && Boolean(row.w4_filing_status);
     const deposit = Boolean(row.bank_account_last4 || row.employee_bank_last4);
     const i9Section1 = row.i9_status === "section_1_complete" || row.i9_status === "verified";

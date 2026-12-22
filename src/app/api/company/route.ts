@@ -2,6 +2,8 @@ import { requireCompany, requireManager, viewerJson } from "@/lib/access";
 import { writeAudit } from "@/lib/audit";
 import { sql } from "@/lib/db";
 import { industryById, industryLabel, parseIndustry } from "@/lib/industries";
+import { readAutoPayrollStatus, saveAutoPayrollSettings } from "@/lib/auto-payroll";
+import { ensureCareersSlug } from "@/lib/careers";
 import { asPayFrequency } from "@/lib/pay-schedule";
 import { getCompanyProfile } from "@/lib/queries";
 import { seedStarterRoles } from "@/lib/roles";
@@ -24,6 +26,11 @@ function companyPayload(company: Awaited<ReturnType<typeof getCompanyProfile>>) 
     require2faPayroll: company.require_2fa_payroll,
     shiftSwapEnabled: company.shift_swap_enabled,
     shiftSwapRequiresManager: company.shift_swap_requires_manager,
+    careersSlug: "",
+    autoPayrollEnabled: false,
+    autoPayrollRunDay: 1,
+    autoPayrollNextRunOn: null as string | null,
+    autoPayrollPausedReason: "",
   };
 }
 
@@ -32,7 +39,18 @@ export async function GET(request: Request) {
     const viewer = await requireCompany(request);
     if (viewer instanceof Response) return viewer;
     const company = await getCompanyProfile(viewer.companyId);
-    return viewerJson({ company: companyPayload(company) });
+    const auto = await readAutoPayrollStatus(viewer.companyId);
+    const careersSlug = await ensureCareersSlug(viewer.companyId, company.name);
+    return viewerJson({
+      company: {
+        ...companyPayload(company),
+        careersSlug,
+        autoPayrollEnabled: auto.enabled,
+        autoPayrollRunDay: auto.runDay,
+        autoPayrollNextRunOn: auto.nextRunOn,
+        autoPayrollPausedReason: auto.pausedReason,
+      },
+    });
   } catch (error) {
     return jsonError(error);
   }
@@ -59,6 +77,13 @@ export async function PATCH(request: Request) {
         manager.companyId,
       ]);
     }
+    if (body.autoPayrollEnabled != null || body.autoPayrollRunDay != null) {
+      await saveAutoPayrollSettings(manager.companyId, {
+        enabled: body.autoPayrollEnabled == null ? undefined : Boolean(body.autoPayrollEnabled),
+        runDay: body.autoPayrollRunDay == null ? undefined : Number(body.autoPayrollRunDay),
+      });
+    }
+    await ensureCareersSlug(manager.companyId, name);
     const pruned: string[] = [];
     if (industry !== industryById(existing.industry).id) {
       const previous = industryById(existing.industry);
@@ -89,7 +114,19 @@ export async function PATCH(request: Request) {
       newValues: { name, industry, schedule, pruned },
     });
     const company = await getCompanyProfile(manager.companyId);
-    return viewerJson({ company: companyPayload(company), prunedStarterRoles: pruned });
+    const auto = await readAutoPayrollStatus(manager.companyId);
+    const careersSlug = await ensureCareersSlug(manager.companyId, company.name);
+    return viewerJson({
+      company: {
+        ...companyPayload(company),
+        careersSlug,
+        autoPayrollEnabled: auto.enabled,
+        autoPayrollRunDay: auto.runDay,
+        autoPayrollNextRunOn: auto.nextRunOn,
+        autoPayrollPausedReason: auto.pausedReason,
+      },
+      prunedStarterRoles: pruned,
+    });
   } catch (error) {
     return jsonError(error);
   }

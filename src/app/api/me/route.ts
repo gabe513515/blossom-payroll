@@ -8,7 +8,10 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   try {
     const viewer = await requireViewer(request);
-    if (viewer instanceof Response) return viewer;
+    if (viewer instanceof Response) {
+      if (viewer.status === 401) return viewerJson({ signedOut: true });
+      return viewer;
+    }
     const billingActive = viewer.companyId == null ? false : await companyHasPaidAccess(viewer.companyId);
     return viewerJson({
       ...publicViewer(viewer),

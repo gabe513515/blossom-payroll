@@ -236,7 +236,13 @@ export default function EmployeeRecordPage() {
             </section>
           ) : null}
 
-          {canManageHiring(access) ? <VerificationPanel employeeId={data.employee.id} /> : null}
+          {canManageHiring(access) ? (
+            <section className="rounded-3xl border border-line bg-card p-4">
+              <h2 className="mb-2 font-medium">Verify I-9 (Section 2)</h2>
+              <p className="mb-3 text-sm text-muted">Review Section 1, record documents, and keep I-9 Verification incomplete until this step is signed.</p>
+              <VerificationPanel employeeId={data.employee.id} />
+            </section>
+          ) : null}
 
           {data.onboarding.length > 0 ? (
             <section className="rounded-3xl border border-line bg-card p-4">
