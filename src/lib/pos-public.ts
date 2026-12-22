@@ -5,7 +5,29 @@ export const POS_ADDON_MONTHLY = 100;
 
 export const POS_PUBLIC_TITLE = "Blossom POS add-on";
 export const POS_PUBLIC_DESCRIPTION =
-  "Blossom POS is a $100/month add-on for register sales, profit and loss, and daily restock. Pair it with a $49, $99, or $199 payroll plan. Cash sales can be recorded in the register. Card payments require Stripe setup.";
+  "Blossom POS is a $100/month add-on for register sales, profit and loss, and daily restock. Optional Bin Charts & Food Waste Control builds hourly prep pars from completed POS sales so food shops can stop over-prepping and track waste against profit. Pair it with a $49, $99, or $199 payroll plan. Cash sales can be recorded in the register. Card payments require Stripe setup.";
+
+export const BIN_CHARTS_TITLE = "Bin Charts & Food Waste Control";
+export const BIN_CHARTS_EYEBROW = "Optional for restaurants, cafes, bakeries, and food trucks";
+export const BIN_CHARTS_SUMMARY =
+  "Turn on Bin Charts and Blossom POS builds hourly prep pars from your completed sales. If POS sales average 4 sandwiches at 5 AM, your 5 AM bin par is 4 instead of prepping 15 and throwing away 11.";
+export const BIN_CHARTS_PROFIT_POINTS = [
+  {
+    title: "Hourly pars from real sales",
+    detail:
+      "The chart averages completed item sales by hour and day of week, then recommends a build-to count for each open hour. Managers can add a safety buffer and print a kitchen sheet.",
+  },
+  {
+    title: "Stop over-prepping",
+    detail:
+      "The prep log shows the recommended par beside the quantity the kitchen actually built, and flags over-prep such as 15 sandwiches against a 5 AM par of 4.",
+  },
+  {
+    title: "Food cost variance vs profit",
+    detail:
+      "Waste quantity times item cost is added to theoretical food cost. Managers can compare theoretical food cost, actual food cost, waste dollars, and net profit after waste for today, 7 days, or 28 days.",
+  },
+] as const;
 
 export const POS_FEATURES = [
   {
@@ -37,6 +59,11 @@ export const POS_FEATURES = [
     title: "Daily restock",
     detail:
       "The restock sheet flags items at the reorder point or projected to run out within 3 days, suggests an order quantity, and records ordered and received stock.",
+  },
+  {
+    title: "Optional Bin Charts & Food Waste Control",
+    detail:
+      "Food shops can opt in to hourly bin charts built from completed POS sales. If a cafe sells 4 breakfast sandwiches at 5:00 AM, the 5:00 AM bin can follow that count. Managers log prep and waste, then review food cost variance against profit.",
   },
 ] as const;
 
@@ -76,6 +103,10 @@ export const POS_FAQS = [
   {
     q: "Who is the merchant of record?",
     a: "The business using Blossom POS is the merchant of record for every customer sale. Blossom Payroll provides the software only.",
+  },
+  {
+    q: "Can restaurants use Bin Charts to control food waste?",
+    a: "Yes. Bin Charts & Food Waste Control is optional. After a manager turns it on, Blossom POS builds hourly bin counts from completed sales, records prep and waste, and shows food cost variance against profit. If sales average 4 sandwiches at 5 AM, the 5 AM bin par is 4 instead of prepping 15 and throwing away 11.",
   },
 ] as const;
 

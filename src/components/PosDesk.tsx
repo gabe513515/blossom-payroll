@@ -15,9 +15,10 @@ import {
 import { api, money } from "@/lib/api";
 import { computeSaleMath, marginPercent, stockTone } from "@/lib/pos-math";
 import { useAccess } from "@/components/AccessProvider";
+import { PosBinCharts } from "@/components/PosBinCharts";
 import { Badge, Button, ErrorBanner, Field, Modal, PageHeader, inputClass } from "@/components/ui";
 
-type Tab = "register" | "pnl" | "restock";
+type Tab = "register" | "pnl" | "restock" | "bins";
 
 type PosItem = {
   id: number;
@@ -445,16 +446,16 @@ export function PosDesk() {
   }
 
   return (
-    <div className="overflow-x-hidden">
+    <div className="min-w-0 overflow-x-hidden">
       <PageHeader
         eyebrow="POS & Inventory"
         title="Register, profit, and restock"
         description="Ring sales, watch live margin, and order what will run out. Cash works immediately. Card charges go to this merchant’s Stripe account."
         actions={
           <div className="flex flex-wrap gap-2">
-            {(["register", "pnl", "restock"] as Tab[]).map((item) => {
-              if ((item === "pnl" || item === "restock") && !status.canManage) return null;
-              const labels = { register: "Register", pnl: "Profit & Loss", restock: "Daily Restock & Catalog" };
+            {(["register", "pnl", "restock", "bins"] as Tab[]).map((item) => {
+              if ((item === "pnl" || item === "restock" || item === "bins") && !status.canManage) return null;
+              const labels = { register: "Register", pnl: "Profit & Loss", restock: "Daily Restock & Catalog", bins: "Bin Charts" };
               return (
                 <Button key={item} variant={tab === item ? "primary" : "secondary"} onClick={() => setTab(item)}>
                   {labels[item]}
@@ -629,6 +630,10 @@ export function PosDesk() {
             <p className="text-sm text-muted">Loading profit and loss…</p>
           )}
         </div>
+      ) : null}
+
+      {tab === "bins" && status.canManage ? (
+        <PosBinCharts onError={setError} onNotice={setNotice} />
       ) : null}
 
       {tab === "restock" && status.canManage ? (
