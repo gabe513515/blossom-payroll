@@ -29,7 +29,7 @@ export function googleConfigured(): boolean {
 
 export function appOrigin(request: Request): string {
   if ((process.env.CURSOR_APP_ID?.trim() ?? "") !== "") {
-    return "https://blossom-payroll.apps.grok.bot";
+    return "https://blossompayroll.com";
   }
   return new URL(request.url).origin;
 }

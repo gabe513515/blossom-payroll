@@ -140,7 +140,13 @@ async function firmCompany(identity: SignedIn): Promise<{ company_id: number; co
 
 async function signedInPerson(request: Request): Promise<SignedIn | Response> {
   const identity = await getIdentity(request);
-  if (identity.verified) {
+  // getIdentity falls back to the simulated dev viewer whenever CURSOR_APP_ID and
+  // VERCEL are unset, which is also true on Render. Never trust that simulated
+  // viewer in a production build: otherwise every anonymous visitor (and every
+  // crawler) is treated as a signed-in payroll specialist and boots the database.
+  const simulatedInProduction =
+    identity.verified && identity.simulated && process.env.NODE_ENV === "production";
+  if (identity.verified && !simulatedInProduction) {
     if (identity.kind !== "person") return accessDenied("This app is for signed-in people.");
     return {
       sub: identity.sub,

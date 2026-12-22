@@ -1,8 +1,6 @@
-export const SITE_URL = (
-  process.env.RENDER_EXTERNAL_URL ||
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  "https://blossom-payroll.onrender.com"
-).replace(/\/+$/, "");
+// Public canonical origin. Never derive this from RENDER_EXTERNAL_URL (that is the
+// onrender.com host) so sitemap, robots, and metadata always use the custom domain.
+export const SITE_URL = "https://blossompayroll.com";
 
 export const SITE_TITLE = "Blossom Payroll | Scheduling, timesheets, and payroll for employers";
 

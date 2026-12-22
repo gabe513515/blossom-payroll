@@ -29,7 +29,15 @@ export const metadata: Metadata = {
 };
 
 async function signedIn(): Promise<boolean> {
-  if (!process.env.CURSOR_APP_ID && !process.env.VERCEL && DEV_VIEWER) return true;
+  // The simulated dev viewer only applies to the local dev server. On a production
+  // host such as Render, anonymous visitors must see the public landing page.
+  if (
+    process.env.NODE_ENV !== "production" &&
+    !process.env.CURSOR_APP_ID &&
+    !process.env.VERCEL &&
+    DEV_VIEWER
+  )
+    return true;
   const headerList = await headers();
   if (headerList.get("x-cursor-identity") || headerList.get("x-cursor-identity-v2")) return true;
   const cookieStore = await cookies();
