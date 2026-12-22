@@ -25,7 +25,13 @@ export type Access = {
 const AccessContext = createContext<Access | null>(null);
 
 function isPublicPath(pathname: string): boolean {
-  return pathname === "/" || pathname === "/signin" || pathname === "/signup" || pathname === "/verify";
+  return (
+    pathname === "/" ||
+    pathname === "/signin" ||
+    pathname === "/signup" ||
+    pathname === "/verify" ||
+    pathname.startsWith("/onboarding/")
+  );
 }
 
 export function AccessProvider({ children }: { children: React.ReactNode }) {

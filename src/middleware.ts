@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 const PUBLIC_EXACT = new Set(["/", "/signin", "/signup", "/verify", "/robots.txt", "/sitemap.xml", "/og.jpg", "/manifest.webmanifest"]);
-const PUBLIC_PREFIXES = ["/signin", "/signup", "/verify", "/api/auth/", "/api/billing/webhook", "/manifest.webmanifest", "/icon", "/apple-touch-icon", "/blossom-logo"];
+const PUBLIC_PREFIXES = ["/signin", "/signup", "/verify", "/onboarding", "/api/auth/", "/api/hire-onboarding/", "/api/billing/webhook", "/manifest.webmanifest", "/icon", "/apple-touch-icon", "/blossom-logo"];
 
 function isPublic(pathname: string): boolean {
   if (PUBLIC_EXACT.has(pathname)) return true;

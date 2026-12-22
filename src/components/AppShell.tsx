@@ -111,6 +111,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   const moreNav = nav.filter((item) => !mobileNav.some((mobile) => mobile.href === item.href && mobile.label === item.label));
   const [moreOpen, setMoreOpen] = useState(false);
   const publicPath = pathname === "/" || pathname === "/signin" || pathname === "/signup" || pathname === "/verify";
+  if (pathname.startsWith("/onboarding/")) return children;
   if (publicPath && !access.email) return children;
 
   return (
