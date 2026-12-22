@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Landmark } from "lucide-react";
 import { api, hoursLabel, money } from "@/lib/api";
 import { addDays, businessToday, formatDayLabel, formatRange, payPeriodFor } from "@/lib/dates";
 import type { PayFrequency, PayStub, PayrollException } from "@/lib/types";
@@ -54,6 +54,10 @@ function PayrollRegister() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [stub, setStub] = useState<PayStub | null>(null);
+  const [achBusy, setAchBusy] = useState(false);
+  const [achError, setAchError] = useState("");
+  const [achNote, setAchNote] = useState("");
+  const [achSettingsOpen, setAchSettingsOpen] = useState(false);
 
   async function load(nextStart = start, nextEnd = end, nextFrequency = frequency) {
     try {
@@ -114,6 +118,45 @@ function PayrollRegister() {
     }
   }
 
+  const currentRun = data?.history.find(
+    (item) => item.start === start && item.end === end && item.frequency === frequency,
+  );
+
+  async function downloadAch() {
+    if (!currentRun) return;
+    setAchBusy(true);
+    setAchError("");
+    setAchNote("");
+    try {
+      const response = await fetch(`/api/payroll/runs/${currentRun.id}/nacha`);
+      if (!response.ok) {
+        const problem = (await response.json().catch(() => ({}))) as { error?: string; code?: string };
+        setAchError(problem.error || "Could not create the bank ACH file.");
+        if (problem.code === "company_ach_settings_required") setAchSettingsOpen(true);
+        return;
+      }
+      const blob = await response.blob();
+      const skipped = Number(response.headers.get("x-ach-skipped") ?? "0");
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `blossom-payroll-run-${currentRun.id}.ach`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      if (skipped > 0) {
+        setAchNote(
+          `${skipped} employee${skipped === 1 ? " was" : "s were"} left out of the ACH file because they have no net pay or no valid direct deposit details. Add their bank details under People if they should be paid by direct deposit.`,
+        );
+      }
+    } catch {
+      setAchError("Could not create the bank ACH file.");
+    } finally {
+      setAchBusy(false);
+    }
+  }
+
   return (
     <div>
       <PageHeader
@@ -130,6 +173,7 @@ function PayrollRegister() {
         }
       />
       <ErrorBanner message={error} />
+      <ErrorBanner message={achError} />
 
       <div className="mb-4 flex gap-2">
         <button
@@ -180,6 +224,15 @@ function PayrollRegister() {
                 Mark paid
               </Button>
             ) : null}
+            {currentRun ? (
+              <Button variant="secondary" onClick={() => void downloadAch()} disabled={achBusy}>
+                <Landmark size={16} />
+                {achBusy ? "Preparing…" : "Download Bank ACH (.ach)"}
+              </Button>
+            ) : null}
+            <Button variant="ghost" onClick={() => setAchSettingsOpen(true)}>
+              Bank ACH settings
+            </Button>
             {!data.canRun && data.status === "preview" ? (
               <p className="text-sm text-muted">
                 {data.end >= businessToday()
@@ -190,6 +243,17 @@ function PayrollRegister() {
               </p>
             ) : null}
           </div>
+
+          {currentRun ? (
+            <p className="-mt-2 mb-4 text-sm text-muted">
+              Upload this standard NACHA file to your bank&apos;s ACH portal to pay employees by direct deposit.
+            </p>
+          ) : data.status === "preview" ? (
+            <p className="-mt-2 mb-4 text-sm text-muted">
+              Run payroll for this period to download a standard NACHA bank ACH (.ach) file for direct deposit.
+            </p>
+          ) : null}
+          {achNote ? <p className="mb-4 text-sm text-muted">{achNote}</p> : null}
 
           <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Kpi label="Gross pay" value={money(data.totals.grossTotal)} hint={`${data.totals.employees} pay stubs`} />
@@ -286,6 +350,8 @@ function PayrollRegister() {
         <p className="text-sm text-muted">Loading payroll…</p>
       )}
 
+      {achSettingsOpen ? <AchSettingsModal onClose={() => setAchSettingsOpen(false)} /> : null}
+
       {stub ? (
         <Modal title={stub.employeeName} onClose={() => setStub(null)}>
           <p className="text-sm text-muted">
@@ -335,5 +401,81 @@ function Row({ label, value }: { label: string; value: string }) {
       <dt className="text-muted">{label}</dt>
       <dd className="font-medium">{value}</dd>
     </div>
+  );
+}
+
+type AchSettings = { companyName: string; ein: string; bankRouting: string; bankName: string };
+
+function AchSettingsModal({ onClose }: { onClose: () => void }) {
+  const [settings, setSettings] = useState<AchSettings | null>(null);
+  const [ein, setEin] = useState("");
+  const [bankRouting, setBankRouting] = useState("");
+  const [bankName, setBankName] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api<AchSettings>("/api/payroll/ach-settings")
+      .then((result) => {
+        setSettings(result);
+        setEin(result.ein);
+        setBankRouting(result.bankRouting);
+        setBankName(result.bankName);
+      })
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load bank ACH settings."));
+  }, []);
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    try {
+      await api("/api/payroll/ach-settings", {
+        method: "PUT",
+        body: JSON.stringify({ ein, bankRouting, bankName }),
+      });
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save bank ACH settings.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const inputClass = "mt-1 min-h-11 w-full rounded-2xl border border-line bg-card px-3 text-sm";
+  return (
+    <Modal title="Bank ACH settings" onClose={onClose}>
+      <p className="text-sm text-muted">
+        Your bank uses these details to identify {settings?.companyName ?? "your company"} as the sender of the NACHA
+        direct deposit file. Your bank can tell you the exact company ID format it expects.
+      </p>
+      <ErrorBanner message={error} />
+      <label className="mt-3 block text-sm">
+        Company EIN
+        <input className={inputClass} value={ein} onChange={(e) => setEin(e.target.value)} inputMode="numeric" placeholder="12-3456789" />
+      </label>
+      <label className="mt-3 block text-sm">
+        Your bank&apos;s routing number
+        <input
+          className={inputClass}
+          value={bankRouting}
+          onChange={(e) => setBankRouting(e.target.value)}
+          inputMode="numeric"
+          maxLength={9}
+          placeholder="9 digits"
+        />
+      </label>
+      <label className="mt-3 block text-sm">
+        Your bank&apos;s name (optional)
+        <input className={inputClass} value={bankName} onChange={(e) => setBankName(e.target.value)} maxLength={23} />
+      </label>
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="secondary" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button onClick={() => void save()} disabled={busy || !settings}>
+          Save
+        </Button>
+      </div>
+    </Modal>
   );
 }
