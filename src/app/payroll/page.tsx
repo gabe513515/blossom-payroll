@@ -7,6 +7,7 @@ import { addDays, businessToday, formatDayLabel, formatRange, lastClosedPayPerio
 import { payFrequencyLabel, periodLength } from "@/lib/pay-schedule";
 import type { PayFrequency, PayStub, PayrollException } from "@/lib/types";
 import { ManagerOnly, useAccess } from "@/components/AccessProvider";
+import { CheckPayrollPanel } from "@/components/CheckPayrollPanel";
 import { PayScheduleSelect } from "@/components/PayScheduleSelect";
 import { Badge, Button, ErrorBanner, Modal, PageHeader } from "@/components/ui";
 
@@ -483,6 +484,8 @@ function PayrollRegister() {
               </ul>
             </section>
           ) : null}
+
+          <CheckPayrollPanel currentRunId={currentRun?.id ?? null} />
 
           <section className="mb-4 rounded-3xl border border-line bg-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
