@@ -160,15 +160,17 @@ export function buildPayStubs(
     const overtimePay = roundMoney(overtimeHours * employee.payRate * multiplier);
     const tipTotal = roundMoney(tips);
     const grossPay = roundMoney(regularPay + overtimePay + tipTotal);
-    const eligibleWages = roundMoney(regularPay + overtimePay);
-    const retirementEmployee = roundMoney(eligibleWages * employee.retirementRate);
-    const retirementEmployer = employee.retirementRate > 0 ? roundMoney(eligibleWages * 0.03) : 0;
-    const deducted = deductionAmount(grossPay, deductions);
-    const taxable = roundMoney(Math.max(0, grossPay - retirementEmployee - deducted.pretax));
+    const isContractor = employee.workerType === "1099";
+    const eligibleWages = isContractor ? 0 : roundMoney(regularPay + overtimePay);
+    const retirementEmployee = isContractor ? 0 : roundMoney(eligibleWages * employee.retirementRate);
+    const retirementEmployer = isContractor ? 0 : employee.retirementRate > 0 ? roundMoney(eligibleWages * 0.03) : 0;
+    const deducted = isContractor ? { pretax: 0, posttax: 0, total: 0 } : deductionAmount(grossPay, deductions);
+    const taxable = isContractor ? 0 : roundMoney(Math.max(0, grossPay - retirementEmployee - deducted.pretax));
     const filingStatus = employee.w4FilingStatus === "married_higher" ? "single" : employee.w4FilingStatus || "single";
     const tax = calculatePayrollTax({
       taxableWages: taxable,
       payFrequency: employee.payFrequency,
+      workerType: isContractor ? "1099" : "w2",
       filingStatus,
       extraWithholding: extraWithholdingForPeriod(employee.w4ExtraWithholding),
       multipleJobs: Boolean(employee.w4MultipleJobs) || employee.w4FilingStatus === "married_higher",
@@ -189,6 +191,7 @@ export function buildPayStubs(
     stubs.push({
       employeeId: employee.id,
       employeeName: `${employee.firstName} ${employee.lastName}`,
+      workerType: isContractor ? "1099" : "w2",
       role: employee.role,
       departmentName: employee.departmentName,
       regularHours: roundHours(regularHours),
@@ -217,9 +220,10 @@ export function buildPayStubs(
 }
 
 export function employerTaxTotals(stubs: PayStub[]): { socialSecurity: number; medicare: number; match: number; total: number } {
-  const socialSecurity = roundMoney(stubs.reduce((sum, stub) => sum + (stub.socialSecurity ?? 0), 0));
-  const medicare = roundMoney(stubs.reduce((sum, stub) => sum + (stub.medicare ?? 0), 0));
-  const match = roundMoney(stubs.reduce((sum, stub) => sum + stub.retirementEmployer, 0));
+  const w2Stubs = stubs.filter((stub) => stub.workerType !== "1099");
+  const socialSecurity = roundMoney(w2Stubs.reduce((sum, stub) => sum + (stub.socialSecurity ?? 0), 0));
+  const medicare = roundMoney(w2Stubs.reduce((sum, stub) => sum + (stub.medicare ?? 0), 0));
+  const match = roundMoney(w2Stubs.reduce((sum, stub) => sum + stub.retirementEmployer, 0));
   return { socialSecurity, medicare, match, total: roundMoney(socialSecurity + medicare + match) };
 }
 

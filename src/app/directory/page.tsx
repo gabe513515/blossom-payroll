@@ -6,7 +6,7 @@ import { Plus, Search } from "lucide-react";
 import { api, money } from "@/lib/api";
 import { businessToday } from "@/lib/dates";
 import { payFrequencyLabel } from "@/lib/pay-schedule";
-import type { AccessLevel, Department, Employee, EmployeeStatus, JobRole, PayFrequency, TerminationType } from "@/lib/types";
+import type { AccessLevel, Department, Employee, EmployeeStatus, JobRole, PayFrequency, TerminationType, WorkerType } from "@/lib/types";
 import { canManageHiring, canRunPayroll, useAccess } from "@/components/AccessProvider";
 import {
   emptyOfferDraft,
@@ -39,6 +39,7 @@ type Draft = {
   email: string;
   hireDate: string;
   status: EmployeeStatus;
+  workerType: WorkerType;
   sendOfferEmail: boolean;
 };
 
@@ -58,6 +59,7 @@ const blank = (role: JobRole | undefined, departmentId: number, payFrequency: Pa
   email: "",
   hireDate: businessToday(),
   status: "active",
+  workerType: "w2",
   sendOfferEmail: true,
 });
 
@@ -488,6 +490,7 @@ function DirectoryDesk() {
                     email: employee.email,
                     hireDate: employee.hireDate,
                     status: employee.status,
+                        workerType: employee.workerType ?? "w2",
                     sendOfferEmail: false,
                   })
                 }
@@ -607,6 +610,22 @@ function DirectoryDesk() {
                     {department.name}
                   </option>
                 ))}
+              </select>
+            </Field>
+            <Field label="Worker type">
+              <select
+                className={inputClass}
+                value={draft.workerType}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    workerType: event.target.value === "1099" ? "1099" : "w2",
+                    flatWithholdingOverride: event.target.value === "1099" ? false : draft.flatWithholdingOverride,
+                  })
+                }
+              >
+                <option value="w2">W-2 Employee</option>
+                <option value="1099">1099 Contractor ($0 tax withholding)</option>
               </select>
             </Field>
             <div className="grid grid-cols-2 gap-3">

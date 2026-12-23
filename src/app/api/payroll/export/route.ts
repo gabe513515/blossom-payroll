@@ -2,7 +2,7 @@ import { requireManager } from "@/lib/access";
 import { csvCell } from "@/lib/csv";
 import { isIsoDate } from "@/lib/dates";
 import { loadPayroll } from "@/lib/payroll-data";
-import { w2ReadinessChecklist, yearEndSummaryCsv } from "@/lib/year-end";
+import { contractor1099SummaryCsv, w2ReadinessChecklist, yearEndSummaryCsv } from "@/lib/year-end";
 import { HttpError, jsonError, payFrequency } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +15,15 @@ export async function GET(request: Request) {
     const year = url.searchParams.get("year");
     if (year) {
       if (!/^\d{4}$/.test(year)) throw new HttpError(400, "Year is invalid.");
+      if (url.searchParams.get("type") === "1099") {
+        return new Response(await contractor1099SummaryCsv(manager.companyId, Number(year)), {
+          headers: {
+            "content-type": "text/csv; charset=utf-8",
+            "content-disposition": `attachment; filename="1099-nec-${year}.csv"`,
+            "cache-control": "no-store",
+          },
+        });
+      }
       if (url.searchParams.get("checklist") === "1") {
         const rows = await w2ReadinessChecklist(manager.companyId);
         const header = ["Employee", "Missing address", "Missing SSN", "Missing W-4", "Missing direct deposit"];
