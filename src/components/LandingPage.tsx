@@ -7,7 +7,9 @@ import { formatPlanPrice, planEmployeeLimitLabel, PLANS } from "@/lib/plans";
 import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
 import { OpsBonusCallout } from "@/components/OpsBonusCallout";
 import { PublicFooter } from "@/components/PublicFooter";
+import { LeadForm } from "@/components/LeadForm";
 import { LANDING_FAQS, LANDING_FEATURES } from "@/lib/landing-content";
+import { TAGLINE } from "@/lib/savings-calculator";
 import { BIN_CHARTS_PROFIT_POINTS, BIN_CHARTS_SUMMARY, BIN_CHARTS_TITLE, planPosTotals } from "@/lib/pos-public";
 import type { BillingInterval } from "@/lib/billing-interval";
 
@@ -54,6 +56,9 @@ export function LandingPage() {
           <a href="#pricing" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Plans &amp; pricing
           </a>
+          <Link href="/calculator" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+            Payroll calculator
+          </Link>
           <Link href="/pos" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             POS add-on
           </Link>
@@ -82,9 +87,9 @@ export function LandingPage() {
                 <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full bg-white px-6 text-sm font-semibold text-pine-deep">
                   Add Your Company
                 </Link>
-                <a href="#calculator" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
+                <Link href="/calculator" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
                   See your savings
-                </a>
+                </Link>
                 <Link href="/pos" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
                   POS add-on
                 </Link>
@@ -117,6 +122,20 @@ export function LandingPage() {
           <p className="text-sm md:col-span-2">
             Matching plan: {plan.name} at {formatPlanPrice(blossom)} / month. Monthly savings ${monthlySave.toFixed(2)}. Annual savings ${annualSave.toFixed(2)}.
           </p>
+          <div className="rounded-2xl bg-paper p-4 md:col-span-2">
+            <p className="font-display text-xl text-pine-deep">{TAGLINE}</p>
+            <p className="mt-1 text-sm leading-6 text-muted">
+              Want to see monthly or annual pricing, or add Blossom POS? The full payroll calculator shows the plan that fits your team and compares it with an example of per-employee pricing that you can adjust.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <Link href="/calculator" className="inline-flex min-h-11 items-center rounded-full bg-pine px-5 text-sm font-semibold text-white">
+                Open the payroll calculator
+              </Link>
+              <a href="#walkthrough" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-5 text-sm font-medium text-pine-deep">
+                Ask for a walkthrough
+              </a>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -235,6 +254,17 @@ export function LandingPage() {
               <p className="mt-2 text-sm leading-6 text-muted">{feature.detail}</p>
             </article>
           ))}
+        </div>
+      </section>
+
+      <section id="walkthrough" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
+        <h2 className="font-display text-3xl text-pine-deep">Want a quick walkthrough or help switching?</h2>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
+          If you&apos;re not ready to set things up yourself, tell us a little about your business. Gabriel or Timothy will reach out and walk you through it. Call us directly and get your first month free:{" "}
+          <a href="tel:4329945563" className="font-medium text-pine-deep underline">432-994-5563</a>.
+        </p>
+        <div className="mt-4">
+          <LeadForm source="https://blossompayroll.com/" idPrefix="home-lead" />
         </div>
       </section>
 

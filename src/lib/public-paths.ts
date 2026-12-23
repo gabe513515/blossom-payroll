@@ -2,6 +2,7 @@ const PUBLIC_EXACT = new Set([
   "/",
   "/pos",
   "/templates",
+  "/calculator",
   "/signin",
   "/signup",
   "/verify",

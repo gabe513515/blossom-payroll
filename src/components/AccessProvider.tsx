@@ -96,10 +96,11 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
     }
     return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
   }
-  if (access.companyId == null) {
+  const onTemplates = pathname === "/templates" || pathname.startsWith("/templates/");
+  if (access.companyId == null && !onTemplates) {
     return <CompanySetup access={access} onReady={() => void load()} />;
   }
-  if (!access.billingActive) {
+  if (!access.billingActive && !onTemplates) {
     if (pathname !== "/billing") {
       if (typeof window !== "undefined") window.location.replace("/billing");
       return <p className="px-4 py-8 text-sm text-muted">Payment is required before payroll opens…</p>;

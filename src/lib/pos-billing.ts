@@ -131,6 +131,8 @@ export function posAddonCheckoutParams(input: {
   uiMode: CheckoutUiMode;
   coupon?: string | null;
   interval?: BillingInterval;
+  /** Hide Stripe's own promotion code box (used for annual Checkout while a monthly-only code is active). */
+  blockPromotionCodeEntry?: boolean;
 }): Stripe.Checkout.SessionCreateParams {
   const embedded = input.uiMode === "embedded";
   const interval = persistableInterval(input.interval);
@@ -179,6 +181,11 @@ export function posAddonCheckoutParams(input: {
         pos_interval: interval,
       },
     },
-    ...(input.coupon ? { discounts: [{ coupon: input.coupon }] } : { allow_promotion_codes: true }),
+    ...(input.coupon
+      ? { discounts: [{ coupon: input.coupon }] }
+      : // Annual Checkout hides Stripe's promotion code box while a monthly-only code (FIRSTMONTH)
+        // is active, so it cannot be typed there to make a full year free. Codes entered on the
+        // Billing page are still checked and attached by our server.
+        { allow_promotion_codes: !(interval === "year" && input.blockPromotionCodeEntry) }),
   };
 }

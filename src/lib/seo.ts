@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { LANDING_FAQS } from "@/lib/landing-content";
+import { CALCULATOR_FAQS, LANDING_FAQS } from "@/lib/landing-content";
 import { PLANS } from "@/lib/plans";
 import { POS_ADDON_MONTHLY, POS_FAQS, POS_PUBLIC_DESCRIPTION, POS_PUBLIC_TITLE } from "@/lib/pos-public";
 import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/site";
@@ -165,6 +165,28 @@ export function posFaqJsonLd() {
 
 export function posJsonLd() {
   return [posSoftwareJsonLd(), posFaqJsonLd()];
+}
+
+export function calculatorFaqJsonLd() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: CALCULATOR_FAQS.map((item) => ({
+      "@type": "Question",
+      name: item.q,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.a,
+      },
+    })),
+  };
+}
+
+export function calculatorJsonLd() {
+  return [
+    { ...payrollSoftwareJsonLd(), url: absoluteUrl("/calculator") },
+    calculatorFaqJsonLd(),
+  ];
 }
 
 export function isJsonLdObject(value: unknown): value is Record<string, unknown> {

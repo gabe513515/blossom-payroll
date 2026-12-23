@@ -1,5 +1,20 @@
 import { sql } from "./db";
+import {
+  FIRST_MONTH_ANNUAL_MESSAGE,
+  FIRST_MONTH_PROMO_CODE,
+  hasMonthlyOnlyPromoCodes,
+  isFirstMonthPromo,
+  promoBlockedForInterval,
+} from "./promo-rules";
 import { HttpError } from "./validate";
+
+export {
+  FIRST_MONTH_ANNUAL_MESSAGE,
+  FIRST_MONTH_PROMO_CODE,
+  hasMonthlyOnlyPromoCodes,
+  isFirstMonthPromo,
+  promoBlockedForInterval,
+};
 
 export type PromoCode = {
   code: string;
@@ -72,7 +87,19 @@ export function promoCodesForStripeSync(codes: PromoCode[]): PromoCode[] {
   return [...codes, FOUNDER_PROMO];
 }
 
+/**
+ * Only a 100% off code that lasts forever (ADMINKEY12) unlocks a company without payment.
+ * A 100% off "once" code such as FIRSTMONTH makes the first billing cycle free at Stripe
+ * Checkout, and the company pays normally after that.
+ */
+export function isComplimentaryPromo(promo: Pick<PromoCode, "percentOff" | "duration">): boolean {
+  return promo.percentOff >= 100 && promo.duration === "forever";
+}
+
 export function partialPromoAppliedMessage(code: string, percentOff: number): string {
+  if (percentOff >= 100) {
+    return `Code ${code} applied. Your first month is free on monthly billing, and the discount will be included at checkout.`;
+  }
   return `Code ${code} applied. ${percentOff}% off will be included at checkout.`;
 }
 

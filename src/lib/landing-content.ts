@@ -33,3 +33,26 @@ export const LANDING_FAQS = [
     a: "Bin Charts & Food Waste Control is optional inside Blossom POS. It builds hourly prep pars from completed sales. Managers can log prep and waste and review food cost, including logged waste, against profit.",
   },
 ] as const;
+
+export const CALCULATOR_FAQS = [
+  {
+    q: "How does the calculator pick a plan?",
+    a: "It picks the smallest Blossom Payroll plan that fits your team. Starter covers up to 15 employees at $49 a month or $490 a year, Growth covers up to 50 employees at $99 a month or $990 a year, and Scale has no staff cap at $199 a month or $1,990 a year.",
+  },
+  {
+    q: "Is the comparison a quote from another payroll company?",
+    a: "No. The comparison uses example numbers for a base fee plus a fee for each person, and you can change both to match a quote you actually received. Your real bill may be different.",
+  },
+  {
+    q: "Does annual billing cost less?",
+    a: "Yes. Annual billing is 10 times the monthly price, so you pay for 10 months and get 12.",
+  },
+  {
+    q: "Can I add Blossom POS in the calculator?",
+    a: "Yes. Turn on the Blossom POS add-on to include $100 a month or $1,000 a year on top of the payroll plan.",
+  },
+  {
+    q: "Can someone walk me through switching?",
+    a: "Yes. Call 432-994-5563 directly and get your first month free, or send the walkthrough form on this page and Gabriel or Timothy will get back to you.",
+  },
+] as const;

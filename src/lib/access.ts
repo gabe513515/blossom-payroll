@@ -32,9 +32,39 @@ type SignedIn = {
 };
 
 function recordEmail(identity: SignedIn): string {
-  if (!identity.emailVerified) return "";
-  if (identity.sub.startsWith("password:") && !identity.companyConfirmed) return "";
+  // A verified email proves the person owns that inbox, so it is safe to match it to the
+  // employee, admin, or invite record the employer created. Some older accounts have
+  // email_verified = true with company_confirmed = false (for example someone who signed up
+  // and confirmed before their employer added them). Requiring company_confirmed here left
+  // those onboarded employees with no company, and the app then asked them to create one.
+  if (!identity.emailVerified && !identity.companyConfirmed) return "";
   return identity.email.trim().toLowerCase();
+}
+
+/**
+ * Picks the employee record a signed-in person belongs to when the same email is on more
+ * than one company: an active record wins, then the newest record.
+ */
+function pickEmployeeMatch<T extends { id: number; status?: string | null }>(matches: T[]): T | null {
+  if (matches.length === 0) return null;
+  if (matches.length === 1) return matches[0];
+  const active = matches.filter((row) => (row.status ?? "active") !== "inactive");
+  const pool = active.length > 0 ? active : matches;
+  return [...pool].sort((a, b) => b.id - a.id)[0];
+}
+
+/** True when this email is on an employee record, so the person should join that company, not open a new one. */
+export async function emailBelongsToEmployee(email: string): Promise<boolean> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return false;
+  const rows = await sql<{ id: number }>(
+    `select e.id from employees e
+     join companies c on c.id = e.company_id
+     where lower(e.email) = $1 and c.deleted_at is null
+     limit 1`,
+    [normalized],
+  );
+  return Boolean(rows[0]);
 }
 
 export type CompanyViewer = Viewer & { companyId: number };
@@ -293,8 +323,8 @@ export async function requireViewer(request: Request): Promise<Viewer | Response
   )[0];
 
   const matches = matchedEmail
-    ? await sql<{ id: number; company_id: number; company_name: string; app_role: string }>(
-        `select e.id, e.company_id, c.name as company_name, e.app_role
+    ? await sql<{ id: number; company_id: number; company_name: string; app_role: string; status: string | null }>(
+        `select e.id, e.company_id, c.name as company_name, e.app_role, e.status
          from employees e
          join companies c on c.id = e.company_id
          where lower(e.email) = $1 and c.deleted_at is null`,
@@ -319,16 +349,17 @@ export async function requireViewer(request: Request): Promise<Viewer | Response
     };
   }
 
-  if (matches.length === 1) {
-    const manager = matches[0].app_role === "manager";
+  const employeeMatch = pickEmployeeMatch(matches);
+  if (employeeMatch) {
+    const manager = employeeMatch.app_role === "manager";
     return {
       sub: identity.sub,
       role: manager ? "manager" : "employee",
       level: "staff",
       firm: false,
-      employeeId: matches[0].id,
-      companyId: matches[0].company_id,
-      companyName: matches[0].company_name,
+      employeeId: employeeMatch.id,
+      companyId: employeeMatch.company_id,
+      companyName: employeeMatch.company_name,
       name: identity.name || email || "Staff",
       email,
       linked: true,

@@ -1,7 +1,15 @@
 import { requireOwner, viewerJson } from "@/lib/access";
 import { complimentaryUnlockFromPromo, readCompanyBilling } from "@/lib/billing";
+import { parseBillingInterval } from "@/lib/billing-interval";
 import { planByTier } from "@/lib/plans";
-import { lookupPromoCode, normalizePromoCode, partialPromoAppliedMessage } from "@/lib/promo";
+import {
+  FIRST_MONTH_ANNUAL_MESSAGE,
+  isComplimentaryPromo,
+  lookupPromoCode,
+  normalizePromoCode,
+  partialPromoAppliedMessage,
+  promoBlockedForInterval,
+} from "@/lib/promo";
 import { accountKey, rateLimit } from "@/lib/rate-limit";
 import { asRecord, HttpError, jsonError } from "@/lib/validate";
 
@@ -21,7 +29,12 @@ export async function POST(request: Request) {
     const promo = await lookupPromoCode(code);
     if (!promo) throw new HttpError(400, "That promo code is not valid.");
 
-    if (promo.percentOff >= 100) {
+    const interval = parseBillingInterval(body.interval);
+    if (promoBlockedForInterval(promo, interval)) {
+      throw new HttpError(400, FIRST_MONTH_ANNUAL_MESSAGE);
+    }
+
+    if (isComplimentaryPromo(promo)) {
       const billing = await readCompanyBilling(owner.companyId);
       const requestedPlan = typeof body.planTier === "string" ? planByTier(body.planTier) : null;
       const planTier = requestedPlan?.tier ?? billing.planTier ?? "scale";

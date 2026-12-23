@@ -20,7 +20,14 @@ import {
 import { parseBillingInterval, unitAmountForInterval } from "@/lib/billing-interval";
 import { planByTier } from "@/lib/plans";
 import { companyHasPosAccess, readPosCompany } from "@/lib/pos-billing";
-import { lookupPromoCode } from "@/lib/promo";
+import {
+  FIRST_MONTH_ANNUAL_MESSAGE,
+  hasMonthlyOnlyPromoCodes,
+  isComplimentaryPromo,
+  listActivePromoCodes,
+  lookupPromoCode,
+  promoBlockedForInterval,
+} from "@/lib/promo";
 import { accountKey, rateLimit } from "@/lib/rate-limit";
 import { appOrigin } from "@/lib/session";
 import { asRecord, HttpError, jsonError } from "@/lib/validate";
@@ -54,7 +61,11 @@ export async function POST(request: Request) {
     const includePos = body.includePos === true && !companyHasPosAccess(posCompany);
 
     const promo = await lookupPromoCode(body.promoCode);
-    if (promo && promo.percentOff >= 100) {
+    if (promo && promoBlockedForInterval(promo, interval)) {
+      throw new HttpError(400, FIRST_MONTH_ANNUAL_MESSAGE);
+    }
+
+    if (promo && isComplimentaryPromo(promo)) {
       await complimentaryUnlockFromPromo({
         companyId: owner.companyId,
         planTier: plan.tier,
@@ -110,6 +121,7 @@ export async function POST(request: Request) {
         uiMode,
         interval,
         includePos,
+        blockPromotionCodeEntry: interval === "year" && hasMonthlyOnlyPromoCodes(await listActivePromoCodes()),
       }),
     );
     if (uiMode === "embedded") {

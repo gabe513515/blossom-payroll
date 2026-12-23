@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { PublicFooter } from "@/components/PublicFooter";
+import { TemplateSheet } from "@/components/TemplateSheet";
 import { OPS_BONUS_SUMMARY, OPS_BONUS_TITLE, OPS_TEMPLATES, opsTemplateBySlug } from "@/lib/ops-templates";
 
 export function TemplatesPublicPage({ previewSlug }: { previewSlug?: string }) {
@@ -69,8 +70,8 @@ export function TemplatesPublicPage({ previewSlug }: { previewSlug?: string }) {
             <h2 className="mt-2 font-display text-3xl text-pine-deep">{preview.title}</h2>
             <p className="mt-3 max-w-3xl text-sm leading-6 text-muted">{preview.summary}</p>
             <p className="mt-3 text-sm leading-6 text-muted">
-              Signed-in company admins and managers print this sheet with the paying company name in the header, save it as
-              PDF, and download a CSV that opens in Excel or Google Sheets.
+              This is the actual sheet. Signed-in company admins and managers get it with their company name in the
+              header, can print it or save it as PDF, and can download a CSV that opens in Excel or Google Sheets.
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full bg-pine px-5 text-sm font-semibold text-white">
@@ -84,6 +85,12 @@ export function TemplatesPublicPage({ previewSlug }: { previewSlug?: string }) {
         </section>
       ) : null}
 
+      {preview ? (
+        <section id="template-preview" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6" aria-label={preview.title + " preview"}>
+          <TemplateSheet slug={preview.slug} preview />
+        </section>
+      ) : null}
+
       <section id="included" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">{OPS_BONUS_TITLE}</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
@@ -94,7 +101,7 @@ export function TemplatesPublicPage({ previewSlug }: { previewSlug?: string }) {
             <article key={template.slug} className="rounded-3xl border border-line bg-white p-5">
               <h3 className="font-display text-2xl text-pine-deep">{template.title}</h3>
               <p className="mt-2 text-sm leading-6 text-muted">{template.summary}</p>
-              <Link href={`/templates/${template.slug}`} className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-pine">
+              <Link href={`/templates/${template.slug}#template-preview`} className="mt-4 inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium text-pine-deep">
                 Preview this template
               </Link>
             </article>
