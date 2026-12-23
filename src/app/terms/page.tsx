@@ -16,7 +16,7 @@ export default function TermsPage() {
       <div className="mx-auto max-w-3xl px-4 py-10">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll</p>
         <h1 className="mt-2 font-display text-4xl text-pine-deep">Terms of Service</h1>
-        <p className="mt-3 text-sm text-muted">Last updated: December 22, 2026 · Version 2026-12-22-v2</p>
+        <p className="mt-3 text-sm text-muted">Last updated: December 23, 2026 · Version 2026-12-23-v3</p>
         <div className="mt-6 grid gap-4 text-sm leading-6 text-ink">
           <p>
             These Terms of Service govern use of the Blossom Payroll website, software, Point of Sale add-on, and related
@@ -34,14 +34,45 @@ export default function TermsPage() {
             is past due, or when access is revoked for a violation of these terms. You may not copy, resell, reverse
             engineer, or rebrand the service.
           </p>
+          <p>
+            Blossom Payroll is the business name used by its owner. These terms do not represent that Blossom Payroll is a
+            registered limited liability company, corporation, bank, or licensed money transmitter.
+          </p>
 
           <h2 className="font-display text-2xl text-pine-deep">Self-service software, not a professional firm</h2>
           <p>
             Blossom Payroll is a self-service software platform. It is <strong>not</strong> a CPA firm, law firm, tax
-            preparer, Employer of Record (EOR), professional employer organization, payroll agent, or licensed money
-            transmitter. Blossom Payroll does not hold, transmit, or remit wages or taxes, does not file returns on an
-            employer&apos;s behalf, and does not provide tax, legal, HR, or accounting advice. Calculations, reports, and
-            reminders are tools. The employer must review them and decide what to file, pay, and keep.
+            preparer, Employer of Record (EOR), professional employer organization, payroll agent, bank, or licensed money
+            transmitter. Blossom Payroll does not hold customer payroll funds and does not itself transmit or remit wages
+            or taxes. Calculations, reports, and reminders are tools. The employer must review them and decide what to
+            file, pay, and keep.
+          </p>
+
+          <h2 className="font-display text-2xl text-pine-deep">Not legal, tax, or accounting advice</h2>
+          <p>
+            Blossom Payroll provides software calculations, pay stubs, exports, and worksheets. Nothing in the service is
+            legal, tax, HR, or accounting advice, and nothing in it is a covered opinion or tax advice under IRS Circular
+            230. Employers remain legally responsible for verifying tax rates, federal, state, and local withholdings,
+            timely tax deposits, and statutory filings unless and until an authorized embedded payroll and tax-filing
+            partner (Check) is connected and active for their account. Employers should consult a qualified CPA, enrolled
+            agent, or attorney for advice about their situation.
+          </p>
+
+          <h2 className="font-display text-2xl text-pine-deep">Automated direct deposit and tax filing through Check</h2>
+          <p>
+            Blossom Payroll has built an integration with Check, an embedded payroll provider, for automated ACH direct
+            deposit and automated federal and state payroll tax filings. <strong>This integration is not live yet.</strong>{" "}
+            It can be used only after Check approves Blossom Payroll for production and the employer&apos;s company
+            completes Check onboarding, including business verification (KYB), EIN verification, bank account verification,
+            and the employer&apos;s authorization for NACHA ACH debits and tax filing. Until the Payroll page shows that the
+            employer&apos;s company is connected and approved in Check production, the employer pays employees and files and
+            pays payroll taxes itself or through its CPA, using Blossom reports, worksheets, and bank ACH files.
+          </p>
+          <p>
+            When Check is active for an employer&apos;s account, Check processes the ACH debits, direct deposits, and tax
+            filings and payments under Check&apos;s own terms and agreements with that employer. The employer remains
+            responsible for the accuracy of the information it provides, for funding payroll, and for any obligation that
+            Check&apos;s terms leave with the employer.
           </p>
 
           <h2 className="font-display text-2xl text-pine-deep">Payroll liability and compliance allocation</h2>
@@ -52,19 +83,36 @@ export default function TermsPage() {
               Federal FLSA and state and local minimum wage, overtime, meal and rest break, and sick-leave compliance.
             </li>
             <li>
-              Physical inspection and retention of official USCIS Form I-9 identity and work-authorization documents.
+              Physical inspection and retention of official USCIS Form I-9 identity and work-authorization documents, and
+              state new-hire reporting.
+            </li>
+            <li>
+              Final paycheck timing. For example, under the Texas Payday Law an employee who is discharged must be paid in
+              full within 6 calendar days of discharge, while an employee who quits is paid by the next regular payday.
+              Other states set different deadlines.
             </li>
             <li>Accuracy of employee Form W-4 elections and wage rates entered into the software.</li>
             <li>
               Filing and remitting all federal, state, and local payroll taxes, including Forms 941, 940, W-2, and W-3,
               and state unemployment and withholding filings.
             </li>
-            <li>Timely disbursement of employee wages, including submitting NACHA ACH files through the employer&apos;s own bank.</li>
+            <li>Timely disbursement of employee wages, including submitting NACHA ACH files through the employer&apos;s own bank, unless Check
+              direct deposit is connected and active for the employer&apos;s account.</li>
             <li>Verifying payroll calculations before paying employees.</li>
           </ul>
           <p>
             Blossom Payroll is not liable for misclassification, unpaid wages, missed tax deposits, tax penalties, I-9
             fines, or wage-and-hour claims arising from the employer&apos;s decisions or records.
+          </p>
+
+          <h2 className="font-display text-2xl text-pine-deep">ACH, NACHA, and money movement</h2>
+          <p>
+            Blossom Payroll is not a bank, money services business, or money transmitter, and it does not hold, pool, or
+            custody customer payroll funds. Blossom Payroll can generate a standard NACHA ACH file that the employer
+            downloads and submits through the employer&apos;s own bank, which processes it under the employer&apos;s
+            agreement with that bank and the NACHA Operating Rules. Any future automated ACH direct deposit or tax payment
+            is processed by Check, not by Blossom Payroll, and only after the verification and authorization described
+            above.
           </p>
 
           <h2 className="font-display text-2xl text-pine-deep">Blossom POS merchant of record addendum</h2>

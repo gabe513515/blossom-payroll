@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { CapabilitiesDisclosure } from "@/components/CapabilitiesDisclosure";
 import { CompareDesk } from "@/components/CompareDesk";
 import { LeadForm } from "@/components/LeadForm";
 import { PublicFooter } from "@/components/PublicFooter";
@@ -74,13 +75,15 @@ export default function ComparePage() {
           <article className="rounded-3xl border border-line bg-white p-5">
             <h2 className="font-display text-2xl text-pine-deep">Where we stay upfront with you</h2>
             <ul className="mt-3 grid gap-2 text-sm leading-6 text-muted">
-              <li>Blossom Payroll calculates federal, state, Social Security, and Medicare withholding estimates and produces CPA-ready reports, while your business or your CPA files and pays payroll taxes.</li>
+              <li>Blossom Payroll calculates federal, state, Social Security, and Medicare withholding estimates and produces CPA-ready reports, while your business or your CPA files and pays payroll taxes. Automated direct deposit and automated tax filing through Check are not live yet.</li>
               <li>If you need a provider that automatically submits IRS 941/940 filings and debits tax payments for you today, a full-service tax-filing provider like ADP or Gusto may fit that specific requirement better.</li>
               <li>Card payments inside Blossom POS require Stripe setup for your business.</li>
             </ul>
           </article>
         </div>
       </section>
+
+      <CapabilitiesDisclosure id="compare-what-works-today" />
 
       <section id="walkthrough" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">Questions about switching from your current provider?</h2>

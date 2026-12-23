@@ -2,6 +2,7 @@ import { sql } from "./db";
 import { brandedEmailHtml, escapeHtml } from "./email-template";
 import { sendMail, type MailResult } from "./mail";
 import { planByTier, type Plan } from "./plans";
+import { WELCOME_EMAIL_NOTICE } from "./legal-disclosures";
 import { SITE_URL } from "./site";
 
 export const SUPPORT_PHONE = "432-994-5563";
@@ -68,6 +69,7 @@ export function buildWelcomeEmail(input: WelcomeEmailInput): WelcomeEmailContent
   const benefitsLead = "Here is what comes with your " + input.plan.name + " plan:";
   const upgrade =
     "You can upgrade your plan at absolutely any time right from your Billing page, with no hassle and no need to start over.";
+  const compliance = WELCOME_EMAIL_NOTICE;
   const closing =
     "Thanks for trusting us with your business. If you ever need anything, just reply to this email or call us directly at " +
     SUPPORT_PHONE +
@@ -83,6 +85,8 @@ export function buildWelcomeEmail(input: WelcomeEmailInput): WelcomeEmailContent
     "",
     upgrade,
     "Billing page: " + billingUrl,
+    "",
+    compliance,
     "",
     closing,
     "",
@@ -100,6 +104,7 @@ export function buildWelcomeEmail(input: WelcomeEmailInput): WelcomeEmailContent
       benefits.map((benefit) => '<li style="margin:0 0 6px;">' + escapeHtml(benefit) + "</li>").join("") +
       "</ul>",
     "<p " + p + ">" + escapeHtml(upgrade) + ' <a href="' + escapeHtml(billingUrl) + '" style="color:#0d3f8f;">Open your Billing page</a>.</p>',
+    "<p " + p + ">" + escapeHtml(compliance) + "</p>",
     "<p " + p + ">" + escapeHtml(closing) + "</p>",
     '<p style="margin:0;font-size:16px;line-height:1.7;">Gabriel Espinoza<br />Blossom Payroll<br />' + SUPPORT_PHONE + "</p>",
   ].join("");

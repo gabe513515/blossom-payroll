@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { api, money } from "@/lib/api";
 import { businessToday } from "@/lib/dates";
+import { TEXAS_FINAL_PAY_NOTICE } from "@/lib/legal-disclosures";
 import { payFrequencyLabel } from "@/lib/pay-schedule";
 import type { AccessLevel, Department, Employee, EmployeeStatus, JobRole, PayFrequency, TerminationType, WorkerType } from "@/lib/types";
 import { canManageHiring, canRunPayroll, useAccess } from "@/components/AccessProvider";
@@ -760,6 +761,9 @@ function DirectoryDesk() {
               void submitTermination();
             }}
           >
+            <p className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-ink" role="note">
+              <strong>Final paycheck timing:</strong> {TEXAS_FINAL_PAY_NOTICE}
+            </p>
             <p className="text-sm leading-6 text-muted">
               Terminated employees cannot clock in or be assigned to new shifts. Any future shifts after the termination date are removed. All historical pay stubs, W-2 wage summaries, and audit records stay preserved.
             </p>

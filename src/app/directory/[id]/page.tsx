@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, hoursLabel, money } from "@/lib/api";
 import { formatRange } from "@/lib/dates";
+import { TEXAS_FINAL_PAY_NOTICE } from "@/lib/legal-disclosures";
 import { payFrequencyLabel } from "@/lib/pay-schedule";
 import type { Employee, OnboardingTask } from "@/lib/types";
 import { canManageHiring, useAccess } from "@/components/AccessProvider";
@@ -123,6 +124,9 @@ export default function EmployeeRecordPage() {
                       ? "Included in the next payroll run for final pay. Historical pay stubs and year-end records stay preserved."
                       : "Excluded from regular payroll runs, clock-in, and new shifts. All historical pay stubs and tax summaries stay preserved."}
                   </p>
+                  {data.employee.status === "terminated" && payroll ? (
+                    <p className="mt-2 text-xs leading-5 text-ink">{TEXAS_FINAL_PAY_NOTICE}</p>
+                  ) : null}
                 </div>
                 {payroll ? (
                   <Button

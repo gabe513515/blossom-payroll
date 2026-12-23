@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatPlanPrice, planEmployeeLimitLabel, PLANS } from "@/lib/plans";
 import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
+import { CapabilitiesDisclosure } from "@/components/CapabilitiesDisclosure";
 import { OpsBonusCallout } from "@/components/OpsBonusCallout";
 import { PublicFooter } from "@/components/PublicFooter";
 import { LeadForm } from "@/components/LeadForm";
@@ -270,6 +271,8 @@ export function LandingPage() {
           <LeadForm source="https://blossompayroll.com/" idPrefix="home-lead" />
         </div>
       </section>
+
+      <CapabilitiesDisclosure />
 
       <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">FAQ</h2>

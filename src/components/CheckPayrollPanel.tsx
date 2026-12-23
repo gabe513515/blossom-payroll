@@ -5,6 +5,7 @@ import { ExternalLink, RefreshCw, Send } from "lucide-react";
 import { api, money } from "@/lib/api";
 import { formatRange } from "@/lib/dates";
 import { Badge, Button } from "@/components/ui";
+import { PAYROLL_RUN_NOTICE } from "@/lib/legal-disclosures";
 
 export type CheckStatusResponse = {
   configured: boolean;
@@ -160,9 +161,18 @@ export function CheckPayrollPanel({ currentRunId }: { currentRunId: number | nul
       {!status ? (
         <p className="mt-3 text-sm text-muted">Checking direct deposit readiness…</p>
       ) : !status.configured ? (
-        <p className="mt-3 rounded-2xl bg-paper px-3 py-2 text-sm text-muted">{status.setupNote}</p>
+        <p className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-ink" role="note">
+            <strong>Employer reminder:</strong> {status.setupNote || PAYROLL_RUN_NOTICE}
+          </p>
       ) : (
         <>
+          {status.environment !== "production" ||
+          !status.linked ||
+          status.company.onboardingStatus !== "completed" ? (
+            <p className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-ink" role="note">
+              <strong>Employer reminder:</strong> {PAYROLL_RUN_NOTICE}
+            </p>
+          ) : null}
           <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
             <div className="rounded-2xl bg-paper px-3 py-2">
               <dt className="text-xs text-muted">Check onboarding</dt>
