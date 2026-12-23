@@ -44,6 +44,7 @@ const PUBLIC_PREFIXES = [
   "/api/apply",
   "/api/payroll/auto-run",
   "/api/billing/webhook",
+  "/api/payroll/check/webhook",
   "/api/health",
   "/api/feedback",
   "/api/leads",
@@ -79,6 +80,7 @@ function originAllowed(request: NextRequest): boolean {
   if (!request.nextUrl.pathname.startsWith("/api/")) return true;
   if (
     request.nextUrl.pathname === "/api/billing/webhook" ||
+    request.nextUrl.pathname === "/api/payroll/check/webhook" ||
     request.nextUrl.pathname === "/api/health" ||
     request.nextUrl.pathname === "/api/payroll/auto-run"
   ) {
