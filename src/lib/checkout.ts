@@ -16,8 +16,9 @@ import {
 } from "./billing-interval";
 import { planByTier, type Plan } from "./plans";
 import { POS_ADDON_NAME, savePosSubscription, unlockPosAddon } from "./pos-billing";
-import { lookupPromoCode } from "./promo";
+import { isComplimentaryPromo, lookupPromoCode } from "./promo";
 import { HttpError } from "./validate";
+import { sendWelcomeEmailOnce } from "./welcome-email";
 
 /** Stripe SaaS tax code for business use. Required when Managed Payments is on. */
 export const SAAS_BUSINESS_TAX_CODE = "txcd_10103001";
@@ -36,6 +37,8 @@ export type CheckoutSessionInput = {
   uiMode: CheckoutUiMode;
   interval?: BillingInterval;
   includePos?: boolean;
+  /** Hide Stripe's own promotion code box (used for annual Checkout while a monthly-only code is active). */
+  blockPromotionCodeEntry?: boolean;
 };
 
 export function checkoutIntegrationIdentifier(): string {
@@ -125,7 +128,12 @@ export function checkoutSessionCreateParams(
     subscription_data: {
       metadata,
     },
-    ...(input.coupon ? { discounts: [{ coupon: input.coupon }] } : { allow_promotion_codes: true }),
+    ...(input.coupon
+      ? { discounts: [{ coupon: input.coupon }] }
+      : // Annual Checkout hides Stripe's promotion code box while a monthly-only code (FIRSTMONTH)
+        // is active, so it cannot be typed there to make a full year free. Codes entered on the
+        // Billing page are still checked and attached by our server.
+        { allow_promotion_codes: !(interval === "year" && input.blockPromotionCodeEntry) }),
   };
 }
 
@@ -231,7 +239,7 @@ export async function unlockComplimentaryCheckoutPromo(input: {
   if (!code) return null;
   try {
     const promo = await lookupPromoCode(code);
-    if (!promo || promo.percentOff < 100) return promo?.code ?? code;
+    if (!promo || !isComplimentaryPromo(promo)) return promo?.code ?? code;
     const planTier =
       input.session.metadata?.planTier && planByTier(input.session.metadata.planTier)
         ? input.session.metadata.planTier
@@ -320,6 +328,9 @@ export async function fulfillPaidCheckoutSession(input: {
         companyId: input.companyId,
       });
       const unlocked = await companyHasPaidAccess(input.companyId);
+      if (unlocked && session.metadata?.addon !== "pos") {
+        await sendWelcomeEmailOnce(input.companyId);
+      }
       if (unlocked || attempt === 3) {
         return {
           paid: unlocked,
@@ -341,6 +352,9 @@ export async function fulfillPaidCheckoutSession(input: {
         companyId: input.companyId,
       });
       const unlocked = await companyHasPaidAccess(input.companyId);
+      if (unlocked && session.metadata?.addon !== "pos") {
+        await sendWelcomeEmailOnce(input.companyId);
+      }
       if (unlocked) {
         return {
           paid: true,

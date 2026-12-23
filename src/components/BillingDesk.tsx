@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, money } from "@/lib/api";
 import { parseBillingInterval, type BillingInterval } from "@/lib/billing-interval";
+import { FIRST_MONTH_ANNUAL_MESSAGE, FIRST_MONTH_PROMO_CODE } from "@/lib/promo-rules";
 import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
 import { Badge, Button, ErrorBanner, PageHeader } from "@/components/ui";
 
@@ -139,6 +140,20 @@ export function BillingDesk() {
     return (appliedPromo?.promoCode || promoCode).trim();
   }
 
+  /** FIRSTMONTH only works on monthly billing, so block it in the UI before calling the server. */
+  function monthlyOnlyPromoBlocked(intervalValue: BillingInterval) {
+    return checkoutPromoCode().toUpperCase() === FIRST_MONTH_PROMO_CODE && intervalValue === "year";
+  }
+
+  function changeInterval(next: BillingInterval) {
+    setInterval(next);
+    if (monthlyOnlyPromoBlocked(next)) {
+      setPromoError(FIRST_MONTH_ANNUAL_MESSAGE);
+    } else if (promoError === FIRST_MONTH_ANNUAL_MESSAGE) {
+      setPromoError("");
+    }
+  }
+
   async function load() {
     try {
       const result = await api<BillingState>("/api/billing");
@@ -229,6 +244,10 @@ export function BillingDesk() {
   }
 
   async function startCheckout(planTier: Plan["tier"], uiMode?: "embedded" | "hosted") {
+    if (monthlyOnlyPromoBlocked(interval)) {
+      setPromoError(FIRST_MONTH_ANNUAL_MESSAGE);
+      return;
+    }
     setBusy(planTier);
     setError("");
     setHostedFallbackPlan("");
@@ -278,6 +297,10 @@ export function BillingDesk() {
   }
 
   async function startPosAddon() {
+    if (monthlyOnlyPromoBlocked(interval)) {
+      setPromoError(FIRST_MONTH_ANNUAL_MESSAGE);
+      return;
+    }
     setBusy("pos");
     setError("");
     try {
@@ -311,7 +334,7 @@ export function BillingDesk() {
     try {
       const result = await api<ApplyPromoResult>("/api/billing/apply-promo", {
         method: "POST",
-        body: JSON.stringify({ promoCode: code }),
+        body: JSON.stringify({ promoCode: code, interval }),
       });
       if (result.unlocked) {
         embeddedCheckout.current?.destroy?.();
@@ -511,7 +534,7 @@ export function BillingDesk() {
         </section>
       ) : null}
       <div className="mb-5">
-        <BillingIntervalToggle value={interval} onChange={setInterval} id="billing-interval" />
+        <BillingIntervalToggle value={interval} onChange={changeInterval} id="billing-interval" />
       </div>
       {billing && !billing.subscription.paidAccess && !billing.posAddon?.active ? (
         <section id="pos-bundle" className="mb-5 scroll-mt-28 rounded-3xl border-2 border-pine bg-white p-4 sm:p-5">

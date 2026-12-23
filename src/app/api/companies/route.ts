@@ -1,5 +1,5 @@
 import { discardUnconfirmedPasswordAccounts } from "@/lib/accounts";
-import { accessDenied, requireViewer, viewerJson } from "@/lib/access";
+import { accessDenied, emailBelongsToEmployee, requireViewer, viewerJson } from "@/lib/access";
 import { createCompany } from "@/lib/companies";
 import { sql } from "@/lib/db";
 import { parseIndustry } from "@/lib/industries";
@@ -41,6 +41,11 @@ export async function POST(request: Request) {
     }
 
     if (viewer.companyId != null) return accessDenied("This sign-in already belongs to a company.");
+    if (await emailBelongsToEmployee(viewer.email)) {
+      return accessDenied(
+        "This email is already on an employer's team. Sign in with it to open your employee dashboard instead of creating a new company.",
+      );
+    }
     const company = await createCompany(name, viewer.sub, viewer.email, "self", industry, schedule, worksite);
     return viewerJson({ company }, 201);
   } catch (error) {

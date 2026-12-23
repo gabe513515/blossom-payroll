@@ -26,9 +26,18 @@ function blankRows(count: number, cols: number): string[][] {
   return Array.from({ length: count }, () => Array.from({ length: cols }, () => ""));
 }
 
-export function TemplateSheet({ slug }: { slug: OpsTemplateSlug }) {
+export function TemplateSheet({
+  slug,
+  preview = false,
+  companyName: companyNameOverride,
+}: {
+  slug: OpsTemplateSlug;
+  /** Public preview: show the sheet itself, with sign-up buttons instead of company-only tools. */
+  preview?: boolean;
+  companyName?: string;
+}) {
   const access = useAccess();
-  const companyName = access.companyName || "Your company";
+  const companyName = companyNameOverride || (preview ? "Your company" : access.companyName || "Your company");
   const template = opsTemplateBySlug(slug);
   const [opening, setOpening] = useState(DEFAULT_OPENING_TASKS);
   const [closing, setClosing] = useState(DEFAULT_CLOSING_TASKS);
@@ -70,6 +79,17 @@ export function TemplateSheet({ slug }: { slug: OpsTemplateSlug }) {
 
   return (
     <div className="ops-template-page">
+      {preview ? (
+        <div className="print-hidden mb-4 flex flex-wrap items-center gap-2">
+          <Link href="/templates" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+            All templates
+          </Link>
+          <Button onClick={() => window.print()}>Print this preview</Button>
+          <Link href="/signup" className="inline-flex min-h-11 items-center rounded-full bg-pine px-4 text-sm font-semibold text-white">
+            Start a plan to get the full library
+          </Link>
+        </div>
+      ) : (
       <div className="print-hidden mb-4 flex flex-wrap items-center gap-2">
         <Link href="/templates" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
           All templates
@@ -79,6 +99,7 @@ export function TemplateSheet({ slug }: { slug: OpsTemplateSlug }) {
           Download CSV
         </Button>
       </div>
+      )}
 
       <article className="ops-template-sheet rounded-3xl border border-line bg-white p-4 sm:p-6">
         <header className="ops-template-header mb-4 border-b border-line pb-3">
@@ -112,7 +133,7 @@ export function TemplateSheet({ slug }: { slug: OpsTemplateSlug }) {
         {slug === "inventory" ? <InventorySheet /> : null}
       </article>
 
-      {slug === "maintenance" ? <MaintenanceTracker companyName={companyName} /> : null}
+      {slug === "maintenance" && !preview ? <MaintenanceTracker companyName={companyName} /> : null}
     </div>
   );
 }

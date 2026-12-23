@@ -28,7 +28,14 @@ import {
   unlockPosAddon,
 } from "@/lib/pos-billing";
 import { parseBillingInterval } from "@/lib/billing-interval";
-import { lookupPromoCode } from "@/lib/promo";
+import {
+  FIRST_MONTH_ANNUAL_MESSAGE,
+  hasMonthlyOnlyPromoCodes,
+  isComplimentaryPromo,
+  listActivePromoCodes,
+  lookupPromoCode,
+  promoBlockedForInterval,
+} from "@/lib/promo";
 import { accountKey, rateLimit } from "@/lib/rate-limit";
 import { appOrigin } from "@/lib/session";
 import { asRecord, HttpError } from "@/lib/validate";
@@ -95,8 +102,11 @@ export async function POST(request: Request) {
     }
 
     const promo = body.promoCode ? await lookupPromoCode(body.promoCode) : null;
-    if (company.billingExempt || (promo && promo.percentOff >= 100)) {
-      if (promo && promo.percentOff >= 100) {
+    if (promo && promoBlockedForInterval(promo, interval)) {
+      throw new HttpError(400, FIRST_MONTH_ANNUAL_MESSAGE);
+    }
+    if (company.billingExempt || (promo && isComplimentaryPromo(promo))) {
+      if (promo && isComplimentaryPromo(promo)) {
         const billing = await readCompanyBilling(owner.companyId);
         await complimentaryUnlockFromPromo({
           companyId: owner.companyId,
@@ -142,6 +152,7 @@ export async function POST(request: Request) {
           uiMode,
           coupon,
           interval,
+          blockPromotionCodeEntry: interval === "year" && hasMonthlyOnlyPromoCodes(await listActivePromoCodes()),
         }),
       );
       if (uiMode === "embedded") {

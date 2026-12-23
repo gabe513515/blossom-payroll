@@ -500,6 +500,12 @@ export default function OnboardingPage() {
               <p className="mt-2 text-sm leading-6 text-muted">
                 Your offer, login, onboarding details, Form W-4, and Form I-9 Section 1 are on file. {state.companyName} will review them and complete Form I-9 Section 2. You can sign in anytime at /signin with {state.email}.
               </p>
+              <Link
+                href="/"
+                className="mt-4 inline-flex min-h-11 items-center rounded-full bg-pine px-5 text-sm font-semibold text-white"
+              >
+                Open my employee dashboard
+              </Link>
             </section>
           ) : null}
         </div>

@@ -379,6 +379,8 @@ export async function complimentaryUnlockFromPromo(input: {
   });
   const { unlockPosAddon } = await import("./pos-billing");
   await unlockPosAddon(input.companyId, input.promo.note || "Complimentary POS access");
+  const { sendWelcomeEmailOnce } = await import("./welcome-email");
+  await sendWelcomeEmailOnce(input.companyId);
 }
 
 export async function ensureLaunchCoupon(stripe: Stripe): Promise<string | null> {

@@ -19,6 +19,7 @@ import { companyIdForPosSubscription, savePosSubscription, unlockPosAddon } from
 import { companyIdForConnectAccount, saveConnectFlags } from "@/lib/pos-connect";
 import { completePendingCardSale, getPosSaleByCheckoutSession } from "@/lib/pos";
 import { readPosCompany } from "@/lib/pos-billing";
+import { sendWelcomeEmailOnce } from "@/lib/welcome-email";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -154,6 +155,9 @@ export async function POST(request: Request) {
             }
           }
           if (resolvedCompany) {
+            if (session.metadata?.addon !== "pos") {
+              await sendWelcomeEmailOnce(resolvedCompany);
+            }
             await unlockComplimentaryCheckoutPromo({
               stripe,
               session,

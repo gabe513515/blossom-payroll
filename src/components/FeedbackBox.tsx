@@ -2,7 +2,14 @@
 
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MessageSquareHeart, Star, X } from "lucide-react";
+import { GripVertical, MessageSquareHeart, Star, X } from "lucide-react";
+import {
+  FEEDBACK_POSITION_KEY,
+  clampFeedbackPosition,
+  movedBeyondThreshold,
+  parseStoredFeedbackPosition,
+  type FeedbackPosition,
+} from "@/lib/feedback-position";
 
 export const OPEN_FEEDBACK_EVENT = "blossom:open-feedback";
 
@@ -44,6 +51,102 @@ export function FeedbackBox() {
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
   const messageRef = useRef<HTMLTextAreaElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const [position, setPosition] = useState<FeedbackPosition | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const dragRef = useRef<{
+    pointerId: number;
+    startPointer: FeedbackPosition;
+    startPosition: FeedbackPosition;
+    moved: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  const clampToViewport = useCallback((next: FeedbackPosition): FeedbackPosition => {
+    const rect = launcherRef.current?.getBoundingClientRect();
+    return clampFeedbackPosition(
+      next,
+      { width: window.innerWidth, height: window.innerHeight },
+      { width: rect?.width ?? 140, height: rect?.height ?? 48 },
+    );
+  }, []);
+
+  // Restore the spot the user last dragged the button to.
+  useEffect(() => {
+    if (open) return;
+    let stored: FeedbackPosition | null = null;
+    try {
+      stored = parseStoredFeedbackPosition(window.localStorage.getItem(FEEDBACK_POSITION_KEY));
+    } catch {
+      stored = null;
+    }
+    if (stored) setPosition(clampToViewport(stored));
+  }, [open, clampToViewport]);
+
+  // Keep it on screen when the window is resized or the phone is rotated.
+  useEffect(() => {
+    const onResize = () => setPosition((current) => (current ? clampToViewport(current) : current));
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
+    return () => {
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
+    };
+  }, [clampToViewport]);
+
+  function onLauncherPointerDown(event: React.PointerEvent<HTMLButtonElement>) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startPointer: { x: event.clientX, y: event.clientY },
+      startPosition: { x: rect.left, y: rect.top },
+      moved: false,
+    };
+    suppressClickRef.current = false;
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function onLauncherPointerMove(event: React.PointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const current = { x: event.clientX, y: event.clientY };
+    if (!drag.moved && !movedBeyondThreshold(drag.startPointer, current)) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      setDragging(true);
+    }
+    event.preventDefault();
+    setPosition(
+      clampToViewport({
+        x: drag.startPosition.x + (current.x - drag.startPointer.x),
+        y: drag.startPosition.y + (current.y - drag.startPointer.y),
+      }),
+    );
+  }
+
+  function finishLauncherDrag(event: React.PointerEvent<HTMLButtonElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    if (!drag.moved) return;
+    suppressClickRef.current = true;
+    setDragging(false);
+    const rect = launcherRef.current?.getBoundingClientRect();
+    if (rect) {
+      const saved = clampToViewport({ x: rect.left, y: rect.top });
+      setPosition(saved);
+      try {
+        window.localStorage.setItem(FEEDBACK_POSITION_KEY, JSON.stringify(saved));
+      } catch {
+        /* ignore */
+      }
+    }
+  }
 
   const signedIn = Boolean(me && !me.signedOut && me.email);
   const appChrome = signedIn && !pathname.startsWith("/onboarding/");
@@ -126,14 +229,34 @@ export function FeedbackBox() {
     <>
       {!open ? (
         <button
+          ref={launcherRef}
           type="button"
           onClick={() => {
+            if (suppressClickRef.current) {
+              suppressClickRef.current = false;
+              return;
+            }
             setSent(false);
             setOpen(true);
           }}
-          aria-label="Open the review and suggestion box"
-          className={"print-hidden fixed right-3 z-40 inline-flex min-h-12 items-center gap-2 rounded-full bg-pine px-4 text-sm font-semibold text-white shadow-lg transition hover:bg-pine-deep sm:right-5 " + launcherPosition}
+          onPointerDown={onLauncherPointerDown}
+          onPointerMove={onLauncherPointerMove}
+          onPointerUp={finishLauncherDrag}
+          onPointerCancel={finishLauncherDrag}
+          aria-label="Open the review and suggestion box. Drag to move this button."
+          title="Tap to send feedback. Drag to move this button."
+          style={
+            position
+              ? { left: position.x, top: position.y, right: "auto", bottom: "auto", touchAction: "none" }
+              : { touchAction: "none" }
+          }
+          className={
+            "print-hidden fixed z-40 inline-flex min-h-12 select-none items-center gap-1.5 rounded-full bg-pine py-0 pl-2.5 pr-4 text-sm font-semibold text-white shadow-lg hover:bg-pine-deep " +
+            (dragging ? "cursor-grabbing opacity-90 " : "cursor-grab ") +
+            (position ? "" : "right-3 sm:right-5 " + launcherPosition)
+          }
         >
+          <GripVertical size={16} aria-hidden="true" className="opacity-70" />
           <MessageSquareHeart size={18} aria-hidden="true" />
           <span>Feedback</span>
         </button>
