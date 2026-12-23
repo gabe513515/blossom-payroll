@@ -17,7 +17,7 @@ import {
 } from "@/lib/checkout";
 import { companyIdForPosSubscription, savePosSubscription, unlockPosAddon } from "@/lib/pos-billing";
 import { companyIdForConnectAccount, saveConnectFlags } from "@/lib/pos-connect";
-import { completePendingCardSale, getPosSaleByCheckoutSession } from "@/lib/pos";
+import { completePendingCardSale, getPosSaleByCheckoutSession, getPosSaleByPaymentIntent } from "@/lib/pos";
 import { readPosCompany } from "@/lib/pos-billing";
 import { sendWelcomeEmailOnce } from "@/lib/welcome-email";
 
@@ -175,6 +175,24 @@ export async function POST(request: Request) {
                 paymentStatus: session.payment_status,
               });
             }
+          }
+        }
+      }
+    }
+
+    if (event.type === "payment_intent.succeeded") {
+      const intent = event.data.object as Stripe.PaymentIntent;
+      if (intent.metadata?.kind === "pos_terminal_sale") {
+        const companyId = Number(intent.metadata.companyId);
+        if (Number.isInteger(companyId) && companyId > 0) {
+          const sale = await getPosSaleByPaymentIntent(companyId, intent.id);
+          if (sale) {
+            await completePendingCardSale({
+              companyId,
+              saleId: sale.id,
+              paymentIntentId: intent.id,
+              checkoutSessionId: null,
+            });
           }
         }
       }

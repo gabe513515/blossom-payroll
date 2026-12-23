@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bar,
   BarChart,
@@ -14,13 +14,16 @@ import {
 } from "recharts";
 import { api, money } from "@/lib/api";
 import { computeSaleMath, marginPercent, stockTone } from "@/lib/pos-math";
+import { findItemByBarcodeSku } from "@/lib/pos-barcode";
+import { printPosReceipt, supportsDirectEscPos, triggerCashDrawerKick } from "@/lib/pos-escpos";
+import type { ReceiptPaperWidth } from "@/lib/pos-receipt";
 import { useAccess } from "@/components/AccessProvider";
 import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
 import { PosBinCharts } from "@/components/PosBinCharts";
 import type { BillingInterval } from "@/lib/billing-interval";
 import { Badge, Button, ErrorBanner, Field, Modal, PageHeader, inputClass } from "@/components/ui";
 
-type Tab = "register" | "pnl" | "restock" | "bins";
+type Tab = "register" | "pnl" | "restock" | "bins" | "hardware";
 
 type PosItem = {
   id: number;
@@ -50,7 +53,7 @@ type PosSale = {
   totalCents: number;
   customerEmail: string;
   createdAt: string;
-  items: Array<{ itemName: string; qty: number; lineTotalCents: number }>;
+  items: Array<{ itemName: string; sku?: string; qty: number; unitPriceCents?: number; lineTotalCents: number }>;
 };
 
 type Status = {
@@ -66,6 +69,32 @@ type Status = {
     payoutsEnabled: boolean;
     setupMessage: string;
   };
+  hardware: {
+    stripeTerminalLocationId: string | null;
+    stripeTerminalReaderId: string | null;
+    stripeTerminalReaderLabel: string | null;
+    receiptPaperWidth: ReceiptPaperWidth;
+    autoOpenCashDrawer: boolean;
+  };
+};
+
+type TerminalReader = {
+  id: string;
+  label: string;
+  deviceType: string;
+  status: string;
+  location: string | null;
+  ipAddress: string | null;
+  serialNumber: string | null;
+};
+
+type PendingTerminalPayment = {
+  saleId: number;
+  receiptNumber: string;
+  totalCents: number;
+  paymentIntentId: string;
+  readerId: string | null;
+  status: string;
 };
 
 type PnlResponse = {
@@ -142,6 +171,15 @@ export function PosDesk() {
   const [taxPercent, setTaxPercent] = useState("8.25");
   const [editing, setEditing] = useState<Partial<PosItem> | null>(null);
   const [cashiers, setCashiers] = useState<Array<{ id: number; name: string; cashier: boolean; role: string }>>([]);
+  const [barcodeInput, setBarcodeInput] = useState("");
+  const [scanToast, setScanToast] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const barcodeInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingTerminal, setPendingTerminal] = useState<PendingTerminalPayment | null>(null);
+  const [readers, setReaders] = useState<TerminalReader[]>([]);
+  const [readerRegCode, setReaderRegCode] = useState("");
+  const [readerLabel, setReaderLabel] = useState("Countertop Reader");
+  const [paperWidth, setPaperWidth] = useState<ReceiptPaperWidth>("80mm");
+  const [autoOpenDrawer, setAutoOpenDrawer] = useState(false);
 
   const categories = useMemo(() => ["All", ...new Set(items.map((item) => item.category))], [items]);
   const visibleItems = items.filter((item) => {
@@ -177,6 +215,10 @@ export function PosDesk() {
     const result = await api<Status>("/api/pos/status");
     setStatus(result);
     setTaxPercent((result.taxRateBps / 100).toFixed(2));
+    if (result.hardware) {
+      setPaperWidth(result.hardware.receiptPaperWidth);
+      setAutoOpenDrawer(result.hardware.autoOpenCashDrawer);
+    }
     return result;
   }
 
@@ -191,6 +233,21 @@ export function PosDesk() {
 
   async function loadPnl(period = pnlPeriod) {
     setPnl(await api<PnlResponse>(`/api/pos/pnl?period=${period}`));
+  }
+
+  async function loadHardware() {
+    try {
+      const data = await api<{
+        connectReady: boolean;
+        hardware: Status["hardware"];
+        readers: TerminalReader[];
+      }>("/api/pos/terminal/readers");
+      setReaders(data.readers);
+      setPaperWidth(data.hardware.receiptPaperWidth);
+      setAutoOpenDrawer(data.hardware.autoOpenCashDrawer);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load hardware settings.");
+    }
   }
 
   async function loadRestock() {
@@ -243,11 +300,27 @@ export function PosDesk() {
   }, []);
 
   useEffect(() => {
-    if (!status?.posAccess || !status.termsAccepted || !status.canManage) return;
+    if (!status?.posAccess || !status.termsAccepted) return;
+    if (tab === "hardware") void loadHardware();
+    if (!status.canManage) return;
     if (tab === "pnl") void loadPnl(pnlPeriod).catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load P&L."));
     if (tab === "restock") void loadRestock().catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load restock."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, pnlPeriod, status?.posAccess, status?.termsAccepted, status?.canManage]);
+
+  useEffect(() => {
+    if (!pendingTerminal) return;
+    let cancelled = false;
+    const timer = window.setInterval(() => {
+      if (cancelled) return;
+      void confirmTerminalPayment(pendingTerminal, true);
+    }, 2500);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingTerminal?.paymentIntentId]);
 
   function addToCart(item: PosItem) {
     if (item.stockQty <= 0) return;
@@ -332,6 +405,198 @@ export function PosDesk() {
       await loadRegister();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not record the cash sale.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  function handleBarcodeScan(event: React.FormEvent) {
+    event.preventDefault();
+    const code = barcodeInput.trim();
+    if (!code) return;
+    const matched = findItemByBarcodeSku(
+      items.map((item) => ({ ...item, archived: !item.active })),
+      code,
+    );
+    if (matched) {
+      addToCart(matched);
+      const nextQty = (cart.find((line) => line.item.id === matched.id)?.qty ?? 0) + 1;
+      setScanToast({ tone: "ok", text: `Added ${matched.name} (SKU ${matched.sku}) · qty ${nextQty}` });
+    } else {
+      setScanToast({ tone: "error", text: `No active item matches SKU "${code}".` });
+    }
+    setBarcodeInput("");
+    barcodeInputRef.current?.focus();
+  }
+
+  async function chargeTerminal() {
+    setBusy("terminal");
+    setError("");
+    setNotice("");
+    try {
+      const result = await api<{
+        sale: PosSale;
+        paymentIntentId: string;
+        readerId: string | null;
+        readerActionStatus: string | null;
+      }>("/api/pos/terminal/charge", {
+        method: "POST",
+        body: JSON.stringify({
+          lines: cart.map((line) => ({ itemId: line.item.id, qty: line.qty })),
+          discountPercent: discountMode === "percent" ? Number(discountValue) || 0 : 0,
+          discountCents: discountMode === "amount" ? Math.round((Number(discountValue) || 0) * 100) : 0,
+          tipCents,
+          customerEmail,
+        }),
+      });
+      setPendingTerminal({
+        saleId: result.sale.id,
+        receiptNumber: result.sale.receiptNumber,
+        totalCents: result.sale.totalCents,
+        paymentIntentId: result.paymentIntentId,
+        readerId: result.readerId,
+        status: result.readerActionStatus ?? "requires_payment_method",
+      });
+      setNotice(
+        result.readerId
+          ? "Sent to Stripe Terminal reader. Have the customer tap, insert, or swipe their card."
+          : "Terminal PaymentIntent created. Pair a reader in Hardware & Readers or confirm once paid.",
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not start the Terminal reader payment.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function confirmTerminalPayment(pending: PendingTerminalPayment, silent = false) {
+    if (!silent) setBusy("terminal-confirm");
+    try {
+      const result = await api<{ paid: boolean; status: string; sale: PosSale }>("/api/pos/terminal/complete", {
+        method: "POST",
+        body: JSON.stringify({
+          saleId: pending.saleId,
+          paymentIntentId: pending.paymentIntentId,
+        }),
+      });
+      if (result.paid) {
+        setPendingTerminal(null);
+        setReceipt(result.sale);
+        setCart([]);
+        setDiscountValue("0");
+        setTipCents(0);
+        setCartOpen(false);
+        setNotice(`Terminal payment succeeded for ${result.sale.receiptNumber}.`);
+        await loadRegister();
+      } else if (!silent) {
+        setPendingTerminal({ ...pending, status: result.status });
+        setNotice(`Waiting on reader (status: ${result.status}).`);
+      }
+    } catch (err) {
+      if (!silent) {
+        setError(err instanceof Error ? err.message : "Could not confirm Terminal payment.");
+      }
+    } finally {
+      if (!silent) setBusy("");
+    }
+  }
+
+  async function handlePrintThermal(sale: PosSale, preferDirectEscPos = false) {
+    const result = await printPosReceipt(
+      {
+        ...sale,
+        items: sale.items.map((item) => ({
+          itemName: item.itemName,
+          sku: item.sku,
+          qty: item.qty,
+          unitPriceCents: item.unitPriceCents ?? Math.round(item.lineTotalCents / Math.max(1, item.qty)),
+          lineTotalCents: item.lineTotalCents,
+        })),
+      },
+      {
+        companyName: access.companyName || "Blossom POS",
+        paperWidth,
+      },
+      {
+        openCashDrawer: sale.paymentMethod === "cash" && autoOpenDrawer,
+        preferDirectEscPos,
+      },
+    );
+    setNotice(result.message);
+  }
+
+  async function handleOpenCashDrawer() {
+    setError("");
+    const result = await triggerCashDrawerKick();
+    if (result.ok) {
+      setNotice(result.message);
+    } else {
+      setError(result.message);
+    }
+  }
+
+  async function registerReader(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy("register-reader");
+    setError("");
+    setNotice("");
+    try {
+      const result = await api<{ reader: TerminalReader; hardware: Status["hardware"] }>("/api/pos/terminal/readers", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "register",
+          registrationCode: readerRegCode,
+          label: readerLabel,
+        }),
+      });
+      setReaderRegCode("");
+      setNotice(`Paired Stripe Terminal reader "${result.reader.label}".`);
+      await Promise.all([loadStatus(), loadHardware()]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not register Stripe Terminal reader.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function selectReader(reader: TerminalReader | null) {
+    setBusy("select-reader");
+    setError("");
+    try {
+      await api("/api/pos/terminal/readers", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "select",
+          readerId: reader ? reader.id : null,
+          readerLabel: reader ? reader.label : null,
+          locationId: reader?.location ?? undefined,
+        }),
+      });
+      setNotice(reader ? `Active reader set to "${reader.label}".` : "Cleared active Terminal reader.");
+      await Promise.all([loadStatus(), loadHardware()]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update active reader.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function saveHardwarePrefs() {
+    setBusy("save-hardware");
+    setError("");
+    try {
+      await api("/api/pos/terminal/readers", {
+        method: "POST",
+        body: JSON.stringify({
+          action: "hardware",
+          receiptPaperWidth: paperWidth,
+          autoOpenCashDrawer: autoOpenDrawer,
+        }),
+      });
+      setNotice(`Saved receipt width (${paperWidth}) and cash drawer preference.`);
+      await loadStatus();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save hardware preferences.");
     } finally {
       setBusy("");
     }
@@ -468,9 +733,15 @@ export function PosDesk() {
         description="Ring sales, watch live margin, and order what will run out. Cash works immediately. Card charges go to this merchant’s Stripe account."
         actions={
           <div className="flex flex-wrap gap-2">
-            {(["register", "pnl", "restock", "bins"] as Tab[]).map((item) => {
+            {(["register", "pnl", "restock", "bins", "hardware"] as Tab[]).map((item) => {
               if ((item === "pnl" || item === "restock" || item === "bins") && !status.canManage) return null;
-              const labels = { register: "Register", pnl: "Profit & Loss", restock: "Daily Restock & Catalog", bins: "Bin Charts" };
+              const labels = {
+                register: "Register",
+                pnl: "Profit & Loss",
+                restock: "Daily Restock & Catalog",
+                bins: "Bin Charts",
+                hardware: "Hardware & Readers",
+              };
               return (
                 <Button key={item} variant={tab === item ? "primary" : "secondary"} onClick={() => setTab(item)}>
                   {labels[item]}
@@ -486,6 +757,50 @@ export function PosDesk() {
       {tab === "register" ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           <section>
+            <form onSubmit={handleBarcodeScan} className="mb-3 rounded-2xl border border-line bg-white p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  ref={barcodeInputRef}
+                  className={`${inputClass} flex-1 min-w-[200px]`}
+                  value={barcodeInput}
+                  onChange={(event) => setBarcodeInput(event.target.value)}
+                  placeholder="Quick-Scan Barcode or exact SKU + Enter"
+                  aria-label="Barcode or SKU quick-scan"
+                />
+                <Button type="submit" variant="secondary">Add SKU</Button>
+                <Button type="button" variant="secondary" onClick={() => void handleOpenCashDrawer()}>
+                  Open Cash Drawer
+                </Button>
+              </div>
+              {scanToast ? (
+                <p
+                  className={`mt-2 text-xs font-medium ${scanToast.tone === "ok" ? "text-pine-deep" : "text-copper"}`}
+                  role="status"
+                >
+                  {scanToast.text}
+                </p>
+              ) : null}
+            </form>
+            {pendingTerminal ? (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-pine bg-white p-3 text-sm">
+                <div>
+                  <p className="font-medium text-pine-deep">
+                    Terminal payment pending · {pendingTerminal.receiptNumber} · {cents(pendingTerminal.totalCents)}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {pendingTerminal.readerId
+                      ? `Waiting for tap/chip on reader (${pendingTerminal.status}). Auto-checking every 2.5s…`
+                      : `Status: ${pendingTerminal.status}`}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button onClick={() => void confirmTerminalPayment(pendingTerminal)} disabled={busy !== ""}>
+                    {busy === "terminal-confirm" ? "Checking…" : "Confirm Payment"}
+                  </Button>
+                  <Button variant="secondary" onClick={() => setPendingTerminal(null)}>Dismiss</Button>
+                </div>
+              </div>
+            ) : null}
             <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_auto]">
               <input
                 className={inputClass}
@@ -576,8 +891,10 @@ export function PosDesk() {
               onDiscountValue={setDiscountValue}
               onTip={setTipCents}
               onEmail={setCustomerEmail}
+              readerLabel={status.hardware?.stripeTerminalReaderLabel ?? null}
               onCash={() => void recordCash()}
               onCard={() => void chargeCard()}
+              onTerminal={() => void chargeTerminal()}
             />
           </aside>
         </div>
@@ -773,6 +1090,162 @@ export function PosDesk() {
         </div>
       ) : null}
 
+      {tab === "hardware" ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="rounded-3xl border border-line bg-white p-5">
+            <h2 className="font-display text-2xl text-pine-deep">Stripe Terminal Countertop Reader</h2>
+            <p className="mt-2 text-sm text-muted">
+              Pair an internet-connected Stripe Terminal reader (BBPOS WisePOS E or Stripe Reader S700) to take tap and chip
+              payments directly on your connected Stripe account. In Stripe test mode, enter{" "}
+              <code className="rounded bg-paper px-1.5 py-0.5 text-xs">simulated-wpe</code> as the registration code.
+            </p>
+            <div className="mt-3 rounded-2xl bg-paper p-3 text-sm">
+              <p className="font-medium text-pine-deep">
+                Active reader:{" "}
+                {status.hardware?.stripeTerminalReaderId
+                  ? `${status.hardware.stripeTerminalReaderLabel || "Countertop Reader"} (${status.hardware.stripeTerminalReaderId})`
+                  : "None paired yet"}
+              </p>
+              {status.hardware?.stripeTerminalLocationId ? (
+                <p className="mt-1 text-xs text-muted">Location ID: {status.hardware.stripeTerminalLocationId}</p>
+              ) : null}
+            </div>
+            {!status.connect.chargesEnabled ? (
+              <div className="mt-4 grid gap-2">
+                <p className="text-sm text-muted">{status.connect.setupMessage}</p>
+                {status.canManage ? (
+                  <div>
+                    <Button onClick={() => void connectStripe()} disabled={busy !== ""}>
+                      {status.connect.accountId ? "Continue Stripe Connect onboarding" : "Connect Stripe payouts"}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                {status.canManage ? (
+                  <form onSubmit={(event) => void registerReader(event)} className="mt-4 grid gap-3">
+                    <Field label="Reader registration code">
+                      <input
+                        className={inputClass}
+                        value={readerRegCode}
+                        onChange={(event) => setReaderRegCode(event.target.value)}
+                        placeholder="e.g. simulated-wpe or pairing code on reader screen"
+                      />
+                    </Field>
+                    <Field label="Reader label">
+                      <input
+                        className={inputClass}
+                        value={readerLabel}
+                        onChange={(event) => setReaderLabel(event.target.value)}
+                        placeholder="Front Counter Reader"
+                      />
+                    </Field>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="submit" disabled={busy !== "" || !readerRegCode.trim()}>
+                        {busy === "register-reader" ? "Registering…" : "Register & Pair Reader"}
+                      </Button>
+                      <Button type="button" variant="secondary" onClick={() => void loadHardware()}>
+                        Refresh Readers
+                      </Button>
+                    </div>
+                  </form>
+                ) : null}
+                {readers.length > 0 ? (
+                  <div className="mt-4">
+                    <h3 className="text-sm font-medium text-pine-deep">Registered readers on this Stripe account</h3>
+                    <ul className="mt-2 grid gap-2">
+                      {readers.map((reader) => {
+                        const selected = status.hardware?.stripeTerminalReaderId === reader.id;
+                        return (
+                          <li
+                            key={reader.id}
+                            className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-paper px-3 py-2 text-sm"
+                          >
+                            <div>
+                              <p className="font-medium">{reader.label}</p>
+                              <p className="text-xs text-muted">
+                                {reader.deviceType} · {reader.status}
+                                {reader.ipAddress ? ` · ${reader.ipAddress}` : ""}
+                              </p>
+                            </div>
+                            {status.canManage ? (
+                              <Button
+                                variant={selected ? "primary" : "secondary"}
+                                onClick={() => void selectReader(selected ? null : reader)}
+                                disabled={busy !== ""}
+                              >
+                                {selected ? "Active (Clear)" : "Use Reader"}
+                              </Button>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ) : null}
+              </>
+            )}
+          </section>
+
+          <section className="rounded-3xl border border-line bg-white p-5">
+            <h2 className="font-display text-2xl text-pine-deep">Thermal Receipts, Cash Drawer & Barcode Scanner</h2>
+            <p className="mt-2 text-sm text-muted">
+              Format receipts for 80mm or 58mm thermal printers, trigger standard ESC/POS cash-drawer kick pulses
+              (ESC p 0 25 250) via WebSerial/WebUSB, or fall back to the thermal browser print dialog on any OS.
+            </p>
+            <div className="mt-4 grid gap-3">
+              <div>
+                <p className="mb-2 text-sm font-medium text-pine-deep">Receipt paper width</p>
+                <div className="flex gap-2">
+                  {(["80mm", "58mm"] as ReceiptPaperWidth[]).map((width) => (
+                    <Button
+                      key={width}
+                      variant={paperWidth === width ? "primary" : "secondary"}
+                      onClick={() => setPaperWidth(width)}
+                      disabled={!status.canManage}
+                    >
+                      {width} thermal
+                    </Button>
+                  ))}
+                </div>
+              </div>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={autoOpenDrawer}
+                  onChange={(event) => setAutoOpenDrawer(event.target.checked)}
+                  disabled={!status.canManage}
+                />
+                Include cash-drawer kick pulse on direct ESC/POS cash receipts
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {status.canManage ? (
+                  <Button onClick={() => void saveHardwarePrefs()} disabled={busy !== ""}>
+                    {busy === "save-hardware" ? "Saving…" : "Save Hardware Settings"}
+                  </Button>
+                ) : null}
+                <Button variant="secondary" onClick={() => void handleOpenCashDrawer()}>
+                  Open Cash Drawer
+                </Button>
+              </div>
+              <p className="text-xs text-muted">
+                {supportsDirectEscPos()
+                  ? "Direct ESC/POS (WebSerial/WebUSB) is available in this browser."
+                  : "WebSerial/WebUSB is not available in this browser — Blossom POS will use the formatted 80mm/58mm thermal print window automatically."}
+              </p>
+            </div>
+            <div className="mt-5 rounded-2xl bg-paper p-3 text-sm">
+              <p className="font-medium text-pine-deep">USB Barcode Scanner</p>
+              <p className="mt-1 text-xs text-muted">
+                Any USB keyboard-wedge barcode scanner works out of the box: click the Quick-Scan box at the top of the
+                Register tab and scan an item’s SKU to add or increment it in the cart immediately.
+              </p>
+            </div>
+          </section>
+        </div>
+      ) : null}
+
       {receipt ? (
         <Modal title={`Receipt ${receipt.receiptNumber}`} onClose={() => setReceipt(null)}>
           <div id="pos-receipt" className="grid gap-2 text-sm">
@@ -790,7 +1263,17 @@ export function PosDesk() {
           <div className="mt-4 grid gap-2">
             <input className={inputClass} value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} placeholder="Customer email" />
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={() => window.print()}>Print</Button>
+              <Button variant="secondary" onClick={() => void handlePrintThermal(receipt, false)}>
+                Print Thermal Receipt ({paperWidth})
+              </Button>
+              {supportsDirectEscPos() ? (
+                <Button variant="secondary" onClick={() => void handlePrintThermal(receipt, true)}>
+                  Direct ESC/POS Print
+                </Button>
+              ) : null}
+              <Button variant="secondary" onClick={() => void handleOpenCashDrawer()}>
+                Open Cash Drawer
+              </Button>
               <Button onClick={() => void emailReceipt(receipt.id)}>Email Receipt</Button>
             </div>
           </div>
@@ -906,6 +1389,7 @@ function CartPanel({
   tipCents,
   customerEmail,
   chargesEnabled,
+  readerLabel,
   busy,
   onClose,
   onQty,
@@ -915,6 +1399,7 @@ function CartPanel({
   onEmail,
   onCash,
   onCard,
+  onTerminal,
 }: {
   cart: CartLine[];
   math: ReturnType<typeof computeSaleMath> | null;
@@ -923,6 +1408,7 @@ function CartPanel({
   tipCents: number;
   customerEmail: string;
   chargesEnabled: boolean;
+  readerLabel: string | null;
   busy: string;
   onClose: () => void;
   onQty: (itemId: number, delta: number) => void;
@@ -932,6 +1418,7 @@ function CartPanel({
   onEmail: (value: string) => void;
   onCash: () => void;
   onCard: () => void;
+  onTerminal: () => void;
 }) {
   return (
     <div>
@@ -977,8 +1464,17 @@ function CartPanel({
         </div>
       ) : null}
       <div className="mt-4 grid gap-2">
-        <Button onClick={onCard} disabled={!math || busy !== "" || !chargesEnabled}>
-          {busy === "card" ? "Opening Stripe…" : chargesEnabled ? "Charge Card (Stripe)" : "Charge Card (connect Stripe first)"}
+        <Button onClick={onTerminal} disabled={!math || busy !== "" || !chargesEnabled}>
+          {busy === "terminal"
+            ? "Sending to reader…"
+            : chargesEnabled
+              ? readerLabel
+                ? `Tap / Chip Reader (${readerLabel})`
+                : "Tap / Chip Reader (Stripe Terminal)"
+              : "Tap / Chip Reader (connect Stripe first)"}
+        </Button>
+        <Button variant="secondary" onClick={onCard} disabled={!math || busy !== "" || !chargesEnabled}>
+          {busy === "card" ? "Opening Stripe…" : chargesEnabled ? "Stripe Checkout Link" : "Stripe Checkout (connect Stripe first)"}
         </Button>
         <Button variant="secondary" onClick={onCash} disabled={!math || busy !== ""}>
           {busy === "cash" ? "Recording…" : "Record Cash Sale"}

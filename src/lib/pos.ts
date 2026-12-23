@@ -349,6 +349,14 @@ export async function attachCheckoutSession(companyId: number, saleId: number, s
   ]);
 }
 
+export async function attachPaymentIntent(companyId: number, saleId: number, paymentIntentId: string): Promise<void> {
+  await sql("update pos_sales set stripe_payment_intent_id = $3 where company_id = $1 and id = $2", [
+    companyId,
+    saleId,
+    paymentIntentId,
+  ]);
+}
+
 export async function refundOrVoidSale(input: {
   companyId: number;
   saleId: number;
@@ -438,6 +446,15 @@ export async function getPosSaleByCheckoutSession(companyId: number, sessionId: 
   const rows = await sql<{ id: number }>(
     "select id from pos_sales where company_id = $1 and stripe_checkout_session_id = $2",
     [companyId, sessionId],
+  );
+  if (!rows[0]) return null;
+  return getPosSale(companyId, rows[0].id);
+}
+
+export async function getPosSaleByPaymentIntent(companyId: number, paymentIntentId: string): Promise<PosSale | null> {
+  const rows = await sql<{ id: number }>(
+    "select id from pos_sales where company_id = $1 and stripe_payment_intent_id = $2",
+    [companyId, paymentIntentId],
   );
   if (!rows[0]) return null;
   return getPosSale(companyId, rows[0].id);
