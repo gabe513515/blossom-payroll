@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { FeedbackLink } from "@/components/FeedbackLink";
+import { FOOTER_DISCLAIMER } from "@/lib/legal-disclosures";
 
 export function PublicFooter() {
   return (
     <footer className="border-t border-line bg-white">
+      <p className="mx-auto max-w-6xl px-4 pt-5 text-xs leading-5 text-muted sm:px-6">{FOOTER_DISCLAIMER}</p>
       <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>© 2026 Blossom Payroll · Owned by Gabriel Eduardo Rafael Espinoza</p>
         <p>

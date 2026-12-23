@@ -353,6 +353,11 @@ function PayrollRegister() {
             <strong className="text-ink">W-2</strong>, and <strong className="text-ink">1099-NEC</strong> worksheets below to file and pay through EFTPS / your state portal or hand straight to your CPA.
           </p>
         </div>
+        <p className="mt-3 text-xs leading-5 text-muted">
+          Automated ACH direct deposit and automated tax filing through Check are not live yet unless the Check panel below shows your company
+          connected and approved in Check production. Blossom Payroll is not a bank or money transmitter and does not hold payroll funds.
+          Calculations are estimates to review and are not tax, legal, or accounting advice.
+        </p>
       </section>
 
       <div className="mb-4 rounded-3xl border border-line bg-card p-4">

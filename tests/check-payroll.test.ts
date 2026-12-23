@@ -270,7 +270,8 @@ describe("Check routes when not configured", () => {
     const body = (await res.json()) as { configured: boolean; environment: string | null; setupNote: string };
     assert.equal(body.configured, false);
     assert.equal(body.environment, null);
-    assert.match(body.setupNote, /CHECK_API_KEY/);
+    assert.match(body.setupNote, /not active yet/);
+    assert.doesNotMatch(body.setupNote, /CHECK_API_KEY|CHECK_WEBHOOK_SECRET|Render/);
 
     // Signed-out requests are rejected when the app runs with sign-in enforced.
     const previous = process.env.CURSOR_APP_ID;
@@ -298,7 +299,7 @@ describe("Check routes when not configured", () => {
     assert.equal(onboard.status, 503);
     const onboardBody = (await onboard.json()) as { code: string; error: string };
     assert.equal(onboardBody.code, "check_not_configured");
-    assert.match(onboardBody.error, /not configured/);
+    assert.match(onboardBody.error, /not active yet/);
 
     const run = await postCheckRun(post("/api/payroll/check/run", cookie, { runId }));
     assert.equal(run.status, 503);

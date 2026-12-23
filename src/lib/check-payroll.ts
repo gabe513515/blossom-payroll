@@ -19,7 +19,7 @@ export const CHECK_SANDBOX_BASE_URL = "https://sandbox.checkhq.com";
 export const CHECK_PRODUCTION_BASE_URL = "https://api.checkhq.com";
 
 export const CHECK_SETUP_NOTE =
-  "Check embedded payroll is not configured yet. Add CHECK_API_KEY (optionally CHECK_ENV=sandbox or CHECK_ENV=production, and CHECK_WEBHOOK_SECRET for status webhooks) in the Render environment to enable direct deposit and automated tax filing through Check.";
+  "Automated direct deposit and automated tax filing through Check are not active yet. Until this panel shows your company connected and approved in Check, pay your team yourself using the bank ACH (.ach) file, a bank transfer, or checks, and file and pay payroll taxes yourself or through your CPA using the worksheets below.";
 
 function envValue(name: string): string {
   return process.env[name]?.trim() ?? "";

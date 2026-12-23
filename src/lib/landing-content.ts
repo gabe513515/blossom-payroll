@@ -10,7 +10,7 @@ export const LANDING_FEATURES = [
 export const LANDING_FAQS = [
   {
     q: "What does Blossom calculate?",
-    a: "Blossom estimates federal, state, Social Security, and Medicare withholding from each employee's W-4 and tax state. State amounts use a flat estimate per state, so employers and CPAs should review them. Blossom does not file or pay payroll taxes. Your business or your CPA files and pays them.",
+    a: "Blossom estimates federal, state, Social Security, and Medicare withholding from each employee's W-4 and tax state. State amounts use a flat estimate per state, so employers and CPAs should review them. Automated direct deposit and automated tax filing through our embedded payroll partner, Check, are not live yet. Until your Payroll page shows your company connected and approved in Check, your business or your CPA pays your team and files and pays payroll taxes.",
   },
   {
     q: "Are there setup fees or a long-term contract?",

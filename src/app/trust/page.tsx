@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { CapabilitiesDisclosure } from "@/components/CapabilitiesDisclosure";
 import { PublicFooter } from "@/components/PublicFooter";
 import { pageMetadata } from "@/lib/seo";
 
@@ -81,10 +82,53 @@ export default function TrustPage() {
         <article className="rounded-3xl border border-line bg-white p-5">
           <h2 className="font-display text-2xl text-pine-deep">Clear boundary on tax filing &amp; certifications</h2>
           <ul className="mt-3 grid gap-2 text-sm leading-6 text-muted">
-            <li>Blossom Payroll calculates federal, state, Social Security (6.2%), and Medicare (1.45%) withholding estimates. Blossom does not file or pay payroll taxes with the IRS or state agencies today; your business or its CPA files and pays them using your Blossom reports.</li>
-            <li>We do not claim third-party certifications we do not hold (such as SOC 2 Type II). As Blossom Payroll grows, we publish only the safeguards and certifications we have actually completed.</li>
+            <li>Blossom Payroll calculates federal, state, Social Security (6.2%), and Medicare (1.45%) withholding estimates. Automated ACH direct deposit and automated IRS and state tax filing through our embedded payroll partner, Check, are not live yet. Until your Payroll page shows your company connected and approved in Check production, your business or its CPA pays your team and files and pays payroll taxes using your Blossom reports and bank ACH files.</li>
+            <li>Blossom Payroll does not currently hold SOC 2, ISO 27001, or PCI-DSS certifications, and we do not claim third-party certifications we do not hold. As Blossom Payroll grows, we publish only the safeguards and certifications we have actually completed.</li>
             <li>Questions about how Blossom fits your business? Call Gabriel or Timothy directly at{" "}
               <a href="tel:4329945563" className="font-medium text-pine-deep underline">432-994-5563</a>.
+            </li>
+          </ul>
+        </article>
+      </section>
+
+      <CapabilitiesDisclosure id="trust-what-works-today" />
+
+      <section className="mx-auto grid max-w-6xl gap-4 px-4 pb-12 sm:px-6 md:grid-cols-2">
+        <article className="rounded-3xl border border-line bg-white p-5">
+          <h2 className="font-display text-2xl text-pine-deep">Not legal, tax, or accounting advice</h2>
+          <ul className="mt-3 grid gap-2 text-sm leading-6 text-muted">
+            <li>Blossom Payroll is software. Its calculations, worksheets, and reminders are not legal, tax, or accounting advice, and it is not a CPA firm, law firm, or tax preparer.</li>
+            <li>Employers remain responsible for verifying tax rates, state and local withholdings, timely tax deposits, and required filings unless and until Check is connected and active for their account.</li>
+          </ul>
+        </article>
+
+        <article className="rounded-3xl border border-line bg-white p-5">
+          <h2 className="font-display text-2xl text-pine-deep">Employer responsibilities</h2>
+          <ul className="mt-3 grid gap-2 text-sm leading-6 text-muted">
+            <li>Blossom Payroll is not an employer of record. Employers stay responsible for worker classification (W-2 employee vs. 1099-NEC contractor), minimum wage and overtime under the FLSA, and meal and rest breaks.</li>
+            <li>Final paycheck timing is the employer&apos;s duty. For example, the Texas Payday Law requires final pay within 6 calendar days when an employee is discharged, and by the next regular payday when an employee resigns.</li>
+            <li>Employers complete and keep Form I-9 records and file state new-hire reports.</li>
+          </ul>
+        </article>
+
+        <article className="rounded-3xl border border-line bg-white p-5">
+          <h2 className="font-display text-2xl text-pine-deep">Money movement, ACH, and NACHA</h2>
+          <ul className="mt-3 grid gap-2 text-sm leading-6 text-muted">
+            <li>Blossom Payroll is not a bank or money transmitter and does not hold customer payroll funds.</li>
+            <li>Today, Blossom builds a standard NACHA/ACH file that you download and submit through your own bank.</li>
+            <li>Any future automated ACH direct deposit and tax payments are processed by Check, subject to business (KYB), EIN, and bank verification and your NACHA debit authorization.</li>
+          </ul>
+        </article>
+
+        <article className="rounded-3xl border border-line bg-white p-5">
+          <h2 className="font-display text-2xl text-pine-deep">Privacy, Social Security numbers &amp; recordkeeping</h2>
+          <ul className="mt-3 grid gap-2 text-sm leading-6 text-muted">
+            <li>The site is served over HTTPS (TLS). Bank account details and authenticator secrets are encrypted at rest, and passwords are stored as hashes.</li>
+            <li>Onboarding records the last 4 digits of a Social Security number for year-end summaries. Uploaded official Form I-9 files may contain full numbers and are limited to company owners, managers, and the employee they belong to.</li>
+            <li>IRS rules (26 CFR § 31.6001-1) generally require employers to keep employment tax records for at least 4 years. Export your records before leaving, because live workspace data is deleted after the 90-day export window.</li>
+            <li>
+              Read the <Link href="/privacy" className="font-medium text-pine-deep underline">Privacy Policy</Link> and{" "}
+              <Link href="/terms" className="font-medium text-pine-deep underline">Terms of Service</Link> for full details.
             </li>
           </ul>
         </article>

@@ -8,6 +8,7 @@ import { JsonLd } from "@/components/JsonLd";
 import type { BillingInterval } from "@/lib/billing-interval";
 import { OpsBonusCallout } from "@/components/OpsBonusCallout";
 import { PosBillCalculator } from "@/components/PosBillCalculator";
+import { CapabilitiesDisclosure } from "@/components/CapabilitiesDisclosure";
 import { PublicFooter } from "@/components/PublicFooter";
 import {
   BIN_CHARTS_EYEBROW,
@@ -203,6 +204,8 @@ export function PosPublicPage() {
           ))}
         </div>
       </section>
+
+      <CapabilitiesDisclosure id="pos-what-works-today" />
 
       <PublicFooter />
     </main>

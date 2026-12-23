@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
 import { LeadForm } from "@/components/LeadForm";
+import { CapabilitiesDisclosure } from "@/components/CapabilitiesDisclosure";
 import { PublicFooter } from "@/components/PublicFooter";
 import { SavingsCalculator } from "@/components/SavingsCalculator";
 import { CALCULATOR_FAQS } from "@/lib/landing-content";
@@ -82,6 +83,8 @@ export default function CalculatorPage() {
             ))}
           </div>
         </section>
+
+        <CapabilitiesDisclosure id="calculator-what-works-today" />
 
         <PublicFooter />
       </main>

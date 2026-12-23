@@ -136,7 +136,7 @@ export const FEATURE_MATRIX: ComparisonFeatureRow[] = [
   },
   {
     feature: "Payroll tax withholding & filing",
-    blossom: "Calculates federal, state, SS & Medicare withholding estimates + CPA/W-2 summaries (your business or CPA files & pays)",
+    blossom: "Calculates federal, state, SS & Medicare withholding estimates + CPA/W-2 summaries (your business or CPA files & pays; automated filing via Check not live yet)",
     typical: "Automated tax filing included on full-service plans at higher per-person cost",
   },
 ];

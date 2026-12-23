@@ -116,7 +116,7 @@ export function CompareDesk() {
         </div>
 
         <p className="mt-4 text-xs leading-5 text-muted">
-          Competitor figures above use typical published starting rates or standard small-business quote ranges for comparison. ADP and Paychex quote custom fees that often include extra per-run, W-2, or timekeeping charges. Blossom Payroll estimates tax withholding and creates CPA and NACHA/ACH exports, while your business or its CPA files and pays payroll taxes.
+          Competitor figures above use typical published starting rates or standard small-business quote ranges for comparison. ADP and Paychex quote custom fees that often include extra per-run, W-2, or timekeeping charges. Blossom Payroll estimates tax withholding and creates CPA and NACHA/ACH exports, while your business or its CPA files and pays payroll taxes. Automated direct deposit and automated tax filing through Check are not live yet.
         </p>
       </section>
 
