@@ -60,7 +60,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     if (!/^\d{9}$/.test(ein)) missing.push("your company's EIN");
     if (missing.length > 0) {
       return jsonProblem(
-        422,
+        400,
         `Add ${missing.join(" and ")} in Bank ACH settings on the Payroll page before downloading the bank ACH file.`,
         { code: "company_ach_settings_required", missing },
       );
@@ -100,14 +100,14 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         effectiveDate,
       });
     } catch (error) {
-      if (error instanceof NachaError) return jsonProblem(422, error.message, { code: "no_direct_deposit" });
+      if (error instanceof NachaError) return jsonProblem(400, error.message, { code: "no_direct_deposit" });
       throw error;
     }
 
     return new Response(file.content, {
       headers: {
         "content-type": "text/plain; charset=utf-8",
-        "content-disposition": `attachment; filename="blossom-payroll-run-${runId}.ach"`,
+        "content-disposition": `attachment; filename="blossom-payroll-${runId}.ach"`,
         "cache-control": "private, no-store",
         "x-ach-entries": String(file.entryCount),
         "x-ach-skipped": String(file.skipped.length),
