@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Landmark } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Landmark, Printer } from "lucide-react";
 import { api, hoursLabel, money } from "@/lib/api";
 import { addDays, businessToday, formatDayLabel, formatRange, lastClosedPayPeriod } from "@/lib/dates";
 import { payFrequencyLabel, periodLength } from "@/lib/pay-schedule";
@@ -54,6 +54,20 @@ type PayrollResponse = {
   };
 };
 
+type DepositSummary = {
+  runId: number;
+  employeeCount: number;
+  federalIncomeTax: number;
+  employeeSocialSecurity: number;
+  employerSocialSecurity: number;
+  employeeMedicare: number;
+  additionalMedicare: number;
+  employerMedicare: number;
+  totalForm941Deposit: number;
+  futaAccrual: number;
+  stateWithholding: number;
+};
+
 export default function PayrollPage() {
   const access = useAccess();
   if (access.level !== "manager") return <ManagerOnly>{null}</ManagerOnly>;
@@ -73,6 +87,7 @@ function PayrollRegister() {
   const [achBusy, setAchBusy] = useState(false);
   const [achError, setAchError] = useState("");
   const [achNote, setAchNote] = useState("");
+  const [deposit, setDeposit] = useState<DepositSummary | null>(null);
   const [taxYear, setTaxYear] = useState(() => businessToday().slice(0, 4));
   const [taxQuarter, setTaxQuarter] = useState<1 | 2 | 3 | 4>(() => {
     const month = Number(businessToday().slice(5, 7));
@@ -202,7 +217,7 @@ function PayrollRegister() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `blossom-payroll-run-${currentRun.id}.ach`;
+      link.download = `blossom-payroll-${currentRun.id}.ach`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -218,6 +233,23 @@ function PayrollRegister() {
       setAchBusy(false);
     }
   }
+
+  const depositRunId = currentRun?.id ?? null;
+  useEffect(() => {
+    setDeposit(null);
+    if (!depositRunId) return;
+    let cancelled = false;
+    api<{ summary: DepositSummary }>(`/api/payroll/runs/${depositRunId}/deposit-summary`)
+      .then((result) => {
+        if (!cancelled) setDeposit(result.summary);
+      })
+      .catch(() => {
+        if (!cancelled) setDeposit(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [depositRunId]);
 
   async function previewWorksheet(kind: "941" | "940" | "1099") {
     setWorksheetBusy(true);
@@ -440,8 +472,19 @@ function PayrollRegister() {
             {currentRun ? (
               <Button variant="secondary" onClick={() => void downloadAch()} disabled={achBusy}>
                 <Landmark size={16} />
-                {achBusy ? "Preparing…" : "Download Bank ACH (.ach)"}
+                {achBusy ? "Preparing…" : "Download Bank ACH File (.ach)"}
               </Button>
+            ) : null}
+            {currentRun ? (
+              <a
+                href={`/api/payroll/runs/${currentRun.id}/checks`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium"
+              >
+                <Printer size={16} />
+                Print Payroll Checks
+              </a>
             ) : null}
             <Button variant="ghost" onClick={() => setAchSettingsOpen(true)}>
               Bank ACH settings
@@ -459,7 +502,8 @@ function PayrollRegister() {
 
           {currentRun ? (
             <p className="-mt-2 mb-4 text-sm text-muted">
-              Payday is the following Friday. Upload this bank ACH file to your bank, or pay your team however you normally pay.
+              Upload the <strong className="text-ink">.ach</strong> file directly to your business bank&apos;s ACH portal to pay
+              staff via direct deposit, or print checks on standard check stock.
             </p>
           ) : data.status === "preview" ? (
             <p className="-mt-2 mb-4 text-sm text-muted">
@@ -467,6 +511,49 @@ function PayrollRegister() {
             </p>
           ) : null}
           {achNote ? <p className="mb-4 text-sm text-muted">{achNote}</p> : null}
+
+          {currentRun && deposit ? (
+            <section className="mb-4 rounded-3xl border border-line bg-card p-4" aria-labelledby="eftps-deposit-title">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="eftps-deposit-title" className="font-medium">
+                  Federal tax deposit for this pay run (EFTPS)
+                </h2>
+                <a
+                  href="https://www.eftps.gov"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm font-medium text-pine underline"
+                >
+                  Pay at EFTPS.gov
+                </a>
+              </div>
+              <p className="mt-1 text-xs text-muted">
+                Blossom does not move or remit tax money. Use these amounts to schedule your own federal deposit in EFTPS.
+              </p>
+              <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+                <DepositRow label="Employee federal income tax withheld" value={money(deposit.federalIncomeTax)} />
+                <DepositRow label="Employee Social Security (6.2%)" value={money(deposit.employeeSocialSecurity)} />
+                <DepositRow label="Employer Social Security (6.2%)" value={money(deposit.employerSocialSecurity)} />
+                <DepositRow label="Employee Medicare (1.45%)" value={money(deposit.employeeMedicare)} />
+                {deposit.additionalMedicare > 0 ? (
+                  <DepositRow label="Additional Medicare Tax withheld (0.9%)" value={money(deposit.additionalMedicare)} />
+                ) : null}
+                <DepositRow label="Employer Medicare (1.45%)" value={money(deposit.employerMedicare)} />
+                <div className="flex items-center justify-between gap-3 border-t border-line pt-1 font-semibold sm:col-span-2">
+                  <dt>Total Form 941 deposit</dt>
+                  <dd>{money(deposit.totalForm941Deposit)}</dd>
+                </div>
+                <DepositRow label="FUTA accrual this run (Form 940, deposited separately)" value={money(deposit.futaAccrual)} />
+                {deposit.stateWithholding > 0 ? (
+                  <DepositRow label="State income tax withheld (state portal, not EFTPS)" value={money(deposit.stateWithholding)} />
+                ) : null}
+              </dl>
+              <p className="mt-2 text-xs text-muted">
+                Your deposit schedule (monthly or semiweekly) depends on your IRS lookback period. FUTA is deposited quarterly
+                once it exceeds $500.
+              </p>
+            </section>
+          ) : null}
 
           <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Kpi label="Gross pay" value={money(data.totals.grossTotal)} hint={`${data.totals.employees} pay stubs`} />
@@ -881,5 +968,14 @@ function AchSettingsModal({ onClose }: { onClose: () => void }) {
         </Button>
       </div>
     </Modal>
+  );
+}
+
+function DepositRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <dt className="text-muted">{label}</dt>
+      <dd>{value}</dd>
+    </div>
   );
 }
