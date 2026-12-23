@@ -1,12 +1,18 @@
 import { roundMoney } from "./labor";
 
+export const TAX_YEAR = 2026;
 export const SOCIAL_SECURITY_RATE = 0.062;
 export const MEDICARE_RATE = 0.0145;
-export const SOCIAL_SECURITY_WAGE_BASE = 176_100;
+export const ADDITIONAL_MEDICARE_RATE = 0.009;
+export const ADDITIONAL_MEDICARE_THRESHOLD = 200_000;
+export const SOCIAL_SECURITY_WAGE_BASE = 184_500;
+export const FUTA_WAGE_BASE = 7_000;
+export const FUTA_NET_RATE = 0.006;
 
 export type TaxInput = {
   taxableWages: number;
   payFrequency: "weekly" | "biweekly";
+  workerType?: "w2" | "1099";
   filingStatus?: string;
   extraWithholding?: number;
   state?: string;
@@ -42,6 +48,16 @@ const STATE_RATES: Record<string, number> = {
 };
 
 export function calculatePayrollTax(input: TaxInput): TaxBreakdown {
+  if (input.workerType === "1099") {
+    return {
+      federal: 0,
+      state: 0,
+      socialSecurity: 0,
+      medicare: 0,
+      total: 0,
+    };
+  }
+
   const wages = Math.max(0, input.taxableWages);
   const periods = input.payFrequency === "weekly" ? 52 : 26;
   const filingStatus = input.multipleJobs ? "single" : input.filingStatus;
@@ -60,7 +76,7 @@ export function calculatePayrollTax(input: TaxInput): TaxBreakdown {
   let state = roundMoney(wages * stateRate);
   if (input.stateOverride != null) state = roundMoney(Math.max(0, input.stateOverride));
 
-  const remainingSs = Math.max(0, SOCIAL_SECURITY_WAGE_BASE - (input.ytdSocialSecurityWages ?? 0));
+  const remainingSs = Math.max(0, SOCIAL_SECURITY_WAGE_BASE - Math.max(0, input.ytdSocialSecurityWages ?? 0));
   let socialSecurity = roundMoney(Math.min(wages, remainingSs) * SOCIAL_SECURITY_RATE);
   if (input.socialSecurityOverride != null) socialSecurity = roundMoney(Math.max(0, input.socialSecurityOverride));
 
@@ -76,40 +92,67 @@ export function calculatePayrollTax(input: TaxInput): TaxBreakdown {
   };
 }
 
+export function calculateEmployerFuta(
+  wages: number,
+  ytdFutaWages: number,
+  workerType?: "w2" | "1099",
+): { taxableWages: number; futaTax: number } {
+  if (workerType === "1099") return { taxableWages: 0, futaTax: 0 };
+  const cleanWages = Math.max(0, wages);
+  const remaining = Math.max(0, FUTA_WAGE_BASE - Math.max(0, ytdFutaWages));
+  const taxableWages = roundMoney(Math.min(cleanWages, remaining));
+  return {
+    taxableWages,
+    futaTax: roundMoney(taxableWages * FUTA_NET_RATE),
+  };
+}
+
 function normalizedFilingStatus(status: string | undefined): string {
   if (status === "married_higher") return "single";
   return status ?? "single";
 }
 
+// 2026 IRS standard deductions (Rev. Proc. 2025-32 / Pub. 15-T)
 function filingDeduction(status: string | undefined): number {
   const filing = normalizedFilingStatus(status);
-  if (filing === "married") return 30_000;
-  if (filing === "head_of_household") return 22_500;
-  return 15_000;
+  if (filing === "married") return 32_200;
+  if (filing === "head_of_household") return 24_150;
+  return 16_100;
 }
 
+// 2026 IRS federal income tax brackets (Rev. Proc. 2025-32)
 function federalIncomeTax(annual: number, status: string | undefined): number {
   const filing = normalizedFilingStatus(status);
-  const brackets =
+  const brackets: Array<[number, number]> =
     filing === "married"
       ? [
-          [23_850, 0.1],
-          [96_950, 0.12],
-          [206_700, 0.22],
-          [394_600, 0.24],
-          [501_050, 0.32],
-          [751_600, 0.35],
+          [24_800, 0.1],
+          [100_800, 0.12],
+          [211_400, 0.22],
+          [403_550, 0.24],
+          [512_450, 0.32],
+          [768_700, 0.35],
           [Infinity, 0.37],
         ]
-      : [
-          [11_925, 0.1],
-          [48_475, 0.12],
-          [103_350, 0.22],
-          [197_300, 0.24],
-          [250_525, 0.32],
-          [626_350, 0.35],
-          [Infinity, 0.37],
-        ];
+      : filing === "head_of_household"
+        ? [
+            [17_700, 0.1],
+            [67_450, 0.12],
+            [105_700, 0.22],
+            [201_750, 0.24],
+            [256_200, 0.32],
+            [640_600, 0.35],
+            [Infinity, 0.37],
+          ]
+        : [
+            [12_400, 0.1],
+            [50_400, 0.12],
+            [105_700, 0.22],
+            [201_775, 0.24],
+            [256_225, 0.32],
+            [640_600, 0.35],
+            [Infinity, 0.37],
+          ];
   let tax = 0;
   let previous = 0;
   for (const [limit, rate] of brackets) {

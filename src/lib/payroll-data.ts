@@ -32,6 +32,7 @@ type RunRow = {
 type StubRow = {
   employee_id: number;
   employee_name: string;
+  worker_type?: string;
   role: string;
   department_name: string;
   regular_hours: string | number;
@@ -123,7 +124,15 @@ export async function previewPayroll(companyId: number, start: string, end: stri
     companyDeductions(companyId),
   ]);
   const ytdSocialSecurityWages = new Map<number, number>();
-  for (const row of ytdRows) ytdSocialSecurityWages.set(row.employee_id, num(row.wages));
+  const yearNum = Number(year);
+  for (const employee of employees) {
+    if (employee.priorYtdYear === yearNum && (employee.priorYtdSsWages ?? 0) > 0) {
+      ytdSocialSecurityWages.set(employee.id, employee.priorYtdSsWages ?? 0);
+    }
+  }
+  for (const row of ytdRows) {
+    ytdSocialSecurityWages.set(row.employee_id, (ytdSocialSecurityWages.get(row.employee_id) ?? 0) + num(row.wages));
+  }
   const included = employees.filter(
     (employee) =>
       employee.status !== "inactive" &&
@@ -176,7 +185,7 @@ async function payrollWarnings(
         href: `/directory/${employee.id}`,
       });
     }
-    if (!employee.w4FilingStatus) {
+    if (employee.workerType !== "1099" && !employee.w4FilingStatus) {
       warnings.push({
         employeeId: employee.id,
         employeeName: stub.employeeName,
@@ -227,7 +236,7 @@ export async function loadPayroll(companyId: number, start: string, end: string,
   let periodTimesheets: Array<{ employeeId: number; geofenceFlagged?: boolean }> = [];
   if (run) {
     const rows = await sql<StubRow>(
-      `select s.employee_id, e.first_name || ' ' || e.last_name as employee_name, e.role,
+      `select s.employee_id, e.first_name || ' ' || e.last_name as employee_name, e.worker_type, e.role,
               d.name as department_name, s.regular_hours, s.overtime_hours, s.pay_rate,
               s.regular_pay, s.overtime_pay, s.tips, s.gross_pay, s.withholding, s.net_pay,
               e.withholding_rate, s.eligible_wages, s.retirement_rate, s.retirement_employee, s.retirement_employer,
@@ -242,6 +251,7 @@ export async function loadPayroll(companyId: number, start: string, end: string,
     stubs = rows.map((row) => ({
       employeeId: row.employee_id,
       employeeName: row.employee_name,
+      workerType: row.worker_type === "1099" ? "1099" : "w2",
       role: row.role,
       departmentName: row.department_name,
       regularHours: num(row.regular_hours),

@@ -1,5 +1,6 @@
 export type EmployeeStatus = "active" | "on_leave" | "inactive" | "terminated";
 export type TerminationType = "voluntary" | "involuntary" | "other";
+export type WorkerType = "w2" | "1099";
 export type TimesheetStatus = "pending" | "approved" | "flagged";
 export type PayFrequency = "weekly" | "biweekly";
 export type AccessLevel = "manager" | "staff";
@@ -55,6 +56,13 @@ export type Employee = {
   terminationReason?: string;
   includeInFinalPay?: boolean;
   rehiredAt?: string | null;
+  workerType?: WorkerType;
+  priorYtdYear?: number | null;
+  priorYtdGross?: number;
+  priorYtdSsWages?: number;
+  priorYtdFutaWages?: number;
+  priorYtdFedWithholding?: number;
+  priorYtdStateWithholding?: number;
   bankRouting?: string;
   bankAccount?: string;
   bankAccountType?: "checking" | "savings";
@@ -123,6 +131,7 @@ export type PayRunStatus = "preview" | "processed" | "paid";
 export type PayStub = {
   employeeId: number;
   employeeName: string;
+  workerType?: WorkerType;
   role: string;
   departmentName: string;
   regularHours: number;

@@ -256,8 +256,14 @@ export async function employeeRecord(companyId: number, employeeId: number, comp
 
   const year = Number(businessToday().slice(0, 4));
   const yearStubs = stubs.filter((stub) => stub.period_start.startsWith(String(year)) && (stub.status === "paid" || stub.status === "processed"));
-  const wages = yearStubs.reduce((sum, stub) => sum + num(stub.gross_pay) - num(stub.retirement_employee), 0);
-  const withheld = yearStubs.reduce((sum, stub) => sum + num(stub.withholding), 0);
+  const hasPriorYtd = employee.priorYtdYear === year;
+  const priorGross = hasPriorYtd ? (employee.priorYtdGross ?? 0) : 0;
+  const priorWithheld =
+    hasPriorYtd && employee.workerType !== "1099"
+      ? (employee.priorYtdFedWithholding ?? 0) + (employee.priorYtdStateWithholding ?? 0)
+      : 0;
+  const wages = yearStubs.reduce((sum, stub) => sum + num(stub.gross_pay) - num(stub.retirement_employee), 0) + priorGross;
+  const withheld = yearStubs.reduce((sum, stub) => sum + num(stub.withholding), 0) + priorWithheld;
   const tips = yearStubs.reduce((sum, stub) => sum + num(stub.tips), 0);
   const deferrals = yearStubs.reduce((sum, stub) => sum + num(stub.retirement_employee), 0);
   const employerRetirement = yearStubs.reduce((sum, stub) => sum + num(stub.retirement_employer), 0);

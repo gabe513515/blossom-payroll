@@ -1,5 +1,5 @@
 import { isIsoDate, isTime, minutesFromTime } from "./dates";
-import type { AccessLevel, EmployeeStatus, PayFrequency, TerminationType, TimesheetStatus } from "./types";
+import type { AccessLevel, EmployeeStatus, PayFrequency, TerminationType, TimesheetStatus, WorkerType } from "./types";
 
 export class HttpError extends Error {
   status: number;
@@ -81,6 +81,30 @@ export function payFrequency(value: unknown): PayFrequency {
 export function employeeStatus(value: unknown): EmployeeStatus {
   if (value === "active" || value === "on_leave" || value === "inactive" || value === "terminated") return value;
   throw new HttpError(400, "Status must be active, on leave, inactive, or terminated.");
+}
+
+export function workerType(value: unknown): WorkerType {
+  if (value == null || value === "") return "w2";
+  if (value === "w2" || value === "1099") return value;
+  throw new HttpError(400, "Worker type must be w2 or 1099.");
+}
+
+export function optionalTaxYear(value: unknown): number | null {
+  if (value == null || value === "") return null;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 2020 || parsed > 2100) {
+    throw new HttpError(400, "Prior YTD tax year must be a valid four-digit year.");
+  }
+  return parsed;
+}
+
+export function optionalNonNegativeMoney(value: unknown, label: string): number {
+  if (value == null || value === "") return 0;
+  const parsed = requiredNumber(value, label);
+  if (parsed < 0 || parsed > 10_000_000) {
+    throw new HttpError(400, `${label} must be between 0 and 10,000,000.`);
+  }
+  return Math.round(parsed * 100) / 100;
 }
 
 export function terminationType(value: unknown): TerminationType {

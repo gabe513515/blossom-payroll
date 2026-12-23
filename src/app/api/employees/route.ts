@@ -26,6 +26,9 @@ import {
   requiredNumber,
   requiredString,
   isUniqueViolation,
+  optionalNonNegativeMoney,
+  optionalTaxYear,
+  workerType,
 } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -101,11 +104,18 @@ export async function POST(request: Request) {
     const level = appRole === "manager" ? "manager" : "staff";
     const email = directoryEmail(body.email);
     const sendOfferEmail = shouldSendOfferEmail(body.sendOfferEmail, email);
+    const empWorkerType = workerType(body.workerType);
+    const priorYtdYear = optionalTaxYear(body.priorYtdYear);
+    const priorYtdGross = optionalNonNegativeMoney(body.priorYtdGross, "Prior YTD gross wages");
+    const priorYtdSsWages = optionalNonNegativeMoney(body.priorYtdSsWages, "Prior YTD Social Security wages");
+    const priorYtdFutaWages = optionalNonNegativeMoney(body.priorYtdFutaWages, "Prior YTD FUTA wages");
+    const priorYtdFedWithholding = optionalNonNegativeMoney(body.priorYtdFedWithholding, "Prior YTD federal withholding");
+    const priorYtdStateWithholding = optionalNonNegativeMoney(body.priorYtdStateWithholding, "Prior YTD state withholding");
 
     const inserted = await sql<{ id: number }>(
       `insert into employees
-        (company_id, first_name, last_name, role, role_id, department_id, pay_rate, withholding_rate, retirement_rate, pay_frequency, access_level, app_role, phone, email, hire_date, status, flat_withholding_override)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+        (company_id, first_name, last_name, role, role_id, department_id, pay_rate, withholding_rate, retirement_rate, pay_frequency, access_level, app_role, phone, email, hire_date, status, flat_withholding_override, worker_type, prior_ytd_year, prior_ytd_gross, prior_ytd_ss_wages, prior_ytd_futa_wages, prior_ytd_fed_withholding, prior_ytd_state_withholding)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
        returning id`,
       [
         manager.companyId,
@@ -125,6 +135,13 @@ export async function POST(request: Request) {
         requiredDate(body.hireDate, "Hire date"),
         employeeStatus(body.status ?? "active"),
         flatWithholdingOverride,
+        empWorkerType,
+        priorYtdYear,
+        priorYtdGross,
+        priorYtdSsWages,
+        priorYtdFutaWages,
+        priorYtdFedWithholding,
+        priorYtdStateWithholding,
       ],
     );
     await discardUnconfirmedPasswordAccounts(email);

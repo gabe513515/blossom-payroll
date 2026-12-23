@@ -36,6 +36,13 @@ type EmployeeRow = {
   termination_reason?: string | null;
   include_in_final_pay?: boolean | number | null;
   rehired_at?: string | null;
+  worker_type?: string | null;
+  prior_ytd_year?: number | string | null;
+  prior_ytd_gross?: string | number | null;
+  prior_ytd_ss_wages?: string | number | null;
+  prior_ytd_futa_wages?: string | number | null;
+  prior_ytd_fed_withholding?: string | number | null;
+  prior_ytd_state_withholding?: string | number | null;
   bank_routing: string;
   bank_account: string;
   bank_account_type: string;
@@ -141,6 +148,13 @@ export function mapEmployee(row: EmployeeRow): Employee {
     terminationReason: row.termination_reason ?? "",
     includeInFinalPay: row.include_in_final_pay === true || row.include_in_final_pay === 1,
     rehiredAt: row.rehired_at ? String(row.rehired_at).slice(0, 10) : null,
+    workerType: row.worker_type === "1099" ? "1099" : "w2",
+    priorYtdYear: row.prior_ytd_year == null || row.prior_ytd_year === "" ? null : Number(row.prior_ytd_year),
+    priorYtdGross: row.prior_ytd_gross == null ? 0 : num(row.prior_ytd_gross),
+    priorYtdSsWages: row.prior_ytd_ss_wages == null ? 0 : num(row.prior_ytd_ss_wages),
+    priorYtdFutaWages: row.prior_ytd_futa_wages == null ? 0 : num(row.prior_ytd_futa_wages),
+    priorYtdFedWithholding: row.prior_ytd_fed_withholding == null ? 0 : num(row.prior_ytd_fed_withholding),
+    priorYtdStateWithholding: row.prior_ytd_state_withholding == null ? 0 : num(row.prior_ytd_state_withholding),
     bankAccountLast4: row.bank_last4 || last4(row.bank_account) || "",
     taxState: row.tax_state ?? "",
     federalWithholdingOverride: row.federal_withholding_override == null ? null : num(row.federal_withholding_override),
@@ -238,7 +252,7 @@ export function mapPolicy(row: PolicyRow): Policy {
 const employeeSelect = `
   select e.id, e.first_name, e.last_name, e.role, e.role_id, e.department_id,
          d.name as department_name, d.color as department_color,
-         e.pay_rate, e.withholding_rate, e.retirement_rate, e.pay_frequency, e.access_level, e.app_role, e.phone, e.email, e.hire_date::text as hire_date, e.status, e.terminated_at::text as terminated_at, e.termination_type, e.termination_reason, e.include_in_final_pay, e.rehired_at::text as rehired_at,
+         e.pay_rate, e.withholding_rate, e.retirement_rate, e.pay_frequency, e.access_level, e.app_role, e.phone, e.email, e.hire_date::text as hire_date, e.status, e.terminated_at::text as terminated_at, e.termination_type, e.termination_reason, e.include_in_final_pay, e.rehired_at::text as rehired_at, e.worker_type, e.prior_ytd_year, e.prior_ytd_gross, e.prior_ytd_ss_wages, e.prior_ytd_futa_wages, e.prior_ytd_fed_withholding, e.prior_ytd_state_withholding,
          e.bank_routing, e.bank_account, e.bank_account_type, e.bank_last4, e.tax_state,
          e.federal_withholding_override, e.state_withholding_override, e.ss_withholding_override, e.medicare_withholding_override,
          e.permission_role_id, e.worksite_id, e.flat_withholding_override,

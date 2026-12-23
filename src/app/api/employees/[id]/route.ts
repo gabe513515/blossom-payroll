@@ -18,6 +18,9 @@ import {
   requiredNumber,
   requiredString,
   isUniqueViolation,
+  optionalNonNegativeMoney,
+  optionalTaxYear,
+  workerType,
 } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -59,12 +62,21 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       body.appRole == null ? (existing.appRole === "manager" ? "manager" : "employee") : grantedDirectoryRole(body.appRole, manager.role);
     const appRole = grantedRole === "manager" ? "manager" : "employee";
     const level = appRole === "manager" ? "manager" : body.accessLevel == null ? existing.accessLevel : accessLevel(body.accessLevel);
+    const empWorkerType = body.workerType == null ? (existing.workerType ?? "w2") : workerType(body.workerType);
+    const priorYtdYear = body.priorYtdYear === undefined ? (existing.priorYtdYear ?? null) : optionalTaxYear(body.priorYtdYear);
+    const priorYtdGross = body.priorYtdGross === undefined ? (existing.priorYtdGross ?? 0) : optionalNonNegativeMoney(body.priorYtdGross, "Prior YTD gross wages");
+    const priorYtdSsWages = body.priorYtdSsWages === undefined ? (existing.priorYtdSsWages ?? 0) : optionalNonNegativeMoney(body.priorYtdSsWages, "Prior YTD Social Security wages");
+    const priorYtdFutaWages = body.priorYtdFutaWages === undefined ? (existing.priorYtdFutaWages ?? 0) : optionalNonNegativeMoney(body.priorYtdFutaWages, "Prior YTD FUTA wages");
+    const priorYtdFedWithholding = body.priorYtdFedWithholding === undefined ? (existing.priorYtdFedWithholding ?? 0) : optionalNonNegativeMoney(body.priorYtdFedWithholding, "Prior YTD federal withholding");
+    const priorYtdStateWithholding = body.priorYtdStateWithholding === undefined ? (existing.priorYtdStateWithholding ?? 0) : optionalNonNegativeMoney(body.priorYtdStateWithholding, "Prior YTD state withholding");
 
     await sql(
       `update employees
        set first_name = $1, last_name = $2, role = $3, role_id = $4, department_id = $5, pay_rate = $6,
-           withholding_rate = $7, pay_frequency = $8, access_level = $9, app_role = $10, phone = $11, email = $12, hire_date = $13, status = $14, flat_withholding_override = $15, updated_at = now()
-       where id = $16 and company_id = $17`,
+           withholding_rate = $7, pay_frequency = $8, access_level = $9, app_role = $10, phone = $11, email = $12, hire_date = $13, status = $14, flat_withholding_override = $15,
+           worker_type = $16, prior_ytd_year = $17, prior_ytd_gross = $18, prior_ytd_ss_wages = $19, prior_ytd_futa_wages = $20, prior_ytd_fed_withholding = $21, prior_ytd_state_withholding = $22,
+           updated_at = now()
+       where id = $23 and company_id = $24`,
       [
         requiredString(body.firstName, "First name", 60),
         requiredString(body.lastName, "Last name", 60),
@@ -81,6 +93,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         requiredDate(body.hireDate, "Hire date"),
         employeeStatus(body.status),
         flatWithholdingOverride,
+        empWorkerType,
+        priorYtdYear,
+        priorYtdGross,
+        priorYtdSsWages,
+        priorYtdFutaWages,
+        priorYtdFedWithholding,
+        priorYtdStateWithholding,
         id,
         manager.companyId,
       ],

@@ -72,6 +72,21 @@ function PayrollRegister() {
   const [achBusy, setAchBusy] = useState(false);
   const [achError, setAchError] = useState("");
   const [achNote, setAchNote] = useState("");
+  const [taxYear, setTaxYear] = useState(() => businessToday().slice(0, 4));
+  const [taxQuarter, setTaxQuarter] = useState<1 | 2 | 3 | 4>(() => {
+    const month = Number(businessToday().slice(5, 7));
+    if (month <= 3) return 1;
+    if (month <= 6) return 2;
+    if (month <= 9) return 3;
+    return 4;
+  });
+  const [worksheetPreview, setWorksheetPreview] = useState<null | {
+    kind: "941" | "940" | "1099";
+    title: string;
+    lines: Array<{ label: string; value: string }>;
+    disclaimer: string;
+  }>(null);
+  const [worksheetBusy, setWorksheetBusy] = useState(false);
   const [achSettingsOpen, setAchSettingsOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [savingSchedule, setSavingSchedule] = useState(false);
@@ -203,6 +218,105 @@ function PayrollRegister() {
     }
   }
 
+  async function previewWorksheet(kind: "941" | "940" | "1099") {
+    setWorksheetBusy(true);
+    setError("");
+    try {
+      if (kind === "941") {
+        const res = await api<{
+          worksheet: {
+            year: number;
+            quarter: number;
+            employeeCount: number;
+            wagesTipsOtherComp: number;
+            federalIncomeTaxWithheld: number;
+            taxableSocialSecurityWages: number;
+            socialSecurityTax: number;
+            taxableMedicareWages: number;
+            medicareTax: number;
+            additionalMedicareWages: number;
+            additionalMedicareTax: number;
+            totalTaxLiability: number;
+            disclaimer: string;
+          };
+        }>(`/api/year-end/form-941?year=${taxYear}&quarter=${taxQuarter}`);
+        const w = res.worksheet;
+        setWorksheetPreview({
+          kind: "941",
+          title: `Form 941 Worksheet — ${w.year} Q${w.quarter}`,
+          lines: [
+            { label: "Line 1 · W-2 employees paid", value: String(w.employeeCount) },
+            { label: "Line 2 · Wages, tips, other comp", value: money(w.wagesTipsOtherComp) },
+            { label: "Line 3 · Federal income tax withheld", value: money(w.federalIncomeTaxWithheld) },
+            { label: "Line 5a · Taxable SS wages / tax (12.4%)", value: `${money(w.taxableSocialSecurityWages)} → ${money(w.socialSecurityTax)}` },
+            { label: "Line 5c · Taxable Medicare wages / tax (2.9%)", value: `${money(w.taxableMedicareWages)} → ${money(w.medicareTax)}` },
+            { label: "Line 5d · Additional Medicare (>$200k, 0.9%)", value: `${money(w.additionalMedicareWages)} → ${money(w.additionalMedicareTax)}` },
+            { label: "Line 6 / 10 · Total Form 941 tax liability", value: money(w.totalTaxLiability) },
+          ],
+          disclaimer: w.disclaimer,
+        });
+      } else if (kind === "940") {
+        const res = await api<{
+          worksheet: {
+            year: number;
+            employeeCount: number;
+            totalPayments: number;
+            paymentsExemptOrExcess: number;
+            totalFutaTaxableWages: number;
+            netFutaTax: number;
+            blossomPeriodFutaTax: number;
+            disclaimer: string;
+          };
+        }>(`/api/year-end/form-940?year=${taxYear}`);
+        const w = res.worksheet;
+        setWorksheetPreview({
+          kind: "940",
+          title: `Form 940 FUTA Worksheet — ${w.year}`,
+          lines: [
+            { label: "W-2 employees with wages", value: String(w.employeeCount) },
+            { label: "Line 3 · Total W-2 payments", value: money(w.totalPayments) },
+            { label: "Line 5 · Payments over $7,000 cap", value: money(w.paymentsExemptOrExcess) },
+            { label: "Line 7 · Total taxable FUTA wages", value: money(w.totalFutaTaxableWages) },
+            { label: "Line 8 · Net FUTA tax (0.6%)", value: money(w.netFutaTax) },
+            { label: "Blossom-period FUTA tax (after prior YTD)", value: money(w.blossomPeriodFutaTax) },
+          ],
+          disclaimer: w.disclaimer,
+        });
+      } else {
+        const res = await api<{
+          year: number;
+          threshold: number;
+          flaggedCount: number;
+          contractors: Array<{
+            contractorName: string;
+            totalPaid: number;
+            requires1099Nec: boolean;
+          }>;
+        }>(`/api/year-end/1099-nec?year=${taxYear}`);
+        setWorksheetPreview({
+          kind: "1099",
+          title: `1099-NEC Contractor Summary — ${res.year}`,
+          lines:
+            res.contractors.length === 0
+              ? [{ label: "1099 contractors", value: "None recorded yet" }]
+              : [
+                  { label: "Contractors meeting $600 threshold", value: `${res.flaggedCount} of ${res.contractors.length}` },
+                  ...res.contractors.map((c) => ({
+                    label: `${c.contractorName} (${c.requires1099Nec ? "1099-NEC required" : "Under $600"})`,
+                    value: money(c.totalPaid),
+                  })),
+                ],
+          disclaimer:
+            "1099-NEC contractor summary for employer/CPA filing. Blossom does not e-file Form 1099-NEC.",
+        });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load the tax worksheet.");
+    } finally {
+      setWorksheetBusy(false);
+    }
+  }
+
   return (
     <div>
       <PageHeader
@@ -223,6 +337,22 @@ function PayrollRegister() {
       />
       <ErrorBanner message={error} />
       <ErrorBanner message={achError} />
+
+      <section className="mb-4 rounded-3xl border border-line bg-paper p-4 text-sm">
+        <p className="font-medium text-pine-deep">How payouts &amp; tax filings work</p>
+        <div className="mt-2 grid gap-2 text-muted sm:grid-cols-2">
+          <p>
+            <strong className="text-ink">1. Pay your team:</strong> Blossom calculates gross pay, taxes, and net pay and builds each pay stub. After you run payroll, download the{" "}
+            <strong className="text-ink">Bank ACH (.ach)</strong> file to upload to your business bank&apos;s ACH portal, or export the{" "}
+            <strong className="text-ink">Payroll CSV</strong> to pay by bank transfer or paper check. Blossom does not automatically debit your bank account.
+          </p>
+          <p>
+            <strong className="text-ink">2. File &amp; remit taxes:</strong> Use the{" "}
+            <strong className="text-ink">Form 941</strong> (quarterly), <strong className="text-ink">Form 940</strong> (annual FUTA),{" "}
+            <strong className="text-ink">W-2</strong>, and <strong className="text-ink">1099-NEC</strong> worksheets below to file and pay through EFTPS / your state portal or hand straight to your CPA.
+          </p>
+        </div>
+      </section>
 
       <div className="mb-4 rounded-3xl border border-line bg-card p-4">
         <p className="text-xs uppercase tracking-wide text-muted">Company payroll schedule</p>
@@ -354,28 +484,119 @@ function PayrollRegister() {
             </section>
           ) : null}
 
-          <div className="mb-4 flex flex-wrap gap-2">
-            <a
-              href={`/api/payroll/export?year=${end.slice(0, 4)}`}
-              className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm font-medium"
-            >
-              Year-end wage and tax summary your CPA can use for W-2s
-            </a>
-            <a
-              href={`/api/payroll/export?year=${end.slice(0, 4)}&checklist=1`}
-              className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm font-medium"
-            >
-              W-2 readiness checklist
-            </a>
-            {currentRun ? (
+          <section className="mb-4 rounded-3xl border border-line bg-card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-medium">Tax filing &amp; year-end worksheets</h2>
+                <p className="text-xs text-muted">
+                  Ready-to-file CSV worksheets for your CPA or EFTPS / state tax portals (2026 SS cap $184,500 · FUTA cap $7,000).
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <label className="flex items-center gap-1.5 text-xs text-muted">
+                  Year
+                  <input
+                    className="w-20 rounded-full border border-line bg-white px-3 py-1.5 text-sm text-ink"
+                    inputMode="numeric"
+                    value={taxYear}
+                    onChange={(event) => setTaxYear(event.target.value.replace(/[^\d]/g, "").slice(0, 4))}
+                  />
+                </label>
+                <label className="flex items-center gap-1.5 text-xs text-muted">
+                  Quarter
+                  <select
+                    className="rounded-full border border-line bg-white px-3 py-1.5 text-sm text-ink"
+                    value={taxQuarter}
+                    onChange={(event) => setTaxQuarter(Number(event.target.value) as 1 | 2 | 3 | 4)}
+                  >
+                    <option value={1}>Q1 (Jan–Mar)</option>
+                    <option value={2}>Q2 (Apr–Jun)</option>
+                    <option value={3}>Q3 (Jul–Sep)</option>
+                    <option value={4}>Q4 (Oct–Dec)</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-2">
               <a
-                href={`/paystubs/${currentRun.id}`}
-                className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm font-medium"
+                href={`/api/year-end/form-941?year=${taxYear || end.slice(0, 4)}&quarter=${taxQuarter}&format=csv`}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-4 text-sm font-medium"
               >
-                Print all stubs
+                <Download size={15} />
+                Form 941 Q{taxQuarter} (CSV)
               </a>
+              <a
+                href={`/api/year-end/form-940?year=${taxYear || end.slice(0, 4)}&format=csv`}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-4 text-sm font-medium"
+              >
+                <Download size={15} />
+                Form 940 FUTA (CSV)
+              </a>
+              <a
+                href={`/api/payroll/export?year=${taxYear || end.slice(0, 4)}`}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-4 text-sm font-medium"
+              >
+                <Download size={15} />
+                W-2 Summary (CSV)
+              </a>
+              <a
+                href={`/api/payroll/export?year=${taxYear || end.slice(0, 4)}&checklist=1`}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-4 text-sm font-medium"
+              >
+                <Download size={15} />
+                W-2 Readiness Checklist
+              </a>
+              <a
+                href={`/api/year-end/1099-nec?year=${taxYear || end.slice(0, 4)}&format=csv`}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-4 text-sm font-medium"
+              >
+                <Download size={15} />
+                1099-NEC Summary (CSV)
+              </a>
+              {currentRun ? (
+                <a
+                  href={`/paystubs/${currentRun.id}`}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm font-medium"
+                >
+                  Print all stubs
+                </a>
+              ) : null}
+            </div>
+
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button variant="ghost" disabled={worksheetBusy} onClick={() => void previewWorksheet("941")}>
+                Preview Form 941
+              </Button>
+              <Button variant="ghost" disabled={worksheetBusy} onClick={() => void previewWorksheet("940")}>
+                Preview Form 940
+              </Button>
+              <Button variant="ghost" disabled={worksheetBusy} onClick={() => void previewWorksheet("1099")}>
+                Preview 1099-NEC
+              </Button>
+            </div>
+
+            {worksheetPreview ? (
+              <div className="mt-3 rounded-2xl border border-line bg-paper p-3 text-sm">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="font-medium text-pine-deep">{worksheetPreview.title}</p>
+                  <button
+                    type="button"
+                    className="text-xs text-muted underline"
+                    onClick={() => setWorksheetPreview(null)}
+                  >
+                    Hide
+                  </button>
+                </div>
+                <dl className="grid gap-1.5">
+                  {worksheetPreview.lines.map((line) => (
+                    <Row key={line.label} label={line.label} value={line.value} />
+                  ))}
+                </dl>
+                <p className="mt-2 text-xs text-muted">{worksheetPreview.disclaimer}</p>
+              </div>
             ) : null}
-          </div>
+          </section>
 
           {data.exceptions.length > 0 ? (
             <section className="mb-4 rounded-3xl border border-line bg-card p-4">
@@ -416,7 +637,10 @@ function PayrollRegister() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="font-medium">{row.employeeName}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-medium">{row.employeeName}</p>
+                      {row.workerType === "1099" ? <Badge tone="neutral">1099</Badge> : null}
+                    </div>
                     <p className="text-xs text-muted">
                       {row.role} · {row.departmentName}
                     </p>

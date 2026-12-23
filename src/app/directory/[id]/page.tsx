@@ -52,6 +52,15 @@ export default function EmployeeRecordPage() {
   const [accountType, setAccountType] = useState<"checking" | "savings">("checking");
   const [depositNote, setDepositNote] = useState("");
   const [rehireBusy, setRehireBusy] = useState(false);
+  const [empWorkerType, setEmpWorkerType] = useState<"w2" | "1099">("w2");
+  const [priorYtdYear, setPriorYtdYear] = useState("");
+  const [priorYtdGross, setPriorYtdGross] = useState("0");
+  const [priorYtdSsWages, setPriorYtdSsWages] = useState("0");
+  const [priorYtdFutaWages, setPriorYtdFutaWages] = useState("0");
+  const [priorYtdFedWithholding, setPriorYtdFedWithholding] = useState("0");
+  const [priorYtdStateWithholding, setPriorYtdStateWithholding] = useState("0");
+  const [priorYtdNote, setPriorYtdNote] = useState("");
+  const [priorYtdBusy, setPriorYtdBusy] = useState(false);
   const payroll = access.role === "admin" || access.role === "specialist";
   const [progress, setProgress] = useState<{ percent: number; completed: number; total: number } | null>(null);
 
@@ -62,6 +71,13 @@ export default function EmployeeRecordPage() {
         setRouting(result.employee.bankRouting ?? "");
         setAccount(result.employee.bankAccount ?? "");
         setAccountType(result.employee.bankAccountType ?? "checking");
+        setEmpWorkerType(result.employee.workerType === "1099" ? "1099" : "w2");
+        setPriorYtdYear(result.employee.priorYtdYear ? String(result.employee.priorYtdYear) : String(result.w2.year));
+        setPriorYtdGross(String(result.employee.priorYtdGross ?? 0));
+        setPriorYtdSsWages(String(result.employee.priorYtdSsWages ?? 0));
+        setPriorYtdFutaWages(String(result.employee.priorYtdFutaWages ?? 0));
+        setPriorYtdFedWithholding(String(result.employee.priorYtdFedWithholding ?? 0));
+        setPriorYtdStateWithholding(String(result.employee.priorYtdStateWithholding ?? 0));
         setError("");
       })
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load this record."));
@@ -137,6 +153,12 @@ export default function EmployeeRecordPage() {
             <p className="text-sm text-muted">
               {data.employee.role} · {data.employee.departmentName} · {money(data.employee.payRate)}/hr
             </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+              <span>Worker classification:</span>
+              <Badge tone={data.employee.workerType === "1099" ? "neutral" : "pine"}>
+                {data.employee.workerType === "1099" ? "1099 Contractor" : "W-2 Employee"}
+              </Badge>
+            </div>
             <p className="mt-2 text-sm">
               Pay schedule: {payFrequencyLabel(data.employee.payFrequency)}
             </p>
@@ -198,6 +220,111 @@ export default function EmployeeRecordPage() {
             </form>
           ) : null}
 
+          {payroll ? (
+            <form
+              className="grid gap-3 rounded-3xl border border-line bg-card p-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setPriorYtdBusy(true);
+                setPriorYtdNote("");
+                void api<{ employee: Employee }>(`/api/employees/${data.employee.id}/prior-ytd`, {
+                  method: "PATCH",
+                  body: JSON.stringify({
+                    workerType: empWorkerType,
+                    priorYtdYear: priorYtdYear.trim() ? Number(priorYtdYear) : null,
+                    priorYtdGross: Number(priorYtdGross || 0),
+                    priorYtdSsWages: Number(priorYtdSsWages || 0),
+                    priorYtdFutaWages: Number(priorYtdFutaWages || 0),
+                    priorYtdFedWithholding: Number(priorYtdFedWithholding || 0),
+                    priorYtdStateWithholding: Number(priorYtdStateWithholding || 0),
+                  }),
+                })
+                  .then(() => api<RecordResponse>(`/api/employees/${params.id}/record`))
+                  .then((refreshed) => {
+                    setData(refreshed);
+                    setPriorYtdNote("Prior YTD and worker classification saved.");
+                    setError("");
+                  })
+                  .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not save prior YTD."))
+                  .finally(() => setPriorYtdBusy(false));
+              }}
+            >
+              <h2 className="font-medium">Prior YTD (Switching Mid-Year) &amp; Worker Type</h2>
+              <p className="text-sm text-muted">
+                Switching from ADP, Gusto, or Paychex mid-year? Enter prior-provider totals so Social Security ($184,500 cap), FUTA ($7,000 cap), and year-end summaries stay accurate from your first Blossom pay run.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Worker type">
+                  <select
+                    className={inputClass}
+                    value={empWorkerType}
+                    onChange={(event) => setEmpWorkerType(event.target.value === "1099" ? "1099" : "w2")}
+                  >
+                    <option value="w2">W-2 Employee</option>
+                    <option value="1099">1099 Contractor ($0 tax withholding)</option>
+                  </select>
+                </Field>
+                <Field label="Prior YTD tax year">
+                  <input
+                    className={inputClass}
+                    inputMode="numeric"
+                    value={priorYtdYear}
+                    onChange={(event) => setPriorYtdYear(event.target.value.replace(/[^\d]/g, "").slice(0, 4))}
+                    placeholder="2026"
+                  />
+                </Field>
+                <Field label="Prior YTD gross wages ($)">
+                  <input
+                    className={inputClass}
+                    inputMode="decimal"
+                    value={priorYtdGross}
+                    onChange={(event) => setPriorYtdGross(event.target.value)}
+                  />
+                </Field>
+                {empWorkerType === "w2" ? (
+                  <>
+                    <Field label="Prior YTD Social Security wages ($)">
+                      <input
+                        className={inputClass}
+                        inputMode="decimal"
+                        value={priorYtdSsWages}
+                        onChange={(event) => setPriorYtdSsWages(event.target.value)}
+                      />
+                    </Field>
+                    <Field label="Prior YTD FUTA wages ($)">
+                      <input
+                        className={inputClass}
+                        inputMode="decimal"
+                        value={priorYtdFutaWages}
+                        onChange={(event) => setPriorYtdFutaWages(event.target.value)}
+                      />
+                    </Field>
+                    <Field label="Prior YTD federal tax withheld ($)">
+                      <input
+                        className={inputClass}
+                        inputMode="decimal"
+                        value={priorYtdFedWithholding}
+                        onChange={(event) => setPriorYtdFedWithholding(event.target.value)}
+                      />
+                    </Field>
+                    <Field label="Prior YTD state tax withheld ($)">
+                      <input
+                        className={inputClass}
+                        inputMode="decimal"
+                        value={priorYtdStateWithholding}
+                        onChange={(event) => setPriorYtdStateWithholding(event.target.value)}
+                      />
+                    </Field>
+                  </>
+                ) : null}
+              </div>
+              {priorYtdNote ? <p className="text-sm text-pine">{priorYtdNote}</p> : null}
+              <Button type="submit" disabled={priorYtdBusy}>
+                {priorYtdBusy ? "Saving…" : "Save Prior YTD"}
+              </Button>
+            </form>
+          ) : null}
+
           <section className="rounded-3xl border border-line bg-card p-4">
             <h2 className="mb-3 font-medium">Benefits</h2>
             <div className="grid gap-2">
@@ -250,7 +377,11 @@ export default function EmployeeRecordPage() {
 
           <section className="rounded-3xl border border-line bg-card p-4">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="font-medium">Year-end wage and tax summary your CPA can use for W-2s, {data.w2.year}</h2>
+              <h2 className="font-medium">
+                {data.employee.workerType === "1099"
+                  ? `Year-end 1099-NEC contractor payment summary, ${data.w2.year}`
+                  : `Year-end wage and tax summary your CPA can use for W-2s, ${data.w2.year}`}
+              </h2>
               <Badge tone="pine">Year to date</Badge>
             </div>
             <p className="text-sm text-muted">
