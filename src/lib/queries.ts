@@ -31,6 +31,11 @@ type EmployeeRow = {
   email: string;
   hire_date: string;
   status: Employee["status"];
+  terminated_at?: string | null;
+  termination_type?: string | null;
+  termination_reason?: string | null;
+  include_in_final_pay?: boolean | number | null;
+  rehired_at?: string | null;
   bank_routing: string;
   bank_account: string;
   bank_account_type: string;
@@ -131,6 +136,11 @@ export function mapEmployee(row: EmployeeRow): Employee {
     email: row.email,
     hireDate: String(row.hire_date).slice(0, 10),
     status: row.status,
+    terminatedAt: row.terminated_at ? String(row.terminated_at).slice(0, 10) : null,
+    terminationType: (row.termination_type === "voluntary" || row.termination_type === "involuntary" || row.termination_type === "other" ? row.termination_type : ""),
+    terminationReason: row.termination_reason ?? "",
+    includeInFinalPay: row.include_in_final_pay === true || row.include_in_final_pay === 1,
+    rehiredAt: row.rehired_at ? String(row.rehired_at).slice(0, 10) : null,
     bankAccountLast4: row.bank_last4 || last4(row.bank_account) || "",
     taxState: row.tax_state ?? "",
     federalWithholdingOverride: row.federal_withholding_override == null ? null : num(row.federal_withholding_override),
@@ -228,7 +238,7 @@ export function mapPolicy(row: PolicyRow): Policy {
 const employeeSelect = `
   select e.id, e.first_name, e.last_name, e.role, e.role_id, e.department_id,
          d.name as department_name, d.color as department_color,
-         e.pay_rate, e.withholding_rate, e.retirement_rate, e.pay_frequency, e.access_level, e.app_role, e.phone, e.email, e.hire_date::text as hire_date, e.status,
+         e.pay_rate, e.withholding_rate, e.retirement_rate, e.pay_frequency, e.access_level, e.app_role, e.phone, e.email, e.hire_date::text as hire_date, e.status, e.terminated_at::text as terminated_at, e.termination_type, e.termination_reason, e.include_in_final_pay, e.rehired_at::text as rehired_at,
          e.bank_routing, e.bank_account, e.bank_account_type, e.bank_last4, e.tax_state,
          e.federal_withholding_override, e.state_withholding_override, e.ss_withholding_override, e.medicare_withholding_override,
          e.permission_role_id, e.worksite_id, e.flat_withholding_override,

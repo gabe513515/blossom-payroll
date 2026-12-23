@@ -1,4 +1,5 @@
 import { csvCell } from "./csv";
+import { businessToday } from "./dates";
 import { sql } from "./db";
 import { listEmployees } from "./queries";
 
@@ -11,28 +12,38 @@ export type W2ChecklistRow = {
   missingDirectDeposit: boolean;
 };
 
-export async function w2ReadinessChecklist(companyId: number): Promise<W2ChecklistRow[]> {
-  const employees = await listEmployees(companyId);
-  const rows = await sql<{
-    employee_id: number;
-    address_line1: string;
-    city: string;
-    state: string;
-    postal_code: string;
-    i9_ssn_last4: string;
-    w4_filing_status: string;
-    bank_account_last4: string;
-  }>(
-    `select e.id as employee_id, o.address_line1, o.city, o.state, o.postal_code, o.i9_ssn_last4, o.w4_filing_status,
-            coalesce(nullif(o.bank_account_last4, ''), e.bank_last4) as bank_account_last4
-     from employees e
-     left join employee_onboarding o on o.employee_id = e.id
-     where e.company_id = $1`,
-    [companyId],
-  );
+export async function w2ReadinessChecklist(companyId: number, year = businessToday().slice(0, 4)): Promise<W2ChecklistRow[]> {
+  const [employees, rows, paidRows] = await Promise.all([
+    listEmployees(companyId),
+    sql<{
+      employee_id: number;
+      address_line1: string;
+      city: string;
+      state: string;
+      postal_code: string;
+      i9_ssn_last4: string;
+      w4_filing_status: string;
+      bank_account_last4: string;
+    }>(
+      `select e.id as employee_id, o.address_line1, o.city, o.state, o.postal_code, o.i9_ssn_last4, o.w4_filing_status,
+              coalesce(nullif(o.bank_account_last4, ''), e.bank_last4) as bank_account_last4
+       from employees e
+       left join employee_onboarding o on o.employee_id = e.id
+       where e.company_id = $1`,
+      [companyId],
+    ),
+    sql<{ employee_id: number }>(
+      `select distinct s.employee_id
+       from pay_stubs s
+       join pay_runs r on r.id = s.pay_run_id
+       where r.company_id = $1 and r.period_end >= $2 and r.period_end < $3`,
+      [companyId, `${year}-01-01`, `${Number(year) + 1}-01-01`],
+    ),
+  ]);
   const byId = new Map(rows.map((row) => [row.employee_id, row]));
+  const paidIds = new Set(paidRows.map((row) => row.employee_id));
   return employees
-    .filter((employee) => employee.status !== "inactive")
+    .filter((employee) => (employee.status !== "inactive" && employee.status !== "terminated") || paidIds.has(employee.id))
     .map((employee) => {
       const row = byId.get(employee.id);
       return {
@@ -57,12 +68,12 @@ export async function yearEndSummaryCsv(companyId: number, year: string): Promis
     net_pay: string | number;
   }>(
     `select e.first_name || ' ' || e.last_name as employee_name,
-            coalesce(sum(s.gross_pay), 0) as wages,
-            coalesce(sum(s.federal_withholding), 0) as federal,
-            coalesce(sum(s.state_withholding), 0) as state,
-            coalesce(sum(s.social_security), 0) as social_security,
-            coalesce(sum(s.medicare), 0) as medicare,
-            coalesce(sum(s.net_pay), 0) as net_pay
+            coalesce(sum(case when r.id is not null then s.gross_pay else 0 end), 0) as wages,
+            coalesce(sum(case when r.id is not null then s.federal_withholding else 0 end), 0) as federal,
+            coalesce(sum(case when r.id is not null then s.state_withholding else 0 end), 0) as state,
+            coalesce(sum(case when r.id is not null then s.social_security else 0 end), 0) as social_security,
+            coalesce(sum(case when r.id is not null then s.medicare else 0 end), 0) as medicare,
+            coalesce(sum(case when r.id is not null then s.net_pay else 0 end), 0) as net_pay
      from employees e
      left join pay_stubs s on s.employee_id = e.id
      left join pay_runs r on r.id = s.pay_run_id and r.company_id = $1 and r.period_end >= $2 and r.period_end < $3

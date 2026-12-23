@@ -51,6 +51,7 @@ export default function EmployeeRecordPage() {
   const [account, setAccount] = useState("");
   const [accountType, setAccountType] = useState<"checking" | "savings">("checking");
   const [depositNote, setDepositNote] = useState("");
+  const [rehireBusy, setRehireBusy] = useState(false);
   const payroll = access.role === "admin" || access.role === "specialist";
   const [progress, setProgress] = useState<{ percent: number; completed: number; total: number } | null>(null);
 
@@ -89,6 +90,49 @@ export default function EmployeeRecordPage() {
       <ErrorBanner message={error} />
       {data ? (
         <div className="grid gap-4">
+          {data.employee.status === "terminated" || data.employee.status === "inactive" ? (
+            <section className="rounded-3xl border border-red-200 bg-red-50/60 p-4 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={data.employee.status === "terminated" ? "bad" : "neutral"}>
+                      {data.employee.status === "terminated" ? "Terminated" : "Inactive"}
+                    </Badge>
+                    {data.employee.terminatedAt ? <span className="text-muted">Effective {data.employee.terminatedAt}</span> : null}
+                    {data.employee.terminationType ? <span className="text-muted">({data.employee.terminationType})</span> : null}
+                  </div>
+                  {data.employee.terminationReason ? <p className="mt-2 text-ink">{data.employee.terminationReason}</p> : null}
+                  <p className="mt-1 text-xs text-muted">
+                    {data.employee.includeInFinalPay
+                      ? "Included in the next payroll run for final pay. Historical pay stubs and year-end records stay preserved."
+                      : "Excluded from regular payroll runs, clock-in, and new shifts. All historical pay stubs and tax summaries stay preserved."}
+                  </p>
+                </div>
+                {payroll ? (
+                  <Button
+                    variant="secondary"
+                    disabled={rehireBusy}
+                    onClick={() => {
+                      setRehireBusy(true);
+                      void api<{ employee: Employee }>(`/api/employees/${data.employee.id}/rehire`, {
+                        method: "POST",
+                        body: JSON.stringify({}),
+                      })
+                        .then((res) => {
+                          setData((prev) => (prev ? { ...prev, employee: res.employee } : prev));
+                          setError("");
+                        })
+                        .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not rehire this employee."))
+                        .finally(() => setRehireBusy(false));
+                    }}
+                  >
+                    {rehireBusy ? "Reactivating…" : "Rehire / Reactivate"}
+                  </Button>
+                ) : null}
+              </div>
+            </section>
+          ) : null}
+
           <section className="rounded-3xl border border-line bg-card p-4">
             <p className="text-sm text-muted">
               {data.employee.role} · {data.employee.departmentName} · {money(data.employee.payRate)}/hr

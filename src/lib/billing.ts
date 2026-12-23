@@ -146,7 +146,7 @@ export async function readCompanyBilling(companyId: number): Promise<CompanyBill
 
 export async function employeeCount(companyId: number): Promise<number> {
   const rows = await sql<{ count: string | number }>(
-    "select count(*)::int as count from employees where company_id = $1 and status <> 'inactive'",
+    "select count(*)::int as count from employees where company_id = $1 and status not in ('inactive', 'terminated')",
     [companyId],
   );
   return Number(rows[0]?.count ?? 0);

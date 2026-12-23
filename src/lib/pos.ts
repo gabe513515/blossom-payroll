@@ -600,7 +600,7 @@ export async function listCashierCandidates(companyId: number) {
   return sql<{ id: number; first_name: string; last_name: string; email: string; pos_cashier: boolean | number; app_role: string }>(
     `select id, first_name, last_name, email, pos_cashier, app_role
      from employees
-     where company_id = $1 and status <> 'inactive'
+     where company_id = $1 and status not in ('inactive', 'terminated')
      order by last_name, first_name`,
     [companyId],
   );

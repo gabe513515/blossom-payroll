@@ -7,6 +7,8 @@ export function PublicFooter() {
       <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p>© 2026 Blossom Payroll · Owned by Gabriel Eduardo Rafael Espinoza</p>
         <p>
+          <Link href="/compare" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Compare</Link>
+          {" · "}
           <Link href="/calculator" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Payroll calculator</Link>
           {" · "}
           <Link href="/pos" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">POS</Link>
@@ -14,6 +16,8 @@ export function PublicFooter() {
           <Link href="/templates" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Templates</Link>
           {" · "}
           <FeedbackLink />
+          {" · "}
+          <Link href="/trust" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Trust &amp; Compliance</Link>
           {" · "}
           <Link href="/privacy" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Privacy</Link>
           {" · "}

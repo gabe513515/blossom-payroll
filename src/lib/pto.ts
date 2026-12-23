@@ -77,7 +77,7 @@ export async function listPtoBalances(companyId: number, employeeId: number | nu
   const policy = await getPtoPolicy(companyId);
   const employees = await sql<{ id: number; first_name: string; last_name: string }>(
     `select id, first_name, last_name from employees
-     where company_id = $1 and status <> 'inactive' and ($2::int is null or id = $2)
+     where company_id = $1 and status not in ('inactive', 'terminated') and ($2::int is null or id = $2)
      order by last_name, first_name`,
     [companyId, employeeId],
   );

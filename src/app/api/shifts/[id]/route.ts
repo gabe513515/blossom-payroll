@@ -25,6 +25,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const employeeId = requiredId(body.employeeId, "Employee");
     const employee = await getEmployee(manager.companyId, employeeId);
     if (!employee) throw new HttpError(400, "Employee was not found.");
+    if (employee.status !== "active") throw new HttpError(400, "Only active employees can be scheduled.");
     const date = requiredDate(body.date, "Date");
     const startTime = requiredTime(body.startTime, "Start time");
     const endTime = requiredTime(body.endTime, "End time");

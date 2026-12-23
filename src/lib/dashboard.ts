@@ -37,7 +37,7 @@ export async function loadDashboard(viewer: CompanyViewer) {
       `select e.id as employee_id, e.first_name, e.last_name
        from employees e
        join employee_onboarding o on o.employee_id = e.id
-       where e.company_id = $1 and e.status <> 'inactive' and o.i9_status = 'section_1_complete'`,
+       where e.company_id = $1 and e.status not in ('inactive', 'terminated') and o.i9_status = 'section_1_complete'`,
       [viewer.companyId],
     ),
   ]);

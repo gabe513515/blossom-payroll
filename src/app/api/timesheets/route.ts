@@ -62,6 +62,12 @@ export async function POST(request: Request) {
     const employee = await getEmployee(manager.companyId, employeeId);
     if (!employee) throw new HttpError(400, "Employee was not found.");
     const workDate = requiredDate(body.workDate, "Work date");
+    if (employee.status === "inactive") {
+      throw new HttpError(400, "Inactive employees cannot have new timesheets added.");
+    }
+    if (employee.status === "terminated" && employee.terminatedAt && workDate > employee.terminatedAt) {
+      throw new HttpError(400, "Cannot record hours after this employee's termination date.");
+    }
     const clockIn = requiredTime(body.clockIn, "Clock in");
     const clockOut = requiredTime(body.clockOut, "Clock out");
     assertTimeOrder(clockIn, clockOut);

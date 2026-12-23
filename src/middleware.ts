@@ -9,6 +9,8 @@ const PUBLIC_EXACT = new Set([
   "/pos",
   "/templates",
   "/calculator",
+  "/compare",
+  "/trust",
   "/signin",
   "/signup",
   "/verify",

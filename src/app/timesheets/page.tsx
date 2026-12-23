@@ -33,7 +33,7 @@ export default function TimesheetsPage() {
   async function openAdd() {
     try {
       const result = await api<{ employees: Employee[] }>("/api/employees");
-      setEmployees(result.employees.filter((employee) => employee.status !== "inactive"));
+      setEmployees(result.employees.filter((employee) => employee.status !== "inactive" && employee.status !== "terminated"));
       setAdding(true);
       setError("");
     } catch (err) {

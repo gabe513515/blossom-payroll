@@ -1,4 +1,5 @@
-export type EmployeeStatus = "active" | "on_leave" | "inactive";
+export type EmployeeStatus = "active" | "on_leave" | "inactive" | "terminated";
+export type TerminationType = "voluntary" | "involuntary" | "other";
 export type TimesheetStatus = "pending" | "approved" | "flagged";
 export type PayFrequency = "weekly" | "biweekly";
 export type AccessLevel = "manager" | "staff";
@@ -49,6 +50,11 @@ export type Employee = {
   email: string;
   hireDate: string;
   status: EmployeeStatus;
+  terminatedAt?: string | null;
+  terminationType?: TerminationType | "";
+  terminationReason?: string;
+  includeInFinalPay?: boolean;
+  rehiredAt?: string | null;
   bankRouting?: string;
   bankAccount?: string;
   bankAccountType?: "checking" | "savings";

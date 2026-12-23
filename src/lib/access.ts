@@ -48,7 +48,7 @@ function recordEmail(identity: SignedIn): string {
 function pickEmployeeMatch<T extends { id: number; status?: string | null }>(matches: T[]): T | null {
   if (matches.length === 0) return null;
   if (matches.length === 1) return matches[0];
-  const active = matches.filter((row) => (row.status ?? "active") !== "inactive");
+  const active = matches.filter((row) => (row.status ?? "active") !== "inactive" && row.status !== "terminated");
   const pool = active.length > 0 ? active : matches;
   return [...pool].sort((a, b) => b.id - a.id)[0];
 }

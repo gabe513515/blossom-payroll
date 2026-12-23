@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { api, money } from "@/lib/api";
+import { businessToday } from "@/lib/dates";
 import { payFrequencyLabel } from "@/lib/pay-schedule";
-import type { AccessLevel, Department, Employee, EmployeeStatus, JobRole, PayFrequency } from "@/lib/types";
+import type { AccessLevel, Department, Employee, EmployeeStatus, JobRole, PayFrequency, TerminationType } from "@/lib/types";
 import { canManageHiring, canRunPayroll, useAccess } from "@/components/AccessProvider";
 import {
   emptyOfferDraft,
@@ -55,7 +56,7 @@ const blank = (role: JobRole | undefined, departmentId: number, payFrequency: Pa
   appRole: "employee",
   phone: "",
   email: "",
-  hireDate: "2026-12-21",
+  hireDate: businessToday(),
   status: "active",
   sendOfferEmail: true,
 });
@@ -137,6 +138,13 @@ function DirectoryDesk() {
   const [copiedLink, setCopiedLink] = useState("");
   const [savingOffer, setSavingOffer] = useState(false);
   const [offerEmailTouched, setOfferEmailTouched] = useState(false);
+  const [termTarget, setTermTarget] = useState<Employee | null>(null);
+  const [termDate, setTermDate] = useState(businessToday());
+  const [termType, setTermType] = useState<TerminationType>("voluntary");
+  const [termReason, setTermReason] = useState("");
+  const [termFinalPay, setTermFinalPay] = useState(true);
+  const [termBusy, setTermBusy] = useState(false);
+  const [statusNotice, setStatusNotice] = useState("");
 
   async function load() {
     try {
@@ -163,7 +171,12 @@ function DirectoryDesk() {
       const haystack = `${employee.firstName} ${employee.lastName} ${employee.role} ${employee.email} ${employee.phone}`.toLowerCase();
       const matchesQuery = needle === "" || haystack.includes(needle);
       const matchesDepartment = departmentId === "all" || String(employee.departmentId) === departmentId;
-      const matchesStatus = status === "all" || employee.status === status;
+      const matchesStatus =
+        status === "all"
+          ? true
+          : status === "terminated_or_inactive"
+            ? employee.status === "terminated" || employee.status === "inactive"
+            : employee.status === status;
       return matchesQuery && matchesDepartment && matchesStatus;
     });
   }, [employees, query, departmentId, status]);
@@ -211,6 +224,58 @@ function DirectoryDesk() {
     }
   }
 
+  async function submitTermination() {
+    if (!termTarget) return;
+    setTermBusy(true);
+    try {
+      const result = await api<{ employee: Employee; removedFutureShifts?: number }>(
+        `/api/employees/${termTarget.id}/terminate`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            terminatedAt: termDate,
+            terminationType: termType,
+            terminationReason: termReason,
+            includeInFinalPay: termFinalPay,
+          }),
+        },
+      );
+      const removed = result.removedFutureShifts ?? 0;
+      setStatusNotice(
+        `${termTarget.firstName} ${termTarget.lastName} was terminated effective ${termDate}.` +
+          (removed > 0 ? ` ${removed} future shift${removed === 1 ? "" : "s"} removed.` : "") +
+          (termFinalPay ? " Included in the next payroll run for final pay." : " Excluded from future payroll runs.") +
+          " Historical pay stubs and tax records are preserved.",
+      );
+      setTermTarget(null);
+      setTermReason("");
+      setError("");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not terminate this employee.");
+    } finally {
+      setTermBusy(false);
+    }
+  }
+
+  async function rehireEmployee(employee: Employee) {
+    setTermBusy(true);
+    try {
+      await api(`/api/employees/${employee.id}/rehire`, { method: "POST", body: JSON.stringify({}) });
+      setStatusNotice(`${employee.firstName} ${employee.lastName} was rehired and marked active.`);
+      setError("");
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not rehire this employee.");
+    } finally {
+      setTermBusy(false);
+    }
+  }
+
+  const activeCount = employees.filter((e) => e.status === "active").length;
+  const terminatedCount = employees.filter((e) => e.status === "terminated" || e.status === "inactive").length;
+
+
   return (
     <div>
       <PageHeader
@@ -247,6 +312,14 @@ function DirectoryDesk() {
         }
       />
       <ErrorBanner message={error} />
+      {statusNotice ? (
+        <div className="mb-4 flex items-start justify-between gap-3 rounded-3xl border border-line bg-card p-4 text-sm">
+          <p className="text-ink">{statusNotice}</p>
+          <button type="button" className="text-xs text-muted" onClick={() => setStatusNotice("")}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
       {offerNotice ? (
         <OfferSentBanner
           name={offerNotice.name}
@@ -287,11 +360,38 @@ function DirectoryDesk() {
           <option value="all">All statuses</option>
           <option value="active">Active</option>
           <option value="on_leave">On leave</option>
+          <option value="terminated_or_inactive">Terminated / Inactive ({terminatedCount})</option>
+          <option value="terminated">Terminated</option>
           <option value="inactive">Inactive</option>
         </select>
       </div>
 
-      <p className="mb-3 text-sm text-muted">{visible.length} people</p>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+        <p>{visible.length} people ({activeCount} active{terminatedCount > 0 ? `, ${terminatedCount} terminated/inactive` : ""})</p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setStatus("all")}
+            className={`rounded-full px-3 py-1 text-xs ${status === "all" ? "bg-pine text-white" : "border border-line bg-white text-pine-deep"}`}
+          >
+            All
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatus("active")}
+            className={`rounded-full px-3 py-1 text-xs ${status === "active" ? "bg-pine text-white" : "border border-line bg-white text-pine-deep"}`}
+          >
+            Active ({activeCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatus("terminated_or_inactive")}
+            className={`rounded-full px-3 py-1 text-xs ${status === "terminated_or_inactive" ? "bg-pine text-white" : "border border-line bg-white text-pine-deep"}`}
+          >
+            Terminated / Inactive ({terminatedCount})
+          </button>
+        </div>
+      </div>
 
       <div className="grid gap-3 md:grid-cols-2">
         {visible.map((employee) => (
@@ -394,7 +494,39 @@ function DirectoryDesk() {
               >
                 Edit
               </button>
+              {employee.status === "terminated" || employee.status === "inactive" ? (
+                <button
+                  type="button"
+                  disabled={termBusy}
+                  className="inline-flex min-h-11 items-center rounded-full border border-pine bg-white px-4 text-sm font-medium text-pine-deep"
+                  onClick={() => void rehireEmployee(employee)}
+                >
+                  Rehire / Reactivate
+                </button>
+              ) : access.employeeId !== employee.id ? (
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 items-center rounded-full border border-red-200 bg-white px-4 text-sm text-red-700"
+                  onClick={() => {
+                    setTermTarget(employee);
+                    setTermDate(businessToday());
+                    setTermType("voluntary");
+                    setTermReason("");
+                    setTermFinalPay(true);
+                  }}
+                >
+                  Terminate
+                </button>
+              ) : null}
             </div>
+            {employee.status === "terminated" ? (
+              <p className="mt-3 rounded-2xl bg-paper px-3 py-2 text-xs text-muted">
+                Terminated{employee.terminatedAt ? ` on ${employee.terminatedAt}` : ""}
+                {employee.terminationType ? ` (${employee.terminationType})` : ""}
+                {employee.includeInFinalPay ? " · Pending final pay run" : " · Excluded from regular payroll"}
+                {employee.terminationReason ? ` — ${employee.terminationReason}` : ""}
+              </p>
+            ) : null}
           </article>
         ))}
       </div>
@@ -590,11 +722,80 @@ function DirectoryDesk() {
                 <option value="active">Active</option>
                 <option value="on_leave">On leave</option>
                 <option value="inactive">Inactive</option>
+                <option value="terminated">Terminated</option>
               </select>
             </Field>
             <Button type="submit" disabled={saving}>
               Save employee
             </Button>
+          </form>
+        </Modal>
+      ) : null}
+
+      {termTarget ? (
+        <Modal title={`Terminate ${termTarget.firstName} ${termTarget.lastName}`} onClose={() => setTermTarget(null)}>
+          <form
+            className="grid gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submitTermination();
+            }}
+          >
+            <p className="text-sm leading-6 text-muted">
+              Terminated employees cannot clock in or be assigned to new shifts. Any future shifts after the termination date are removed. All historical pay stubs, W-2 wage summaries, and audit records stay preserved.
+            </p>
+            <Field label="Termination date">
+              <input
+                className={inputClass}
+                type="date"
+                required
+                value={termDate}
+                onChange={(event) => setTermDate(event.target.value)}
+              />
+            </Field>
+            <Field label="Termination type">
+              <select
+                className={inputClass}
+                value={termType}
+                onChange={(event) => setTermType(event.target.value as TerminationType)}
+              >
+                <option value="voluntary">Voluntary resignation</option>
+                <option value="involuntary">Involuntary termination</option>
+                <option value="other">Other</option>
+              </select>
+            </Field>
+            <Field label="Reason / notes (internal)">
+              <textarea
+                className={inputClass}
+                rows={3}
+                maxLength={500}
+                placeholder="Optional internal offboarding notes"
+                value={termReason}
+                onChange={(event) => setTermReason(event.target.value)}
+              />
+            </Field>
+            <label className="flex items-start gap-2.5 rounded-2xl bg-paper px-3 py-3 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={termFinalPay}
+                onChange={(event) => setTermFinalPay(event.target.checked)}
+              />
+              <span>
+                <span className="block font-medium text-ink">Include in next payroll run for final pay</span>
+                <span className="block text-xs text-muted">
+                  Check state final-paycheck timing rules. Once paid in the final run, this person is automatically excluded from future regular payroll runs.
+                </span>
+              </span>
+            </label>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button type="submit" disabled={termBusy}>
+                {termBusy ? "Terminating…" : "Confirm termination"}
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => setTermTarget(null)}>
+                Cancel
+              </Button>
+            </div>
           </form>
         </Modal>
       ) : null}
@@ -652,5 +853,6 @@ function OfferSentBanner({
 function StatusBadge({ status }: { status: EmployeeStatus }) {
   if (status === "active") return <Badge tone="good">Active</Badge>;
   if (status === "on_leave") return <Badge tone="warn">On leave</Badge>;
+  if (status === "terminated") return <Badge tone="bad">Terminated</Badge>;
   return <Badge>Inactive</Badge>;
 }
