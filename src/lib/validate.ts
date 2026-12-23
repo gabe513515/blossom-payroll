@@ -1,5 +1,5 @@
 import { isIsoDate, isTime, minutesFromTime } from "./dates";
-import type { AccessLevel, EmployeeStatus, PayFrequency, TimesheetStatus } from "./types";
+import type { AccessLevel, EmployeeStatus, PayFrequency, TerminationType, TimesheetStatus } from "./types";
 
 export class HttpError extends Error {
   status: number;
@@ -79,8 +79,13 @@ export function payFrequency(value: unknown): PayFrequency {
 }
 
 export function employeeStatus(value: unknown): EmployeeStatus {
-  if (value === "active" || value === "on_leave" || value === "inactive") return value;
-  throw new HttpError(400, "Status must be active, on leave, or inactive.");
+  if (value === "active" || value === "on_leave" || value === "inactive" || value === "terminated") return value;
+  throw new HttpError(400, "Status must be active, on leave, inactive, or terminated.");
+}
+
+export function terminationType(value: unknown): TerminationType {
+  if (value === "voluntary" || value === "involuntary" || value === "other") return value;
+  throw new HttpError(400, "Termination type must be voluntary, involuntary, or other.");
 }
 
 export function timesheetStatus(value: unknown): TimesheetStatus {

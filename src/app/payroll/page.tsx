@@ -155,7 +155,7 @@ function PayrollRegister() {
   async function markPaid() {
     setBusy(true);
     try {
-      await api("/api/payroll/pay", { method: "POST", body: JSON.stringify({ start, end }) });
+      await api("/api/payroll/pay", { method: "POST", body: JSON.stringify({ start, end, frequency }) });
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not mark payroll paid.");
@@ -210,13 +210,15 @@ function PayrollRegister() {
         title="Pay register"
         description="Approved hours become gross pay, with overtime and tips. Federal, state, Social Security, and Medicare withholding come off each stub. Blossom does not file or pay payroll taxes. Your business or your CPA files and pays them."
         actions={
-          <a
-            href={`/api/payroll/export?start=${start}&end=${end}&frequency=${frequency}`}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium"
-          >
-            <Download size={16} />
-            Export CSV
-          </a>
+          start && end ? (
+            <a
+              href={`/api/payroll/export?start=${start}&end=${end}&frequency=${frequency}`}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium"
+            >
+              <Download size={16} />
+              Export CSV
+            </a>
+          ) : null
         }
       />
       <ErrorBanner message={error} />
@@ -386,6 +388,21 @@ function PayrollRegister() {
                   </li>
                 ))}
               </ul>
+            </section>
+          ) : null}
+
+          {data.stubs.length === 0 && data.exceptions.length === 0 ? (
+            <section className="mb-4 rounded-3xl border border-line bg-card p-5 text-sm">
+              <p className="font-medium text-pine-deep">No approved hours for this pay period yet</p>
+              <p className="mt-1 text-muted">
+                Record or approve employee hours on the Timesheets page first, then return here to run payroll.
+              </p>
+              <a
+                href="/timesheets"
+                className="mt-3 inline-flex min-h-11 items-center rounded-full bg-pine px-4 text-sm font-medium text-white"
+              >
+                Open Timesheets
+              </a>
             </section>
           ) : null}
 

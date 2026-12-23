@@ -56,6 +56,9 @@ export function LandingPage() {
           <a href="#pricing" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Plans &amp; pricing
           </a>
+          <Link href="/compare" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+            Compare
+          </Link>
           <Link href="/calculator" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Payroll calculator
           </Link>

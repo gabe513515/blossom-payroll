@@ -88,7 +88,15 @@ export async function runPayrollForCompany(input: {
      values ${placeholders.join(", ")}`,
     values,
   );
-  await writeAudit({
+  // Clear include_in_final_pay for any terminated employees who just received their final pay stub.
+  const paidEmployeeIds = stubs.map((stub) => stub.employeeId);
+  for (const empId of paidEmployeeIds) {
+    await sql(
+      "update employees set include_in_final_pay = false, updated_at = now() where id = $1 and company_id = $2 and status = 'terminated' and include_in_final_pay = true",
+      [empId, input.companyId],
+    );
+  }
+    await writeAudit({
     companyId: input.companyId,
     actorSub: input.actorSub,
     actorEmail: input.actorEmail,
@@ -104,16 +112,19 @@ export async function markPayrollPaid(input: {
   companyId: number;
   start: string;
   end: string;
+  frequency?: PayFrequency;
   actorSub: string;
   actorEmail: string;
   source?: "manual" | "automatic";
 }): Promise<number> {
+  await assertBillingAllowsPayroll(input.companyId);
   const updated = await sql<{ id: number }>(
     `update pay_runs
      set status = 'paid', paid_at = now()
      where company_id = $1 and period_start = $2 and period_end = $3 and status = 'processed'
+       and ($4::text is null or pay_frequency = $4)
      returning id`,
-    [input.companyId, input.start, input.end],
+    [input.companyId, input.start, input.end, input.frequency ?? null],
   );
   if (!updated[0]) throw new HttpError(400, "Run payroll for this period before marking it paid.");
   try {

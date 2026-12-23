@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     const visibleEmployees = team ? employees : employees.filter((employee) => employee.id === viewer.employeeId);
     const visibleShifts = team ? shifts : shifts.filter((shift) => shift.employeeId === viewer.employeeId);
     const staff = visibleEmployees
-      .filter((employee) => employee.status !== "inactive")
+      .filter((employee) => employee.status !== "inactive" && employee.status !== "terminated")
       .map((employee) => {
         const row = {
           ...(payroll ? employee : hideEmployeePay(employee)),

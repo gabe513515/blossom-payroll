@@ -87,7 +87,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     );
     await discardUnconfirmedPasswordAccounts(emailAddress(body.email));
     await recordDirectoryGrant(manager.companyId, emailAddress(body.email), grantedRole, manager.sub);
-    if (employeeStatus(body.status) === "inactive") {
+    if (employeeStatus(body.status) === "inactive" || employeeStatus(body.status) === "terminated") {
       await revokeSessionsForEmail(emailAddress(body.email));
     }
     await writeAudit({

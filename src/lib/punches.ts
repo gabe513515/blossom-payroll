@@ -69,6 +69,17 @@ export async function currentPunchState(companyId: number, employeeId: number) {
 }
 
 export async function recordPunch(input: PunchInput) {
+  const empRows = await sql<{ status: string }>(
+    "select status from employees where id = $1 and company_id = $2",
+    [input.employeeId, input.companyId],
+  );
+  if (!empRows[0]) throw new HttpError(404, "Employee was not found.");
+  if (empRows[0].status === "terminated" || empRows[0].status === "inactive") {
+    throw new HttpError(403, "Terminated or inactive employees cannot clock in or record punches.");
+  }
+  if (empRows[0].status !== "active") {
+    throw new HttpError(403, "Only active employees can clock in or record punches.");
+  }
   const config = await getTimekeepingConfig(input.companyId);
   const local = localDateTime(config.timezone);
   const state = await currentPunchState(input.companyId, input.employeeId);

@@ -15,7 +15,7 @@ type TimekeepingConfig = {
   geofenceRequired: boolean;
 };
 
-export function ClockPanel({ large = false }: { large?: boolean }) {
+export function ClockPanel({ large = false, onPunch }: { large?: boolean; onPunch?: () => void }) {
   const [state, setState] = useState<PunchState | null>(null);
   const [mealCopy, setMealCopy] = useState("");
   const [geofenceRequired, setGeofenceRequired] = useState(false);
@@ -68,6 +68,7 @@ export function ClockPanel({ large = false }: { large?: boolean }) {
         body: JSON.stringify({ punchType, ...(coords ?? {}) }),
       });
       await load();
+      onPunch?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not record that punch.");
     } finally {

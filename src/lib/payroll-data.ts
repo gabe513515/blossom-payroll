@@ -124,7 +124,11 @@ export async function previewPayroll(companyId: number, start: string, end: stri
   ]);
   const ytdSocialSecurityWages = new Map<number, number>();
   for (const row of ytdRows) ytdSocialSecurityWages.set(row.employee_id, num(row.wages));
-  const included = employees.filter((employee) => employee.status !== "inactive");
+  const included = employees.filter(
+    (employee) =>
+      employee.status !== "inactive" &&
+      (employee.status !== "terminated" || Boolean(employee.includeInFinalPay)),
+  );
   const includedIds = new Set(included.map((employee) => employee.id));
   const periodRows = timesheets.filter((row) => includedIds.has(row.employeeId));
   const unpaidRows = periodRows.filter((row) => !alreadyPaid.has(paidKey(row.employeeId, row.workDate)));

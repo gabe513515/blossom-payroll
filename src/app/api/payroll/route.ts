@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     const company = await getCompanyProfile(manager.companyId);
     const schedule = asPayFrequency(company.pay_schedule);
     const url = new URL(request.url);
-    const fallback = lastClosedPayPeriod(businessToday(), schedule);
+    const fallback = lastClosedPayPeriod(businessToday(company.timezone), schedule);
     const start = url.searchParams.get("start") ?? fallback.start;
     const end = url.searchParams.get("end") ?? fallback.end;
     if (!isIsoDate(start) || !isIsoDate(end) || end < start) {

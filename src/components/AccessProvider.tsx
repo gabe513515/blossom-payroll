@@ -96,7 +96,7 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
     }
     return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
   }
-  const onTemplates = pathname === "/templates" || pathname.startsWith("/templates/");
+  const onTemplates = pathname === "/templates" || pathname.startsWith("/templates/") || pathname === "/compare" || pathname === "/trust" || pathname === "/calculator";
   if (access.companyId == null && !onTemplates) {
     return <CompanySetup access={access} onReady={() => void load()} />;
   }

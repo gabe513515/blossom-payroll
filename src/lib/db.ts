@@ -93,6 +93,7 @@ async function startLocal(): Promise<LocalDb> {
 function relaxOvernightChecks(db: DatabaseSync) {
   rebuildWithoutCheck(db, "timesheets", /check\s*\(\s*clock_out\s*>\s*clock_in\s*\)/i);
   rebuildWithoutCheck(db, "shifts", /check\s*\(\s*end_time\s*>\s*start_time\s*\)/i);
+  rebuildWithoutCheck(db, "employees", /check\s*\(\s*status\s+in\s*\(\s*'active'\s*,\s*'on_leave'\s*,\s*'inactive'\s*\)\s*\)/i);
 }
 
 function rebuildWithoutCheck(db: DatabaseSync, table: string, check: RegExp) {
@@ -109,7 +110,7 @@ function rebuildWithoutCheck(db: DatabaseSync, table: string, check: RegExp) {
   const cols = columnNames(db, table).join(", ");
   const createSql = row.sql
     .replace(check, "check (1 = 1)")
-    .replace(new RegExp("^(create table\\s+(if not exists\\s+)?)" + table, "i"), "$1" + tmp);
+    .replace(new RegExp('^(create table\\s+(if not exists\\s+)?)"?' + table + '"?', "i"), "$1" + tmp);
   db.exec(createSql);
   db.exec("insert into " + tmp + " (" + cols + ") select " + cols + " from " + table);
   db.exec("drop table " + table);
