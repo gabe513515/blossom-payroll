@@ -42,9 +42,14 @@ export const POS_FEATURES = [
       "Cash sales can be recorded in Blossom POS and reduce on-hand stock. Refunds and voids can restore inventory.",
   },
   {
-    title: "Card payments",
+    title: "Card payments & Stripe Terminal readers",
     detail:
-      "Card payments require Stripe setup for that merchant. After Stripe Connect onboarding is complete, the customer pays on Stripe Checkout and funds go to the merchant’s Stripe account.",
+      "Card payments require Stripe setup for that merchant. After Stripe Connect onboarding is complete, take tap and chip payments on paired Stripe Terminal countertop readers (such as BBPOS WisePOS E or Stripe Reader S700) or via Stripe Checkout, with funds going to the merchant’s Stripe account.",
+  },
+  {
+    title: "Thermal receipts, cash drawer & barcode scanner",
+    detail:
+      "Print formatted 80mm or 58mm thermal receipts from any browser or OS printer driver, send direct ESC/POS receipt and cash-drawer kick commands over WebSerial/WebUSB in supported desktop browsers, and scan SKUs straight into the cart with a USB barcode scanner.",
   },
   {
     title: "Catalog and stock",
@@ -108,6 +113,10 @@ export const POS_FAQS = [
   {
     q: "Can restaurants use Bin Charts to control food waste?",
     a: "Yes. Bin Charts & Food Waste Control is optional. After a manager turns it on, Blossom POS builds hourly bin counts from completed sales, records prep and waste, and shows food cost, including logged waste, against profit.",
+  },
+  {
+    q: "What POS hardware works with Blossom POS?",
+    a: "Merchants with Stripe Connect enabled can pair internet-connected Stripe Terminal countertop readers (such as BBPOS WisePOS E or Stripe Reader S700) for tap and chip payments. Blossom POS also formats 80mm and 58mm thermal receipts, supports direct ESC/POS receipt printing and cash-drawer kick pulses over WebSerial/WebUSB in supported desktop browsers (with a browser print fallback), and works with standard USB keyboard-wedge barcode scanners for quick SKU entry.",
   },
 ] as const;
 
