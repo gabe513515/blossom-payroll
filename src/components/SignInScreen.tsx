@@ -213,7 +213,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
   const passwordHint = passwordLengthHint(password);
 
   return (
-    <main className="grid min-h-screen place-items-center bg-paper px-4 py-10">
+    <main className="grid min-h-screen place-items-center bg-paper px-4 pb-24 pt-10 sm:pb-10">
       <section className="w-full min-w-0 max-w-md overflow-hidden rounded-[2rem] border border-line bg-white shadow-[0_12px_40px_rgba(13,63,143,0.08)]">
         <div className="h-2 bg-[linear-gradient(90deg,#1a6fe0,#5b9dff,#e2558a)]" />
         <div className="min-w-0 p-6 sm:p-8">

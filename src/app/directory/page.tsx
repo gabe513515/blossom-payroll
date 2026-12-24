@@ -351,7 +351,7 @@ function DirectoryDesk() {
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
-        <select className={inputClass} value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}>
+        <select aria-label="Filter by department" className={inputClass} value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}>
           <option value="all">All departments</option>
           {departments.map((department) => (
             <option key={department.id} value={department.id}>
@@ -359,7 +359,7 @@ function DirectoryDesk() {
             </option>
           ))}
         </select>
-        <select className={inputClass} value={status} onChange={(event) => setStatus(event.target.value)}>
+        <select aria-label="Filter by status" className={inputClass} value={status} onChange={(event) => setStatus(event.target.value)}>
           <option value="all">All statuses</option>
           <option value="active">Active</option>
           <option value="on_leave">On leave</option>

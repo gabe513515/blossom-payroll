@@ -25,8 +25,8 @@ export function CompareDesk() {
   const blossomPrice = blossomCost(teamSize, interval);
 
   return (
-    <div className="grid gap-8">
-      <section className="rounded-3xl border border-line bg-white p-5 sm:p-6">
+    <div className="grid min-w-0 gap-8 [&>*]:min-w-0">
+      <section className="min-w-0 rounded-3xl border border-line bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Interactive cost check</p>
@@ -68,7 +68,8 @@ export function CompareDesk() {
           </div>
         </div>
 
-        <div className="mt-5 overflow-x-auto">
+        <p className="mt-4 text-xs text-muted sm:hidden">Swipe the table sideways to see every column.</p>
+        <div className="mt-2 overflow-x-auto max-w-full">
           <table className="w-full min-w-[640px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-line text-xs uppercase tracking-wide text-muted">
@@ -120,12 +121,13 @@ export function CompareDesk() {
         </p>
       </section>
 
-      <section className="rounded-3xl border border-line bg-white p-5 sm:p-6">
+      <section className="min-w-0 rounded-3xl border border-line bg-white p-5 sm:p-6">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Feature by feature</p>
         <h2 className="mt-1 font-display text-2xl text-pine-deep sm:text-3xl">
           What comes in every flat Blossom Payroll plan
         </h2>
-        <div className="mt-4 overflow-x-auto">
+        <p className="mt-3 text-xs text-muted sm:hidden">Swipe the table sideways to see every column.</p>
+        <div className="mt-2 overflow-x-auto max-w-full">
           <table className="w-full min-w-[600px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-line text-xs uppercase tracking-wide text-muted">

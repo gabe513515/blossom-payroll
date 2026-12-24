@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MobileStickySalesBar } from "@/components/MobileStickySalesBar";
 import Image from "next/image";
 import Link from "next/link";
 import { CapabilitiesDisclosure } from "@/components/CapabilitiesDisclosure";
@@ -28,7 +29,10 @@ export default function ComparePage() {
           </span>
         </Link>
         <nav className="flex flex-wrap items-center gap-2">
-          <Link href="/calculator" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+<Link href="/why-us" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+            Why Us
+          </Link>
+                    <Link href="/calculator" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Calculator
           </Link>
           <Link href="/trust" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
@@ -53,7 +57,7 @@ export default function ComparePage() {
         </p>
         <p className="mt-3 text-sm text-muted">
           New companies: call us directly at{" "}
-          <a href="tel:4329945563" className="font-medium text-pine-deep underline">432-994-5563</a> and get your first month free.
+          <a href="tel:4329945563" className="whitespace-nowrap font-medium text-pine-deep underline">432-994-5563</a> and get your first month free.
         </p>
       </section>
 
@@ -89,7 +93,7 @@ export default function ComparePage() {
         <h2 className="font-display text-3xl text-pine-deep">Questions about switching from your current provider?</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
           Send us a note below or call{" "}
-          <a href="tel:4329945563" className="font-medium text-pine-deep underline">432-994-5563</a>. Gabriel or Timothy will walk through your team size and help you get set up the same day, with your first month free for new companies.
+          <a href="tel:4329945563" className="whitespace-nowrap font-medium text-pine-deep underline">432-994-5563</a>. Gabriel or Timothy will walk through your team size and help you get set up the same day, with your first month free for new companies.
         </p>
         <div className="mt-4">
           <LeadForm source="https://blossompayroll.com/compare" idPrefix="compare-lead" />
@@ -97,6 +101,7 @@ export default function ComparePage() {
       </section>
 
       <PublicFooter />
+      <MobileStickySalesBar />
     </main>
   );
 }

@@ -1,3 +1,5 @@
+import { businessDateOf } from "./dates";
+
 export type PosCartLineInput = {
   itemId: number;
   name: string;
@@ -166,7 +168,7 @@ export function computeSaleMath(input: PosSaleMathInput): PosSaleMath {
 }
 
 export function saleDay(iso: string): string {
-  return iso.slice(0, 10);
+  return businessDateOf(iso);
 }
 
 export function aggregatePosPnl(

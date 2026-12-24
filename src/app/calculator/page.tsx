@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MobileStickySalesBar } from "@/components/MobileStickySalesBar";
 import Image from "next/image";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
@@ -32,7 +33,10 @@ export default function CalculatorPage() {
             </span>
           </Link>
           <nav className="flex flex-wrap items-center gap-2">
-            <Link href="/#pricing" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+<Link href="/why-us" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+              Why Us
+            </Link>
+                        <Link href="/#pricing" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
               Plans &amp; pricing
             </Link>
             <Link href="/signin" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
@@ -58,7 +62,7 @@ export default function CalculatorPage() {
           <SavingsCalculator />
           <p className="mt-4 text-sm text-muted">
             Call us directly and get your first month free:{" "}
-            <a href="tel:4329945563" className="font-medium text-pine-deep underline">432-994-5563</a>.
+            <a href="tel:4329945563" className="whitespace-nowrap font-medium text-pine-deep underline">432-994-5563</a>.
           </p>
         </section>
 
@@ -87,6 +91,7 @@ export default function CalculatorPage() {
         <CapabilitiesDisclosure id="calculator-what-works-today" />
 
         <PublicFooter />
+      <MobileStickySalesBar />
       </main>
     </>
   );

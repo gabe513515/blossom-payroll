@@ -92,7 +92,7 @@ export default function PrivacyPage() {
 
           <h2 className="font-display text-2xl text-pine-deep">Contact</h2>
           <p>
-            Questions: call <a href="tel:4329945563" className="text-pine underline">432-994-5563</a> or email{" "}
+            Questions: call <a href="tel:4329945563" className="whitespace-nowrap text-pine underline">432-994-5563</a> or email{" "}
             <a href="mailto:gabeespinoza66@gmail.com" className="text-pine underline">gabeespinoza66@gmail.com</a>. Read the{" "}
             <Link href="/terms" className="text-pine underline">Terms of Service</Link> for license, billing, payroll
             allocation, and POS merchant responsibilities.

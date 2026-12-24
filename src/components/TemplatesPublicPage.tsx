@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { MobileStickySalesBar } from "@/components/MobileStickySalesBar";
 import Link from "next/link";
 import { PublicFooter } from "@/components/PublicFooter";
 import { TemplateSheet } from "@/components/TemplateSheet";
@@ -24,8 +25,11 @@ export function TemplatesPublicPage({ previewSlug }: { previewSlug?: string }) {
             <span className="block font-display text-2xl leading-none text-pine-deep">Payroll</span>
           </span>
         </Link>
-        <nav className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-          <Link href="/" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+        <nav aria-label="Site" className="flex flex-wrap gap-2 sm:flex sm:flex-wrap sm:items-center [&>*]:shrink-0">
+<Link href="/why-us" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+            Why Us
+          </Link>
+                    <Link href="/" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Payroll plans
           </Link>
           <Link href="/pos" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
@@ -115,6 +119,7 @@ export function TemplatesPublicPage({ previewSlug }: { previewSlug?: string }) {
       </section>
 
       <PublicFooter />
+      <MobileStickySalesBar />
     </main>
   );
 }

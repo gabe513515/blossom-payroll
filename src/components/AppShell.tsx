@@ -271,7 +271,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         ) : null}
-        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur lg:hidden">
+        <nav data-app-bottom-nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur lg:hidden">
           <ul className="grid grid-cols-5">
             {mobileNav.map((item) => {
               const active = isActive(pathname, item.href);
