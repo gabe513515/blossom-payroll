@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { useAccess } from "@/components/AccessProvider";
+import { isPosUpsellIndustry } from "@/lib/pos-upsell";
 
 const DISMISS_KEY = "blossom-pos-upsell-dismissed";
 
 type BillingSnapshot = {
+  companyIndustry?: string;
   posAddon?: { active?: boolean };
 };
 
@@ -24,7 +26,9 @@ export function PosUpsellCard() {
     }
     api<BillingSnapshot>("/api/billing")
       .then((result) => {
-        if (!result.posAddon?.active) setVisible(true);
+        if (!result.posAddon?.active && isPosUpsellIndustry(result.companyIndustry)) {
+          setVisible(true);
+        }
       })
       .catch(() => undefined);
   }, [access.role]);
@@ -35,11 +39,11 @@ export function PosUpsellCard() {
     <section className="mb-5 rounded-3xl border border-pine bg-white p-4 sm:p-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Profit add-on</p>
-          <h2 className="mt-1 font-display text-2xl text-pine-deep">Stop throwing profit in the trash</h2>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">POS add-on · $100/mo</p>
+          <h2 className="mt-1 font-display text-2xl text-pine-deep">Add Blossom POS to your payroll workspace</h2>
           <p className="mt-2 text-sm leading-6 text-muted">
-            Unlock Blossom POS, Live P&amp;L, and Food Waste Bin Charts (+$100/mo). Instant P&amp;L, Daily Restock, and
-            bin charts pay for themselves by cutting over-prepping.
+            Built for restaurants, cafes, retail shops, salons, and storefronts: ring up sales, track tips, watch live
+            P&amp;L, and manage inventory in the same workspace as your payroll for a flat $100/mo.
           </p>
         </div>
         <button
@@ -57,12 +61,18 @@ export function PosUpsellCard() {
           Dismiss
         </button>
       </div>
-      <div className="mt-4">
+      <div className="mt-4 flex flex-wrap gap-2.5">
         <Link
           href="/billing?bundle=pos"
-          className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-pine px-4 text-sm font-medium text-white sm:w-auto"
+          className="inline-flex min-h-11 items-center justify-center rounded-full bg-pine px-4 text-sm font-medium text-white"
         >
-          Add Blossom POS
+          Add Blossom POS ($100/mo)
+        </Link>
+        <Link
+          href="/pos"
+          className="inline-flex min-h-11 items-center justify-center rounded-full border border-line px-4 text-sm font-medium text-pine-deep"
+        >
+          Explore POS features
         </Link>
       </div>
     </section>

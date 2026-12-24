@@ -3,7 +3,7 @@ import { discardUnconfirmedPasswordAccounts } from "./accounts";
 import { assertBillingAllowsStaff } from "./billing-guard";
 import { sql } from "./db";
 import { blossomLogoUrl, BLOSSOM_LOGO_ALT } from "./email-template";
-import { canonicalOnboardingUrl, sendMail, type MailResult } from "./mail";
+import { canonicalEmployeePortalUrl, canonicalOnboardingUrl, sendMail, type MailResult } from "./mail";
 import { startOnboarding } from "./people";
 import { asPayFrequency } from "./pay-schedule";
 import { getCompanyProfile, listDepartments } from "./queries";
@@ -375,6 +375,9 @@ function emailBody(input: OfferLetterInput, letter: string, url: string): string
     "3. Complete your onboarding details",
     "4. Finish Form I-9 Section 1",
     "",
+    `Employee Portal (anytime after setup): ${canonicalEmployeePortalUrl()}`,
+    "You never need to create a company — sign in through the Employee Portal to view your schedule, timesheets, pay stubs, W-2 summary, and job info.",
+    "",
     "This onboarding link expires in 14 days. If the button does not open, copy and paste the URL above.",
     "If you did not expect this email, you can ignore it.",
     "",
@@ -461,6 +464,9 @@ export function offerLetterHtml(input: OfferLetterInput, url: string): string {
                   <li>Complete your onboarding details</li>
                   <li>Finish Form I-9 Section 1</li>
                 </ol>
+                <p style="margin:20px 0 0;font-size:14px;line-height:1.6;color:#10233f;background:#f4f8ff;border:1px solid #d5e4f6;border-radius:14px;padding:12px 16px;">
+                  <strong>Employee Portal:</strong> After setup, sign in anytime at <a href="${escapeHtml(canonicalEmployeePortalUrl())}" style="color:#1a6fe0;">${escapeHtml(canonicalEmployeePortalUrl())}</a>. You never need to create a company — your schedule, timesheets, pay stubs, W-2 summary, and job info all live there.
+                </p>
                 <p style="margin:22px 0 0;font-size:14px;line-height:1.6;color:#5b6d86;">
                   This onboarding link expires in 14 days. If the button does not work, copy and paste this URL into your browser:
                 </p>

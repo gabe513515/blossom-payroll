@@ -67,6 +67,10 @@ export function buildWelcomeEmail(input: WelcomeEmailInput): WelcomeEmailContent
   const intro =
     "Thank you for choosing Blossom Payroll. Your " + input.plan.name + " plan (" + price + ") is ready, and your company workspace is open.";
   const benefitsLead = "Here is what comes with your " + input.plan.name + " plan:";
+  const annualPitch =
+    input.interval === "month"
+      ? "Want to save 2 months? Switch to annual billing anytime on your Billing page (Starter $490/yr, Growth $990/yr, Scale $1,990/yr)."
+      : "You are locked into annual billing with 2 months free compared to paying monthly.";
   const upgrade =
     "You can upgrade your plan at absolutely any time right from your Billing page, with no hassle and no need to start over.";
   const compliance = WELCOME_EMAIL_NOTICE;
@@ -83,6 +87,7 @@ export function buildWelcomeEmail(input: WelcomeEmailInput): WelcomeEmailContent
     benefitsLead,
     ...benefits.map((benefit) => "- " + benefit),
     "",
+    annualPitch,
     upgrade,
     "Billing page: " + billingUrl,
     "",

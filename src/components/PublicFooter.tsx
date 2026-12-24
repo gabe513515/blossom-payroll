@@ -19,6 +19,10 @@ export function PublicFooter() {
           {" · "}
           <Link href="/pos" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">POS</Link>
           {" · "}
+          <Link href="/midland-odessa-payroll" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Midland &amp; Odessa</Link>
+          {" · "}
+          <Link href="/restaurant-retail-payroll-pos" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Restaurant &amp; Retail</Link>
+          {" · "}
           <Link href="/templates" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Templates</Link>
           {" · "}
           <FeedbackLink />

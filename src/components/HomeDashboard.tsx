@@ -4,9 +4,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { canRunPayroll, useAccess } from "@/components/AccessProvider";
 import { ClockPanel } from "@/components/ClockPanel";
+import { EmployerOnboardingChecklist } from "@/components/EmployerOnboardingChecklist";
+import { PayrollReminderBanner } from "@/components/PayrollReminderBanner";
 import { PosUpsellCard } from "@/components/PosUpsellCard";
 import { api, hoursLabel, money } from "@/lib/api";
 import { formatDayLabel, formatTime } from "@/lib/dates";
+import type { EmployerOnboardingChecklist as ChecklistData } from "@/lib/employer-onboarding";
+import type { ReminderBannerData } from "@/lib/payroll-reminders";
 
 type AlertRow = { id: string; title: string; detail: string; href: string };
 
@@ -20,6 +24,8 @@ type TeamDashboard = {
   clockedIn: Array<{ employeeId: number; name: string }>;
   alerts: AlertRow[];
   showPay: boolean;
+  employerOnboarding?: ChecklistData | null;
+  payrollReminders?: ReminderBannerData | null;
 };
 
 type EmployeeDashboard = {
@@ -31,6 +37,21 @@ type EmployeeDashboard = {
   latestStub: { runId: number; netPay: number; periodEnd: string } | null;
   ptoBalance: number;
   employeeId: number;
+  jobInfo?: {
+    fullName: string;
+    role: string;
+    departmentName: string;
+    companyName: string;
+    workerType: string;
+    payRate: number;
+    payFrequency: string;
+    hireDate: string;
+    email: string;
+    phone: string;
+    bankAccountLast4: string;
+    bankAccountType: string;
+  } | null;
+  w2Summary?: { year: number; wages: number; withheld: number } | null;
 };
 
 export function HomeDashboard() {
@@ -52,33 +73,80 @@ export function HomeDashboard() {
   }, [team]);
 
   if (!team) {
+    const job = employeeData?.jobInfo;
     return (
       <div>
         <section className="mb-5 rounded-[2rem] border border-line bg-white p-5">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Employee Portal</p>
           <h1 className="mt-2 font-display text-4xl text-pine-deep">Welcome, {access.name}</h1>
-          <p className="mt-2 text-sm text-muted">Your clock, hours, payday, and pay stubs stay on this page.</p>
+          <p className="mt-2 text-sm text-muted">
+            {job
+              ? `${job.role}${job.departmentName ? ` · ${job.departmentName}` : ""}${job.companyName ? ` at ${job.companyName}` : ""}. Your schedule, timesheets, pay stubs, W-2 summary, and job info all live here.`
+              : "Your schedule, clock, timesheets, pay stubs, W-2 summary, and job info all live here."}
+          </p>
         </section>
         {error ? <p className="mb-4 text-sm text-alert">{error}</p> : null}
         {access.employeeId ? <ClockPanel large /> : null}
-        <div className="grid gap-3 sm:grid-cols-2">
+
+        <section aria-label="Employee Portal quick links" className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <PortalCard href="/schedule" title="My Schedule" detail="See upcoming shifts and shift times" />
+          <PortalCard href="/timesheets" title="My Timesheets" detail="Review your logged hours and approvals" />
+          <PortalCard href="/my-pay#paystubs" title="Pay Stubs" detail="View and print every pay stub" />
+          <PortalCard href="/my-pay#w2" title="W-2 & Tax Docs" detail="Year-to-date wages and tax totals" />
+          <PortalCard href="/my-pay#job-info" title="My Job Info" detail="Role, pay rate, hire date & payout method" />
+          <PortalCard href="/pto" title="Time Off (PTO)" detail="Check balance and request time off" />
+        </section>
+
+        <div className="mb-5 grid gap-3 sm:grid-cols-2">
           <Kpi label="Live clock" value={employeeData?.clock?.clockedIn ? "Clocked in" : "Clocked out"} hint="Today's punch status" />
           <Kpi label="Current-period hours" value={hoursLabel(employeeData?.hours ?? 0)} hint={`Estimated earnings ${money(employeeData?.estimatedEarnings ?? 0)}`} />
           <Kpi label="Next payday" value={employeeData ? formatDayLabel(employeeData.payday) : "—"} hint="Company payday" />
           <Kpi
             label="Next shift"
             value={employeeData?.nextShift ? formatDayLabel(employeeData.nextShift.date) : "None scheduled"}
-            hint={employeeData?.nextShift ? `${formatTime(employeeData.nextShift.startTime)} – ${formatTime(employeeData.nextShift.endTime)}` : "Check the schedule"}
+            hint={employeeData?.nextShift ? `${formatTime(employeeData.nextShift.startTime)} – ${formatTime(employeeData.nextShift.endTime)}` : "Check My Schedule"}
           />
           <Kpi label="PTO balance" value={`${employeeData?.ptoBalance ?? 0} h`} hint="Remaining paid time off" />
-          <Link href="/my-pay" className="rounded-3xl border border-line bg-white p-4">
+          <Link href="/my-pay#paystubs" className="rounded-3xl border border-line bg-white p-4">
             <p className="text-xs uppercase tracking-wide text-muted">Latest net pay</p>
             <p className="mt-2 font-display text-3xl text-pine-deep">
               {employeeData?.latestStub ? money(employeeData.latestStub.netPay) : "No stub yet"}
             </p>
-            <p className="mt-1 text-sm text-pine">Open My Pay</p>
+            <p className="mt-1 text-sm text-pine">Open Pay Stubs &amp; W-2</p>
           </Link>
         </div>
+
+        {job ? (
+          <section className="rounded-3xl border border-line bg-white p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Job snapshot</p>
+                <h2 className="mt-1 font-display text-2xl text-pine-deep">My Job Info</h2>
+              </div>
+              <Link href="/my-pay#job-info" className="text-sm font-semibold text-pine underline">
+                Open full Job Info &amp; W-2
+              </Link>
+            </div>
+            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+              <div className="rounded-2xl bg-paper p-3">
+                <dt className="text-xs text-muted">Role &amp; Department</dt>
+                <dd className="mt-0.5 font-semibold text-pine-deep">{job.role}{job.departmentName ? ` · ${job.departmentName}` : ""}</dd>
+              </div>
+              <div className="rounded-2xl bg-paper p-3">
+                <dt className="text-xs text-muted">Pay Rate &amp; Type</dt>
+                <dd className="mt-0.5 font-semibold text-pine-deep">
+                  {money(job.payRate)}/hr · {job.workerType === "1099" ? "1099 Contractor" : "W-2 Employee"}
+                </dd>
+              </div>
+              <div className="rounded-2xl bg-paper p-3">
+                <dt className="text-xs text-muted">Direct Deposit / Payout</dt>
+                <dd className="mt-0.5 font-semibold text-pine-deep">
+                  {job.bankAccountLast4 ? `Account ending ••••${job.bankAccountLast4}` : "Paper check / Not set yet"}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        ) : null}
       </div>
     );
   }
@@ -97,6 +165,8 @@ export function HomeDashboard() {
         </p>
       </section>
       {error ? <p className="mb-4 text-sm text-alert">{error}</p> : null}
+      {access.role === "admin" ? <PayrollReminderBanner reminders={teamData?.payrollReminders} /> : null}
+      {access.role === "admin" ? <EmployerOnboardingChecklist checklist={teamData?.employerOnboarding} /> : null}
       {access.role === "admin" ? <PosUpsellCard /> : null}
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <Kpi label="Next payday" value={teamData ? formatDayLabel(teamData.payday) : "—"} hint="Company payday" />
@@ -159,5 +229,14 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint: strin
       <p className="mt-2 font-display text-3xl text-pine-deep">{value}</p>
       <p className="mt-1 text-sm text-muted">{hint}</p>
     </section>
+  );
+}
+
+function PortalCard({ href, title, detail }: { href: string; title: string; detail: string }) {
+  return (
+    <Link href={href} className="rounded-3xl border border-line bg-white p-4 transition hover:border-pine">
+      <p className="font-semibold text-pine-deep">{title}</p>
+      <p className="mt-1 text-xs leading-5 text-muted">{detail}</p>
+    </Link>
   );
 }

@@ -57,6 +57,10 @@ export function canonicalOnboardingUrl(token: string): string {
   return `${SITE_URL.replace(/\/+$/, "")}/onboarding/${token}`;
 }
 
+export function canonicalEmployeePortalUrl(): string {
+  return `${SITE_URL.replace(/\/+$/, "")}/employee`;
+}
+
 export async function sendMail(message: MailMessage): Promise<MailResult> {
   const { ensureBrandedHtml } = await import("./email-template");
   const branded: MailMessage = { ...message, html: ensureBrandedHtml(message) };

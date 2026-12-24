@@ -533,6 +533,29 @@ export function BillingDesk() {
           ) : null}
         </section>
       ) : null}
+      {billing && (billing.subscription.billingInterval !== "year" || interval === "month") ? (
+        <section className="mb-5 rounded-3xl border border-pine/30 bg-[#f4f8ff] p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Annual billing</p>
+              <h2 className="mt-1 font-display text-2xl text-pine-deep">Save 2 months with annual billing</h2>
+              <p className="mt-1.5 text-sm leading-6 text-muted">
+                Pay once a year and keep 2 months free: Starter $490/yr, Growth $990/yr, or Scale $1,990/yr. You can
+                still upgrade or change plans at any time.
+              </p>
+            </div>
+            {interval !== "year" ? (
+              <button
+                type="button"
+                onClick={() => changeInterval("year")}
+                className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-pine px-4 text-sm font-semibold text-white"
+              >
+                View annual plans
+              </button>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
       <div className="mb-5">
         <BillingIntervalToggle value={interval} onChange={changeInterval} id="billing-interval" />
       </div>

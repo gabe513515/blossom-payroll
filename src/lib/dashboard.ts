@@ -3,9 +3,11 @@ import { runsPayroll, seesTeam } from "./access";
 import { listComplianceAlerts } from "./alerts";
 import { businessToday, payPeriodFor } from "./dates";
 import { sql } from "./db";
+import { loadEmployerOnboardingChecklist } from "./employer-onboarding";
 import { asPayFrequency } from "./pay-schedule";
 import { paydayFor } from "./payroll";
 import { previewPayroll } from "./payroll-data";
+import { computePayrollReminders } from "./payroll-reminders";
 import { ensurePtoBalance } from "./pto";
 import { currentPunchState } from "./punches";
 import { getCompanyProfile, getEmployee, listShifts, listTimesheets } from "./queries";
@@ -19,12 +21,13 @@ export async function loadDashboard(viewer: CompanyViewer) {
   const payday = paydayFor(period.end, frequency, Number(company.payday_offset_days ?? 5));
   const team = seesTeam(viewer.role);
   const payroll = runsPayroll(viewer.role);
+  const isOwnerAdmin = viewer.role === "admin";
 
   if (!team) {
-    return loadEmployeeDashboard(viewer, period, payday, today);
+    return loadEmployeeDashboard(viewer, company.name, frequency, period, payday, today);
   }
 
-  const [timesheets, pendingPto, onboarding, alerts, clockedIn, i9Pending] = await Promise.all([
+  const [timesheets, pendingPto, onboarding, alerts, clockedIn, i9Pending, employerOnboarding] = await Promise.all([
     listTimesheets(viewer.companyId, period.start, period.end),
     sql<{ count: number | string }>(
       "select count(*) as count from pto_requests where company_id = $1 and status = 'pending'",
@@ -40,6 +43,7 @@ export async function loadDashboard(viewer: CompanyViewer) {
        where e.company_id = $1 and e.status not in ('inactive', 'terminated') and o.i9_status = 'section_1_complete'`,
       [viewer.companyId],
     ),
+    isOwnerAdmin ? loadEmployerOnboardingChecklist(viewer.companyId).catch(() => null) : Promise.resolve(null),
   ]);
   const hours = timesheets.reduce((sum, row) => sum + row.paidHours, 0);
   let gross: number | null = null;
@@ -54,6 +58,9 @@ export async function loadDashboard(viewer: CompanyViewer) {
     detail: `${row.first_name} ${row.last_name} submitted Form I-9 Section 1 and is waiting for manager verification.`,
     href: `/directory/${row.employee_id}`,
   }));
+  const payrollReminders = isOwnerAdmin
+    ? computePayrollReminders({ today, payday, paySchedule: frequency })
+    : null;
   return {
     role: viewer.role,
     payday,
@@ -66,11 +73,15 @@ export async function loadDashboard(viewer: CompanyViewer) {
     clockedIn,
     alerts: [...i9Alerts, ...alerts],
     showPay: payroll,
+    employerOnboarding,
+    payrollReminders,
   };
 }
 
 async function loadEmployeeDashboard(
   viewer: CompanyViewer,
+  companyName: string,
+  payFrequency: string,
   period: { start: string; end: string },
   payday: string,
   today: string,
@@ -79,7 +90,7 @@ async function loadEmployeeDashboard(
     return { role: viewer.role, payday, period, linked: false };
   }
   const employee = await getEmployee(viewer.companyId, viewer.employeeId);
-  const [timesheets, punch, shifts, stubs, pto] = await Promise.all([
+  const [timesheets, punch, shifts, stubs, pto, ytdRows] = await Promise.all([
     listTimesheets(viewer.companyId, period.start, period.end),
     currentPunchState(viewer.companyId, viewer.employeeId),
     listShifts(viewer.companyId, today, payday),
@@ -91,13 +102,25 @@ async function loadEmployeeDashboard(
       [viewer.employeeId, viewer.companyId],
     ),
     ensurePtoBalance(viewer.companyId, viewer.employeeId),
+    sql<{ year: string; wages: string | number; withheld: string | number }>(
+      `select substr(r.period_end::text, 1, 4) as year,
+              coalesce(sum(s.gross_pay), 0) as wages,
+              coalesce(sum(s.withholding), 0) as withheld
+       from pay_stubs s join pay_runs r on r.id = s.pay_run_id
+       where s.employee_id = $1 and r.company_id = $2
+       group by substr(r.period_end::text, 1, 4)
+       order by year desc limit 1`,
+      [viewer.employeeId, viewer.companyId],
+    ),
   ]);
   const own = timesheets.filter((row) => row.employeeId === viewer.employeeId);
   const hours = own.reduce((sum, row) => sum + row.paidHours, 0);
   const rate = employee?.payRate ?? 0;
-  const nextShift = shifts
-    .filter((shift) => shift.employeeId === viewer.employeeId && shift.date >= today)
-    .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`))[0] ?? null;
+  const nextShift =
+    shifts
+      .filter((shift) => shift.employeeId === viewer.employeeId && shift.date >= today)
+      .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`))[0] ?? null;
+
   return {
     role: viewer.role,
     linked: true,
@@ -112,6 +135,29 @@ async function loadEmployeeDashboard(
       : null,
     ptoBalance: pto,
     employeeId: viewer.employeeId,
+    jobInfo: employee
+      ? {
+          fullName: `${employee.firstName} ${employee.lastName}`.trim(),
+          role: employee.role,
+          departmentName: employee.departmentName,
+          companyName,
+          workerType: employee.workerType ?? "w2",
+          payRate: employee.payRate,
+          payFrequency: employee.payFrequency || payFrequency,
+          hireDate: employee.hireDate,
+          email: employee.email,
+          phone: employee.phone,
+          bankAccountLast4: employee.bankAccountLast4 || "",
+          bankAccountType: employee.bankAccountType || "",
+        }
+      : null,
+    w2Summary: ytdRows[0]
+      ? {
+          year: Number(ytdRows[0].year),
+          wages: Number(ytdRows[0].wages),
+          withheld: Number(ytdRows[0].withheld),
+        }
+      : null,
   };
 }
 
