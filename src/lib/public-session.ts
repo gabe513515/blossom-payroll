@@ -1,15 +1,30 @@
 import { cookies, headers } from "next/headers";
 import { DEV_VIEWER } from "../../cursor/identity.dev";
+import { readAdminViewCookie, type AdminViewMode } from "@/lib/admin-view";
 import { readSession } from "@/lib/session";
 import { SITE_URL } from "@/lib/site";
+import { isSuperAdminEmail } from "@/lib/super-admin-emails";
 
-export async function sessionFromCookies() {
+async function cookieRequest(): Promise<Request> {
   const cookieStore = await cookies();
   const cookie = cookieStore
     .getAll()
     .map((item) => `${item.name}=${item.value}`)
     .join("; ");
-  return readSession(new Request(SITE_URL, { headers: { cookie } }));
+  return new Request(SITE_URL, { headers: { cookie } });
+}
+
+export async function sessionFromCookies() {
+  return readSession(await cookieRequest());
+}
+
+export async function adminViewModeFromCookies(): Promise<AdminViewMode | null> {
+  const request = await cookieRequest();
+  const session = await readSession(request);
+  if (!session || !isSuperAdminEmail(session.email, session.emailVerified)) return null;
+  const view = readAdminViewCookie(request);
+  if (view && view.sub === session.sub) return view.mode;
+  return "admin";
 }
 
 export async function signedIn(): Promise<boolean> {
@@ -25,6 +40,12 @@ export async function signedIn(): Promise<boolean> {
   const headerList = await headers();
   if (headerList.get("x-cursor-identity") || headerList.get("x-cursor-identity-v2")) return true;
   return Boolean(await sessionFromCookies());
+}
+
+/** Public pages treat a Super Admin in Public Site preview mode as a public visitor. */
+export async function signedInForAppPage(): Promise<boolean> {
+  if ((await adminViewModeFromCookies()) === "public") return false;
+  return signedIn();
 }
 
 /** Signed-out visitors see the public POS product page. Signed-in users keep PosDesk. */

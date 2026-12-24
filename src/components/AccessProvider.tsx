@@ -26,6 +26,7 @@ export type Access = {
   linked: boolean;
   emailVerified: boolean;
   superAdmin: boolean;
+  adminViewMode?: "admin" | "manager" | "employee" | "public";
   billingActive: boolean;
   billingConfigured: boolean;
   billingMessage: string | null;
@@ -91,9 +92,20 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
   }
   if (access.superAdmin) {
     const onAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
-    if (!onAdmin) {
+    const viewMode = access.adminViewMode ?? "admin";
+    if (onAdmin) {
+      return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
+    }
+    if (viewMode === "admin") {
       if (typeof window !== "undefined") window.location.replace("/admin");
       return <p className="px-4 py-8 text-sm text-muted">Opening Super Admin…</p>;
+    }
+    if (viewMode === "public") {
+      if (!isPublicPath(pathname)) {
+        if (typeof window !== "undefined") window.location.replace("/");
+        return <p className="px-4 py-8 text-sm text-muted">Opening Public Site…</p>;
+      }
+      return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
     }
     return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
   }

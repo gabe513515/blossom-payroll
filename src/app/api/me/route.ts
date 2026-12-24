@@ -1,5 +1,6 @@
 import { passwordAccountForSub } from "@/lib/accounts";
 import { publicViewer, requireViewer, viewerJson } from "@/lib/access";
+import { readAdminViewCookie, type AdminViewMode } from "@/lib/admin-view";
 import { billingRequiredMessage, companyHasPaidAccess, stripeCheckoutReady } from "@/lib/billing";
 import { readSession, resealSessionCookie } from "@/lib/session";
 import { isSuperAdminViewer } from "@/lib/super-admin";
@@ -14,10 +15,18 @@ export async function GET(request: Request) {
       if (viewer.status === 401) return viewerJson({ signedOut: true });
       return viewer;
     }
+    const superAdmin = isSuperAdminViewer(viewer);
+    const viewCookie = superAdmin ? readAdminViewCookie(request) : null;
+    const adminViewMode: AdminViewMode | undefined = superAdmin
+      ? viewCookie && viewCookie.sub === viewer.sub
+        ? viewCookie.mode
+        : "admin"
+      : undefined;
     const billingActive = viewer.companyId == null ? false : await companyHasPaidAccess(viewer.companyId);
     const response = viewerJson({
       ...publicViewer(viewer),
-      superAdmin: isSuperAdminViewer(viewer),
+      superAdmin,
+      ...(adminViewMode ? { adminViewMode } : {}),
       billingActive,
       billingConfigured: stripeCheckoutReady(),
       billingMessage: viewer.companyId != null && !billingActive ? billingRequiredMessage() : null,

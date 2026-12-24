@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { AccessProvider, canRunPayroll, useAccess } from "@/components/AccessProvider";
 import { FeedbackLink } from "@/components/FeedbackLink";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { SuperAdminHeaderSwitcher, SuperAdminViewBar } from "@/components/SuperAdminViewBar";
 import { api } from "@/lib/api";
 import { canRenderWithoutAccessCheck } from "@/lib/public-paths";
 import {
@@ -127,7 +128,9 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   const publicPath = canRenderWithoutAccessCheck(pathname);
   if (pathname.startsWith("/onboarding/") || pathname.startsWith("/careers/") || pathname.startsWith("/apply/")) return children;
   if (publicPath && !access.email) return children;
-  if (access.superAdmin) {
+  const adminViewMode = access.superAdmin ? (access.adminViewMode ?? "admin") : null;
+  const onAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+  if (access.superAdmin && (adminViewMode === "admin" || onAdminRoute)) {
     return (
       <div className="min-h-screen">
         <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
@@ -159,14 +162,27 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
               Sign out
             </button>
           </div>
+          <SuperAdminHeaderSwitcher />
         </header>
         <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8 lg:py-8">{children}</main>
       </div>
     );
   }
+  if (access.superAdmin && adminViewMode === "public") {
+    return (
+      <div className="min-h-screen">
+        <SuperAdminViewBar />
+        {children}
+      </div>
+    );
+  }
 
   return (
-    <div className="app-shell min-h-screen lg:grid lg:grid-cols-[260px_1fr]">
+    <>
+      {access.superAdmin && (adminViewMode === "manager" || adminViewMode === "employee") ? (
+        <SuperAdminViewBar />
+      ) : null}
+      <div className="app-shell min-h-screen lg:grid lg:grid-cols-[260px_1fr]">
       <aside className="hidden border-r border-line bg-pine-deep text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">
         <Link href="/" className="flex items-center gap-3 px-5 py-6">
           <Image
@@ -310,6 +326,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         <InstallPrompt />
       </div>
     </div>
+    </>
   );
 }
 

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { TemplateSheet } from "@/components/TemplateSheet";
 import { TemplatesPublicPage } from "@/components/TemplatesPublicPage";
 import { isOpsTemplateSlug, opsTemplateBySlug, type OpsTemplateSlug } from "@/lib/ops-templates";
-import { signedIn } from "@/lib/public-session";
+import { signedInForAppPage } from "@/lib/public-session";
 import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +22,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function TemplateDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   if (!isOpsTemplateSlug(slug)) notFound();
-  if (await signedIn()) return <TemplateSheet slug={slug as OpsTemplateSlug} />;
+  if (await signedInForAppPage()) return <TemplateSheet slug={slug as OpsTemplateSlug} />;
   return <TemplatesPublicPage previewSlug={slug} />;
 }
