@@ -75,9 +75,12 @@ export function FeedbackBox() {
   const clampToViewport = useCallback((next: FeedbackPosition): FeedbackPosition => {
     const rect = launcherRef.current?.getBoundingClientRect();
     const navHeight = bottomChromeHeight();
+    // Use the visible viewport (mobile browser toolbars, pinch-zoom) so the button
+    // can never end up hidden behind browser chrome.
+    const vv = window.visualViewport;
     return clampFeedbackPosition(
       next,
-      { width: window.innerWidth, height: window.innerHeight },
+      { width: vv?.width ?? window.innerWidth, height: vv?.height ?? window.innerHeight },
       { width: rect?.width ?? 140, height: rect?.height ?? 48 },
       FEEDBACK_EDGE_MARGIN,
       navHeight > 0 ? navHeight + FEEDBACK_EDGE_MARGIN : 0,
@@ -101,9 +104,11 @@ export function FeedbackBox() {
     const onResize = () => setPosition((current) => (current ? clampToViewport(current) : current));
     window.addEventListener("resize", onResize);
     window.addEventListener("orientationchange", onResize);
+    window.visualViewport?.addEventListener("resize", onResize);
     return () => {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("orientationchange", onResize);
+      window.visualViewport?.removeEventListener("resize", onResize);
     };
   }, [clampToViewport]);
 
@@ -166,17 +171,12 @@ export function FeedbackBox() {
   // mobile bottom tab bar directly. Otherwise the launcher sat on top of the tabs.
   const [hasBottomNav, setHasBottomNav] = useState(false);
   const [hasSalesBar, setHasSalesBar] = useState(false);
-  // On phones the floating launcher is hidden so it never covers buttons, links, or tables.
-  // Feedback stays reachable from the footer link, the mobile sales bar, the sign-in pages,
-  // and the app's mobile More menu.
-  const [isMobile, setIsMobile] = useState(false);
   useEffect(() => {
     const update = () => {
       const nav = document.querySelector<HTMLElement>("[data-app-bottom-nav]");
       setHasBottomNav(Boolean(nav) && nav!.getClientRects().length > 0);
       const bar = document.querySelector<HTMLElement>("[data-mobile-sales-bar]");
       setHasSalesBar(Boolean(bar) && bar!.getClientRects().length > 0);
-      setIsMobile(window.matchMedia("(max-width: 639px)").matches);
     };
     update();
     window.addEventListener("blossom:sales-bar-changed", update);
@@ -192,6 +192,11 @@ export function FeedbackBox() {
     };
   }, [pathname, open]);
   const appChrome = hasBottomNav || (signedIn && !pathname.startsWith("/onboarding/"));
+
+  useEffect(() => {
+    if (open) return;
+    setPosition((current) => (current ? clampToViewport(current) : current));
+  }, [hasBottomNav, hasSalesBar, open, clampToViewport]);
 
   useEffect(() => {
     const onOpen = () => {
@@ -263,7 +268,6 @@ export function FeedbackBox() {
     }
   }
 
-  const hideLauncher = isMobile;
 
   const launcherPosition = appChrome
     ? "bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-5"
@@ -273,7 +277,7 @@ export function FeedbackBox() {
 
   return (
     <>
-      {!open && !hideLauncher ? (
+      {!open ? (
         <button
           ref={launcherRef}
           type="button"
@@ -289,6 +293,8 @@ export function FeedbackBox() {
           onPointerMove={onLauncherPointerMove}
           onPointerUp={finishLauncherDrag}
           onPointerCancel={finishLauncherDrag}
+          onLostPointerCapture={finishLauncherDrag}
+          draggable={false}
           aria-label="Open the review and suggestion box. Drag to move this button."
           title="Tap to send feedback. Drag to move this button."
           style={
@@ -297,14 +303,14 @@ export function FeedbackBox() {
               : { touchAction: "none" }
           }
           className={
-            "feedback-launcher print-hidden fixed z-40 inline-flex min-h-12 select-none items-center gap-1.5 rounded-full bg-pine py-0 pl-2.5 pr-4 text-sm font-semibold text-white shadow-lg hover:bg-pine-deep max-sm:h-12 max-sm:w-12 max-sm:justify-center max-sm:px-0 " +
-            (dragging ? "cursor-grabbing opacity-90 " : "cursor-grab ") +
+            "feedback-launcher print-hidden fixed z-40 inline-flex min-h-12 select-none items-center gap-1.5 rounded-full bg-[#2563EB] py-0 pl-2.5 pr-4 text-sm font-semibold text-white shadow-lg ring-1 ring-white/40 transition-colors hover:bg-[#1D4ED8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] [-webkit-touch-callout:none] " +
+            (dragging ? "cursor-grabbing scale-[1.03] shadow-xl " : "cursor-grab ") +
             (position ? "" : "right-3 sm:right-5 " + launcherPosition)
           }
         >
-          <GripVertical size={16} aria-hidden="true" className="opacity-70 max-sm:hidden" />
+          <GripVertical size={16} aria-hidden="true" className="opacity-70" />
           <MessageCircleHeart size={18} aria-hidden="true" />
-          <span className="max-sm:sr-only">Feedback</span>
+          <span>Feedback</span>
         </button>
       ) : null}
 

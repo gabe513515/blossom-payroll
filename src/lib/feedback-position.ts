@@ -5,7 +5,7 @@ export type Size = { width: number; height: number };
 
 export const FEEDBACK_POSITION_KEY = "blossom-feedback-position";
 export const FEEDBACK_DRAG_THRESHOLD = 6;
-export const FEEDBACK_EDGE_MARGIN = 8;
+export const FEEDBACK_EDGE_MARGIN = 12;
 
 /** Keeps the button fully inside the viewport, with a small margin from each edge. */
 export function clampFeedbackPosition(
@@ -31,7 +31,8 @@ export function movedBeyondThreshold(
   current: FeedbackPosition,
   threshold = FEEDBACK_DRAG_THRESHOLD,
 ): boolean {
-  return Math.hypot(current.x - start.x, current.y - start.y) >= threshold;
+  // Moved more than the threshold counts as a drag; at or under it is a tap/click.
+  return Math.hypot(current.x - start.x, current.y - start.y) > threshold;
 }
 
 export function parseStoredFeedbackPosition(raw: string | null): FeedbackPosition | null {
