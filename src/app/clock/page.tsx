@@ -4,15 +4,23 @@ import { useCallback, useEffect, useState } from "react";
 import { ClockPanel } from "@/components/ClockPanel";
 import { api } from "@/lib/api";
 import { PageHeader } from "@/components/ui";
+import { useAccess } from "@/components/AccessProvider";
 
 export default function ClockPage() {
+  const access = useAccess();
+  const linkedToEmployee = access.employeeId != null;
   const [punches, setPunches] = useState<Array<{ type: string; at: string }>>([]);
 
   const loadPunches = useCallback(() => {
+    // Owners/admins not linked to an employee record cannot have punches; skip the request that would return 400.
+    if (!linkedToEmployee) {
+      setPunches([]);
+      return;
+    }
     api<{ punches?: Array<{ type: string; at: string }> }>("/api/punches")
       .then((result) => setPunches(result.punches ?? []))
       .catch(() => setPunches([]));
-  }, []);
+  }, [linkedToEmployee]);
 
   useEffect(() => {
     loadPunches();
