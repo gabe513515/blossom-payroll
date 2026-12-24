@@ -34,7 +34,7 @@ function planBenefits(plan: Plan): string[] {
     return [
       "Payroll for up to 50 employees",
       "Room for your team to grow without jumping to expensive enterprise pricing",
-      "Streamlined pay runs and employee management in one place",
+      "Run payroll and manage your crew in one place",
       "Direct support from our team (" + SUPPORT_PHONE + ")",
     ];
   }

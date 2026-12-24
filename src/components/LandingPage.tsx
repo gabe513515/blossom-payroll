@@ -8,6 +8,7 @@ import { BusinessSizePricing } from "@/components/BusinessSizePricing";
 import { WorkspacePreview } from "@/components/WorkspacePreview";
 import { HomeSavingsSlider } from "@/components/HomeSavingsSlider";
 import { HowPaydayWorks, TrustStrip } from "@/components/HowPaydayWorks";
+import { MidlandSupportGuarantee, PayStubAndPortalPreview, TaxAndSecurityTransparency } from "@/components/BuyerProofBlocks";
 import { EverythingIncludedPillars } from "@/components/EverythingIncludedPillars";
 import { MobileStickySalesBar } from "@/components/MobileStickySalesBar";
 import { IndustryGrid, SetupHelpBanner, SwitchingSteps } from "@/components/ConversionBlocks";
@@ -102,21 +103,23 @@ export function LandingPage() {
               <p className="mt-5 max-w-2xl text-base leading-7 text-white/85 sm:text-lg">
                 Flat monthly plans at $49, $99, and $199 for small businesses. Time clock, scheduling, offer letters, and handbooks are included, with no setup fees and no long-term contract.
               </p>
-              <div className="mt-7 flex flex-wrap gap-3">
+              <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full bg-white px-6 text-sm font-semibold text-pine-deep">
                   Add Your Company
                 </Link>
-                <a href="#workspace-preview" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
+                <a href="#workspace-preview" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-5 text-sm font-medium text-white">
                   Try live demo, no card needed
                 </a>
-                <Link href="/why-us" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
-                  Why Us
+              </div>
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm leading-6 text-white/85">
+                <span>
+                  Call for 1 month free:{" "}
+                  <a href="tel:4329945563" className="inline-flex min-h-11 items-center whitespace-nowrap font-semibold text-white underline">432-994-5563</a>
+                </span>
+                <Link href="/why-us" className="inline-flex min-h-11 items-center font-medium text-white underline underline-offset-4">
+                  Why small businesses switch to us
                 </Link>
               </div>
-              <p className="mt-5 text-sm leading-6 text-white/85">
-                Call for 1 month free:{" "}
-                <a href="tel:4329945563" className="inline-flex min-h-11 items-center whitespace-nowrap font-semibold text-white underline">432-994-5563</a>
-              </p>
             </div>
             <div className="min-w-0">
               <PricingComparisonChart />
@@ -131,13 +134,15 @@ export function LandingPage() {
 
       <HowPaydayWorks />
 
+      <PayStubAndPortalPreview />
+
       <BusinessSizePricing id="home-pick-your-size" />
 
       <OpsBonusCallout />
 
       <section id="calculator" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
-        <h2 className="font-display text-3xl text-pine-deep">Savings calculator</h2>
-        <p className="mt-2 text-sm text-muted">Enter your team size and current monthly payroll bill to compare it with the matching Blossom flat-rate tier.</p>
+        <h2 className="font-display text-3xl text-pine-deep">Compare against your actual current bill</h2>
+        <p className="mt-2 text-sm text-muted">Already paying another payroll service? Put in your headcount and what they billed you last month to see the difference.</p>
         <div className="mt-4 grid gap-3 rounded-3xl border border-line bg-white p-5 md:grid-cols-2">
           <label className="text-sm">
             Team size
@@ -168,7 +173,7 @@ export function LandingPage() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
-        <h2 className="font-display text-3xl text-pine-deep">Blossom Payroll vs. traditional enterprise payroll providers</h2>
+        <h2 className="font-display text-3xl text-pine-deep">Blossom Payroll vs. typical payroll providers</h2>
         <p className="mt-3 text-xs text-muted sm:hidden">Swipe the table sideways to see every column.</p>
         <div className="mt-2 overflow-x-auto rounded-3xl border border-line bg-white sm:mt-4">
           <table className="min-w-[720px] w-full text-left text-sm">
@@ -176,7 +181,7 @@ export function LandingPage() {
               <tr className="border-b border-line text-xs uppercase text-muted">
                 <th className="px-4 py-3">Topic</th>
                 <th className="px-4 py-3">Blossom Payroll</th>
-                <th className="px-4 py-3">Traditional enterprise payroll providers</th>
+                <th className="px-4 py-3">Typical payroll providers</th>
               </tr>
             </thead>
             <tbody>
@@ -302,6 +307,10 @@ export function LandingPage() {
           <LeadForm source="https://blossompayroll.com/" idPrefix="home-lead" />
         </div>
       </section>
+
+      <TaxAndSecurityTransparency />
+
+      <MidlandSupportGuarantee />
 
       <CapabilitiesDisclosure />
 

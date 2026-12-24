@@ -462,7 +462,7 @@ export function PosDesk() {
         setOfflineQueue(next);
         setCart([]);
         setCartOpen(false);
-        setNotice("Connection dropped — saved cash sale to the offline sync queue.");
+        setNotice("Connection dropped. Saved cash sale to the offline sync queue.");
       } else {
         setError(err instanceof Error ? err.message : "Could not record the cash sale.");
       }
@@ -1313,7 +1313,7 @@ export function PosDesk() {
               <p className="text-xs text-muted">
                 {supportsDirectEscPos()
                   ? "Direct ESC/POS (WebSerial/WebUSB) is available in this browser."
-                  : "WebSerial/WebUSB is not available in this browser — Blossom POS will use the formatted 80mm/58mm thermal print window automatically."}
+                  : "WebSerial/WebUSB is not available in this browser. Blossom POS will use the formatted 80mm/58mm thermal print window automatically."}
               </p>
             </div>
             <div className="mt-5 rounded-2xl bg-paper p-3 text-sm">

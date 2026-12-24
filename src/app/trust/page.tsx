@@ -59,7 +59,9 @@ export default function TrustPage() {
         <article className="rounded-3xl border border-line bg-white p-5">
           <h2 className="font-display text-2xl text-pine-deep">Account &amp; data protection</h2>
           <ul className="mt-3 grid gap-2 text-sm leading-6 text-muted">
-            <li>Encrypted storage for sensitive direct-deposit bank details and two-factor authenticator secrets, with masked last-4 display in the app.</li>
+            <li>Encrypted storage for direct-deposit bank details, contractor W-9 tax IDs, and two-factor authenticator secrets, with masked last-4 display in the app.</li>
+            <li>Stripe-hosted subscription billing: Blossom Payroll never stores raw credit card numbers on its servers.</li>
+            <li>One-click full CSV and ZIP exports (including the CPA Export Bundle ZIP) whenever you want your records, including if you ever leave.</li>
             <li>Optional two-factor authentication (authenticator app, email verification codes, and backup recovery codes) with a company-level setting to require 2FA for payroll.</li>
             <li>Signed, HTTP-only session cookies, CSRF origin checks on write routes, and immediate session revocation when an employee is terminated or deactivated.</li>
           </ul>

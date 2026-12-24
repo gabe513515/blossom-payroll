@@ -28,7 +28,7 @@ export function buildPtoDecisionEmail(input: {
     "",
     `View your schedule and PTO balance in the Employee Portal: ${EMPLOYEE_PORTAL_URL}`,
     "",
-    "— Blossom Payroll",
+    "- Blossom Payroll",
   ].join("\n");
 
   const bodyHtml = [
@@ -63,7 +63,7 @@ export function buildShiftPublishedEmail(input: {
     "",
     `View your full schedule in the Employee Portal: ${EMPLOYEE_PORTAL_URL}`,
     "",
-    "— Blossom Payroll",
+    "- Blossom Payroll",
   ].join("\n");
 
   const bodyHtml = [

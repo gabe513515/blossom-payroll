@@ -270,7 +270,7 @@ function describeCheckError(status: number, data: unknown): string {
             return [row.field, row.message].filter((v) => typeof v === "string").join(": ");
           })
           .filter(Boolean);
-        if (fields.length > 0) detail = [detail, ...fields].filter(Boolean).join(" — ");
+        if (fields.length > 0) detail = [detail, ...fields].filter(Boolean).join(" - ");
       }
     } else if (typeof (data as { detail?: unknown }).detail === "string") {
       detail = (data as { detail: string }).detail;

@@ -3,7 +3,7 @@ import { asPayFrequency, payFrequencyLabel } from "./pay-schedule";
 import { SITE_URL } from "./site";
 
 export const REMINDER_DISCLAIMER =
-  "Informational reminder only — verify your official IRS deposit schedule (monthly or semi-weekly) and bank cutoff times; not tax or legal advice.";
+  "Informational reminder only. Verify your official IRS deposit schedule (monthly or semi-weekly) and bank cutoff times; not tax or legal advice.";
 
 export type ReminderBannerData = {
   today: string;

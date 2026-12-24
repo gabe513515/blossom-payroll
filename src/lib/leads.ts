@@ -164,7 +164,7 @@ export function buildLeadConfirmationEmail(input: LeadInput) {
   const business = input.businessName.trim();
   const base = "https://blossompayroll.com";
   const subject = business
-    ? `Thanks for reaching out about ${business} — Blossom Payroll`
+    ? `Thanks for reaching out about ${business} - Blossom Payroll`
     : "Thanks for reaching out to Blossom Payroll";
   const intro = business
     ? `Thanks for requesting a walkthrough for ${business}. We got your note and will follow up personally soon.`

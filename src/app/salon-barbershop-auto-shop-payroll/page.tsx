@@ -20,10 +20,10 @@ export const metadata: Metadata = pageMetadata({
 const HIGHLIGHTS = [
   {
     title: "Tips, hourly rates & W-2 / 1099 flexibility",
-    body: "Track stylists, barbers, technicians, and front-desk staff in one register — supporting hourly pay, overtime, recorded tips, and both W-2 employees and 1099 booth or bay contractors.",
+    body: "Track stylists, barbers, technicians, and front-desk staff in one register, with hourly pay, overtime, recorded tips, and both W-2 employees and 1099 booth or bay contractors.",
   },
   {
-    title: "Optional $100/mo Blossom POS — zero per-terminal fees",
+    title: "Optional $100/mo Blossom POS with zero per-terminal fees",
     body: "Ring up services, retail hair care, or auto parts right from an iPad, tablet, or counter browser with barcode scanning, receipt printing, cash drawer support, and live margin tracking.",
   },
   {
@@ -99,7 +99,7 @@ export default function SalonBarbershopAutoShopPayrollPage() {
             Flat-rate payroll &amp; optional $100/mo POS for busy local shops.
           </h1>
           <p className="mt-4 text-base leading-7 text-muted sm:text-lg">
-            Run payroll from $49/month with no per-employee fees — and optionally add Blossom POS for a flat $100/month
+            Run payroll from $49/month with no per-employee fees, and optionally add Blossom POS for a flat $100/month
             with zero per-terminal charges. Manage hourly pay, tips, W-2 and 1099 staff, shop schedules, and retail
             inventory in one clean workspace.
           </p>
@@ -130,7 +130,7 @@ export default function SalonBarbershopAutoShopPayrollPage() {
 
         <section className="mt-10 rounded-3xl border border-line bg-white p-6 sm:p-8">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Shop-floor workflow</p>
-          <h2 className="mt-2 font-display text-3xl text-pine-deep">Built for counter speed and painless paydays</h2>
+          <h2 className="mt-2 font-display text-3xl text-pine-deep">Built for the front counter and Friday payroll</h2>
           <ol className="mt-5 grid gap-3 md:grid-cols-3">
             {WORKFLOW.map((step, index) => (
               <li key={step} className="rounded-2xl border border-line bg-paper p-4 text-sm leading-6 text-muted">
