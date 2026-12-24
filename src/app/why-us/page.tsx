@@ -23,7 +23,7 @@ import { absoluteUrl, pageMetadata } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Why Us: Why Choose Blossom Payroll Over Typical Per-Employee Payroll",
+  title: "Why Us: Blossom Payroll vs Typical Per-Employee Payroll",
   description:
     "Flat $49, $99, or $199/mo payroll with zero per-employee fees. Compare Blossom Payroll with typical per-employee plans and see what is included.",
   path: "/why-us",

@@ -98,3 +98,81 @@ textarea {
     box-shadow: none !important;
   }
 }
+
+/* On phones, the floating Feedback button is hidden so it never covers page content.
+   Feedback stays reachable from the footer link, the mobile sales bar, the sign-in/sign-up
+   pages, and the app's mobile More menu. */
+@media (max-width: 639px) {
+  .feedback-launcher {
+    display: none !important;
+  }
+}
+
+/* Printable one-page switching checklist on /switch. */
+.switch-print-header,
+.switch-print-notes {
+  display: none;
+}
+@media print {
+  body:has(#switch-checklist) {
+    background: white !important;
+    color: #10233f !important;
+  }
+  body:has(#switch-checklist) header,
+  body:has(#switch-checklist) footer,
+  body:has(#switch-checklist) main > section:not(#switch-checklist),
+  body:has(#switch-checklist) main > div:not(#switch-checklist) {
+    display: none !important;
+  }
+  body:has(#switch-checklist) #switch-checklist {
+    display: block !important;
+    max-width: none;
+    padding: 0;
+  }
+  body:has(#switch-checklist) .switch-print-header {
+    display: block !important;
+    border-bottom: 2px solid #10233f;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+  }
+  body:has(#switch-checklist) .switch-print-brand {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  body:has(#switch-checklist) .switch-print-header h1 {
+    font-size: 24px;
+    margin: 2px 0;
+  }
+  body:has(#switch-checklist) .switch-print-header p:last-child {
+    font-size: 12px;
+  }
+  body:has(#switch-checklist) .switch-print-list {
+    display: block !important;
+    margin-top: 8px;
+  }
+  body:has(#switch-checklist) .switch-print-list li {
+    break-inside: avoid;
+    border: none !important;
+    border-bottom: 1px solid #d9dee7 !important;
+    border-radius: 0 !important;
+    padding: 10px 0 !important;
+    font-size: 13px !important;
+    color: #10233f !important;
+  }
+  body:has(#switch-checklist) .switch-print-box {
+    border: 1.5px solid #10233f !important;
+    border-radius: 3px !important;
+  }
+  body:has(#switch-checklist) .switch-print-notes {
+    display: block !important;
+    margin-top: 18px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  body:has(#switch-checklist) .switch-print-line {
+    border-bottom: 1px solid #9aa5b5;
+    height: 26px;
+  }
+}

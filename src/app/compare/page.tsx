@@ -12,7 +12,7 @@ import { absoluteUrl, pageMetadata } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Compare Blossom Payroll Flat Pricing vs Typical Per-Employee Payroll",
+  title: "Compare Blossom Payroll Flat Pricing vs Per-Employee Payroll",
   description:
     "Compare Blossom Payroll's flat $49, $99, and $199 monthly plans side by side against illustrative estimates of typical per-employee payroll pricing.",
   path: "/compare",
