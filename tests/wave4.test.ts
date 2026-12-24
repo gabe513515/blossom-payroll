@@ -21,7 +21,6 @@ import {
   acceptOffer,
   createOffer,
   markAccountCreated,
-  saveI9Section1,
   saveOnboardingDetails,
   saveW4Onboarding,
 } from "../src/lib/offers";

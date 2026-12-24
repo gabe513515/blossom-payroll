@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GripVertical, MessageSquareHeart, Star, X } from "lucide-react";
 import {
+  FEEDBACK_EDGE_MARGIN,
   FEEDBACK_POSITION_KEY,
   clampFeedbackPosition,
   movedBeyondThreshold,
@@ -36,6 +37,15 @@ export function openFeedbackBox() {
   window.dispatchEvent(new Event(OPEN_FEEDBACK_EVENT));
 }
 
+/** Height of fixed bottom chrome: the app's mobile tab bar or the public mobile sales bar. */
+function bottomChromeHeight(): number {
+  for (const selector of ["[data-app-bottom-nav]", "[data-mobile-sales-bar]"]) {
+    const el = document.querySelector<HTMLElement>(selector);
+    if (el && el.getClientRects().length > 0) return el.getBoundingClientRect().height;
+  }
+  return 0;
+}
+
 export function FeedbackBox() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -64,10 +74,13 @@ export function FeedbackBox() {
 
   const clampToViewport = useCallback((next: FeedbackPosition): FeedbackPosition => {
     const rect = launcherRef.current?.getBoundingClientRect();
+    const navHeight = bottomChromeHeight();
     return clampFeedbackPosition(
       next,
       { width: window.innerWidth, height: window.innerHeight },
       { width: rect?.width ?? 140, height: rect?.height ?? 48 },
+      FEEDBACK_EDGE_MARGIN,
+      navHeight > 0 ? navHeight + FEEDBACK_EDGE_MARGIN : 0,
     );
   }, []);
 
@@ -149,7 +162,29 @@ export function FeedbackBox() {
   }
 
   const signedIn = Boolean(me && !me.signedOut && me.email);
-  const appChrome = signedIn && !pathname.startsWith("/onboarding/");
+  // The signed-in profile is only fetched when the box opens, so detect the app's
+  // mobile bottom tab bar directly. Otherwise the launcher sat on top of the tabs.
+  const [hasBottomNav, setHasBottomNav] = useState(false);
+  const [hasSalesBar, setHasSalesBar] = useState(false);
+  useEffect(() => {
+    const update = () => {
+      const nav = document.querySelector<HTMLElement>("[data-app-bottom-nav]");
+      setHasBottomNav(Boolean(nav) && nav!.getClientRects().length > 0);
+      const bar = document.querySelector<HTMLElement>("[data-mobile-sales-bar]");
+      setHasSalesBar(Boolean(bar) && bar!.getClientRects().length > 0);
+    };
+    update();
+    // The app shell renders its tab bar only after the access check resolves,
+    // which can be later than this effect, so watch for it being added.
+    const observer = new MutationObserver(update);
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  }, [pathname, open]);
+  const appChrome = hasBottomNav || (signedIn && !pathname.startsWith("/onboarding/"));
 
   useEffect(() => {
     const onOpen = () => {
@@ -223,7 +258,9 @@ export function FeedbackBox() {
 
   const launcherPosition = appChrome
     ? "bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-5"
-    : "bottom-[calc(1rem+env(safe-area-inset-bottom))]";
+    : hasSalesBar
+      ? "bottom-[calc(5rem+env(safe-area-inset-bottom))]"
+      : "bottom-[calc(1rem+env(safe-area-inset-bottom))]";
 
   return (
     <>
@@ -251,14 +288,14 @@ export function FeedbackBox() {
               : { touchAction: "none" }
           }
           className={
-            "print-hidden fixed z-40 inline-flex min-h-12 select-none items-center gap-1.5 rounded-full bg-pine py-0 pl-2.5 pr-4 text-sm font-semibold text-white shadow-lg hover:bg-pine-deep " +
+            "print-hidden fixed z-40 inline-flex min-h-12 select-none items-center gap-1.5 rounded-full bg-pine py-0 pl-2.5 pr-4 text-sm font-semibold text-white shadow-lg hover:bg-pine-deep max-sm:h-12 max-sm:w-12 max-sm:justify-center max-sm:px-0 " +
             (dragging ? "cursor-grabbing opacity-90 " : "cursor-grab ") +
             (position ? "" : "right-3 sm:right-5 " + launcherPosition)
           }
         >
-          <GripVertical size={16} aria-hidden="true" className="opacity-70" />
+          <GripVertical size={16} aria-hidden="true" className="opacity-70 max-sm:hidden" />
           <MessageSquareHeart size={18} aria-hidden="true" />
-          <span>Feedback</span>
+          <span className="max-sm:sr-only">Feedback</span>
         </button>
       ) : null}
 

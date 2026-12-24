@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { MobileStickySalesBar } from "@/components/MobileStickySalesBar";
 import Link from "next/link";
 import { useState } from "react";
 import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
@@ -45,8 +46,11 @@ export function PosPublicPage() {
             <span className="block font-display text-2xl leading-none text-pine-deep">POS</span>
           </span>
         </Link>
-        <nav className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-          <Link href="/" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+        <nav aria-label="Site" className="flex flex-wrap gap-2 sm:flex sm:items-center [&>*]:shrink-0">
+<Link href="/why-us" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+            Why Us
+          </Link>
+                    <Link href="/" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Payroll plans
           </Link>
           <Link href="/templates" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
@@ -55,7 +59,7 @@ export function PosPublicPage() {
           <Link href="/signin" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Sign in
           </Link>
-          <Link href="/signup" className="inline-flex min-h-11 items-center justify-center rounded-full bg-pine px-4 text-sm font-medium text-white sm:col-span-1 col-span-2">
+          <Link href="/signup" className="inline-flex min-h-11 items-center justify-center rounded-full bg-pine px-4 text-sm font-medium text-white">
             Create account
           </Link>
         </nav>
@@ -208,6 +212,7 @@ export function PosPublicPage() {
       <CapabilitiesDisclosure id="pos-what-works-today" />
 
       <PublicFooter />
+      <MobileStickySalesBar />
     </main>
   );
 }

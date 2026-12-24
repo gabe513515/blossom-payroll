@@ -13,9 +13,11 @@ export function clampFeedbackPosition(
   viewport: Size,
   button: Size,
   margin = FEEDBACK_EDGE_MARGIN,
+  bottomInset = 0,
 ): FeedbackPosition {
   const maxX = Math.max(margin, viewport.width - button.width - margin);
-  const maxY = Math.max(margin, viewport.height - button.height - margin);
+  // bottomInset reserves space for fixed chrome such as the app's mobile tab bar.
+  const maxY = Math.max(margin, viewport.height - button.height - margin - Math.max(0, bottomInset));
   const x = Number.isFinite(position.x) ? position.x : margin;
   const y = Number.isFinite(position.y) ? position.y : margin;
   return {

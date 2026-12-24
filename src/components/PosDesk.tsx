@@ -803,6 +803,7 @@ export function PosDesk() {
             ) : null}
             <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_auto]">
               <input
+                aria-label="Search items or SKU"
                 className={inputClass}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -1261,7 +1262,7 @@ export function PosDesk() {
             <p>Paid by {receipt.paymentMethod}</p>
           </div>
           <div className="mt-4 grid gap-2">
-            <input className={inputClass} value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} placeholder="Customer email" />
+            <input aria-label="Customer email for receipt (optional)" className={inputClass} value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} placeholder="Customer email" />
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" onClick={() => void handlePrintThermal(receipt, false)}>
                 Print Thermal Receipt ({paperWidth})
@@ -1452,7 +1453,7 @@ function CartPanel({
             </Button>
           ))}
         </div>
-        <input className={inputClass} value={customerEmail} onChange={(event) => onEmail(event.target.value)} placeholder="Customer email (optional)" />
+        <input aria-label="Customer email for receipt (optional)" className={inputClass} value={customerEmail} onChange={(event) => onEmail(event.target.value)} placeholder="Customer email (optional)" />
       </div>
       {math ? (
         <div className="mt-3 grid gap-1 text-sm">

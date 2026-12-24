@@ -4,6 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatPlanPrice, planEmployeeLimitLabel, PLANS } from "@/lib/plans";
+import { BusinessSizePricing } from "@/components/BusinessSizePricing";
+import { EverythingIncludedPillars } from "@/components/EverythingIncludedPillars";
+import { MobileStickySalesBar } from "@/components/MobileStickySalesBar";
+import { IndustryGrid, SetupHelpBanner, SwitchingSteps } from "@/components/ConversionBlocks";
+import { SmallBusinessFaq } from "@/components/SmallBusinessFaq";
 import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
 import { CapabilitiesDisclosure } from "@/components/CapabilitiesDisclosure";
 import { OpsBonusCallout } from "@/components/OpsBonusCallout";
@@ -53,8 +58,11 @@ export function LandingPage() {
             <span className="block font-display text-2xl leading-none text-pine-deep">Payroll</span>
           </span>
         </Link>
-        <nav className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-          <a href="#pricing" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+        <nav aria-label="Site" className="flex flex-wrap gap-2 sm:flex sm:flex-wrap sm:items-center [&>*]:shrink-0">
+<Link href="/why-us" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+            Why Us
+          </Link>
+                    <a href="#pricing" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Plans &amp; pricing
           </a>
           <Link href="/compare" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
@@ -91,6 +99,9 @@ export function LandingPage() {
                 <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full bg-white px-6 text-sm font-semibold text-pine-deep">
                   Add Your Company
                 </Link>
+                <Link href="/why-us" className="inline-flex min-h-12 items-center rounded-full bg-[#ffd0e0] px-6 text-sm font-semibold text-pine-deep">
+                  Why Us
+                </Link>
                 <Link href="/calculator" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
                   See your savings
                 </Link>
@@ -108,6 +119,8 @@ export function LandingPage() {
           </div>
         </div>
       </section>
+
+      <BusinessSizePricing id="home-pick-your-size" />
 
       <OpsBonusCallout />
 
@@ -145,7 +158,8 @@ export function LandingPage() {
 
       <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">Blossom Payroll vs. traditional enterprise payroll providers</h2>
-        <div className="mt-4 overflow-x-auto rounded-3xl border border-line bg-white">
+        <p className="mt-3 text-xs text-muted sm:hidden">Swipe the table sideways to see every column.</p>
+        <div className="mt-2 overflow-x-auto rounded-3xl border border-line bg-white sm:mt-4">
           <table className="min-w-[720px] w-full text-left text-sm">
             <thead>
               <tr className="border-b border-line text-xs uppercase text-muted">
@@ -182,7 +196,18 @@ export function LandingPage() {
           {PLANS.map((item) => {
             const price = annual ? item.annualPrice : item.monthlyPrice;
             return (
-              <article key={item.tier} className="rounded-3xl border border-line bg-white p-6">
+              <article
+                key={item.tier}
+                className={
+                  "relative rounded-3xl border bg-white p-6 " +
+                  (item.tier === "growth" ? "border-pine shadow-md ring-2 ring-pine/20" : "border-line")
+                }
+              >
+                {item.tier === "growth" ? (
+                  <p className="absolute -top-3 left-6 rounded-full bg-pine px-3 py-1 text-xs font-semibold uppercase tracking-wide text-white">
+                    Most Popular
+                  </p>
+                ) : null}
                 <h3 className="font-display text-2xl text-pine-deep">{item.name}</h3>
                 <p className="mt-2 font-display text-4xl text-pine-deep">
                   {formatPlanPrice(price)}
@@ -251,7 +276,9 @@ export function LandingPage() {
 
       <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">Everything included</h2>
-        <div className="mt-5 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <EverythingIncludedPillars />
+        <h3 className="mt-8 font-display text-2xl text-pine-deep">More tools in every plan</h3>
+        <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {LANDING_FEATURES.map((feature) => (
             <article key={feature.title} className="rounded-3xl border border-line bg-white p-5">
               <h3 className="font-display text-2xl text-pine-deep">{feature.title}</h3>
@@ -265,7 +292,7 @@ export function LandingPage() {
         <h2 className="font-display text-3xl text-pine-deep">Want a quick walkthrough or help switching?</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
           If you&apos;re not ready to set things up yourself, tell us a little about your business. Gabriel or Timothy will reach out and walk you through it. Call us directly and get your first month free:{" "}
-          <a href="tel:4329945563" className="font-medium text-pine-deep underline">432-994-5563</a>.
+          <a href="tel:4329945563" className="whitespace-nowrap font-medium text-pine-deep underline">432-994-5563</a>.
         </p>
         <div className="mt-4">
           <LeadForm source="https://blossompayroll.com/" idPrefix="home-lead" />
@@ -273,6 +300,14 @@ export function LandingPage() {
       </section>
 
       <CapabilitiesDisclosure />
+
+      <SwitchingSteps id="home-how-switching-works" />
+
+      <IndustryGrid id="home-built-for-your-business" />
+
+      <SetupHelpBanner />
+
+      <SmallBusinessFaq id="home-small-business-faq" />
 
       <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">FAQ</h2>
@@ -287,6 +322,7 @@ export function LandingPage() {
       </section>
 
       <PublicFooter />
+      <MobileStickySalesBar />
     </main>
   );
 }

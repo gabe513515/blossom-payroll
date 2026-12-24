@@ -213,7 +213,7 @@ export default function TermsPage() {
 
           <h2 className="font-display text-2xl text-pine-deep">Contact</h2>
           <p>
-            Questions about these terms: call <a href="tel:4329945563" className="text-pine underline">432-994-5563</a> or
+            Questions about these terms: call <a href="tel:4329945563" className="whitespace-nowrap text-pine underline">432-994-5563</a> or
             email <a href="mailto:gabeespinoza66@gmail.com" className="text-pine underline">gabeespinoza66@gmail.com</a>.
           </p>
         </div>

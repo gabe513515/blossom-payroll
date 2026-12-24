@@ -58,7 +58,7 @@ export function DocumentDesk({ category, canUpload }: { category: "benefits" | "
           <Field label="Title">
             <input className={inputClass} value={title} onChange={(event) => setTitle(event.target.value)} />
           </Field>
-          <input type="file" accept=".pdf,.docx,.png,.jpg,.jpeg" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+          <input type="file" aria-label="Choose a file to upload" className="block w-full min-w-0 max-w-full text-sm file:mr-3 file:rounded-full file:border file:border-line file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-pine-deep" accept=".pdf,.docx,.png,.jpg,.jpeg" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
           <Button type="submit" disabled={!file}>Upload file</Button>
         </form>
       ) : null}

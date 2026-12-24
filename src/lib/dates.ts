@@ -209,3 +209,28 @@ export function localDateTime(timeZone: string, at = new Date()): { date: string
   }).format(at);
   return { date, time };
 }
+
+/**
+ * Business calendar date (YYYY-MM-DD) for a stored timestamp.
+ *
+ * Database timestamps are stored in UTC (Postgres timestamptz rendered as text,
+ * or SQLite CURRENT_TIMESTAMP). Taking the first 10 characters gives the UTC
+ * date, which rolls over to tomorrow at 6 PM Central. Convert into the business
+ * timezone instead so evening sales stay on the day they happened.
+ */
+export function businessDateOf(timestamp: string, timeZone = DEFAULT_TIMEZONE): string {
+  const raw = timestamp.trim();
+  if (!raw) return "";
+  let normalized = raw.includes("T") ? raw : raw.replace(" ", "T");
+  // Postgres may render the offset as "+00" or "-06"; JS needs "+00:00".
+  normalized = normalized.replace(/([+-]\d{2})$/, "$1:00");
+  if (!/(Z|[+-]\d{2}:?\d{2})$/.test(normalized)) normalized += "Z";
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) return raw.slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: timeZone || DEFAULT_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}

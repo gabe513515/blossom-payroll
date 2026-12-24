@@ -1,4 +1,4 @@
-import { businessToday } from "./dates";
+import { addDays, businessDateOf, businessToday } from "./dates";
 import { sql } from "./db";
 import {
   SAMPLE_POS_ITEMS,
@@ -473,14 +473,23 @@ export async function listPosSales(companyId: number, limit = 40): Promise<PosSa
 }
 
 export async function listPosSalesInRange(companyId: number, startDate: string | null, endDate: string | null): Promise<PosSale[]> {
-  const rows = await sql<Record<string, unknown>>(
-    `select *, created_at::text as created_at from pos_sales
+  // Filter by the business (Central) calendar day, not the UTC date stored in created_at.
+  // Pad one UTC day on each side in SQL, then keep only sales whose local date is in range.
+  const rows = (
+    await sql<Record<string, unknown>>(
+      `select *, created_at::text as created_at from pos_sales
      where company_id = $1
        and ($2::text is null or substr(created_at::text, 1, 10) >= $2)
        and ($3::text is null or substr(created_at::text, 1, 10) <= $3)
      order by id`,
-    [companyId, startDate, endDate],
-  );
+      [companyId, startDate ? addDays(startDate, -1) : null, endDate ? addDays(endDate, 1) : null],
+    )
+  ).filter((row) => {
+    const day = businessDateOf(String(row.created_at ?? ""));
+    if (startDate && day < startDate) return false;
+    if (endDate && day > endDate) return false;
+    return true;
+  });
   const items = await itemsForSales(rows.map((row) => num(row.id as number)));
   return rows.map((row) => mapSale(row, items.get(num(row.id as number)) ?? []));
 }
@@ -518,17 +527,17 @@ export async function soldQtyByItem(
   companyId: number,
   startDate: string,
 ): Promise<Map<number, number>> {
-  const rows = await sql<{ item_id: number | null; qty: number | string }>(
-    `select i.item_id, coalesce(sum(i.qty), 0) as qty
+  const rows = await sql<{ item_id: number | null; qty: number | string; created_at: string }>(
+    `select i.item_id, i.qty, s.created_at::text as created_at
      from pos_sale_items i
      join pos_sales s on s.id = i.sale_id
-     where s.company_id = $1 and s.status = 'completed' and substr(s.created_at::text, 1, 10) >= $2
-     group by i.item_id`,
-    [companyId, startDate],
+     where s.company_id = $1 and s.status = 'completed' and substr(s.created_at::text, 1, 10) >= $2`,
+    [companyId, addDays(startDate, -1)],
   );
   const map = new Map<number, number>();
   for (const row of rows) {
-    if (row.item_id) map.set(row.item_id, num(row.qty));
+    if (businessDateOf(String(row.created_at ?? "")) < startDate) continue;
+    if (row.item_id) map.set(row.item_id, (map.get(row.item_id) ?? 0) + num(row.qty));
   }
   return map;
 }

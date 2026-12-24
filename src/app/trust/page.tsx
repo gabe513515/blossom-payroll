@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MobileStickySalesBar } from "@/components/MobileStickySalesBar";
 import Image from "next/image";
 import Link from "next/link";
 import { CapabilitiesDisclosure } from "@/components/CapabilitiesDisclosure";
@@ -26,7 +27,10 @@ export default function TrustPage() {
           </span>
         </Link>
         <nav className="flex flex-wrap items-center gap-2">
-          <Link href="/compare" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+<Link href="/why-us" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+            Why Us
+          </Link>
+                    <Link href="/compare" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Compare
           </Link>
           <Link href="/calculator" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
@@ -85,7 +89,7 @@ export default function TrustPage() {
             <li>Blossom Payroll calculates federal, state, Social Security (6.2%), and Medicare (1.45%) withholding estimates. Automated ACH direct deposit and automated IRS and state tax filing through our embedded payroll partner, Check, are not live yet. Until your Payroll page shows your company connected and approved in Check production, your business or its CPA pays your team and files and pays payroll taxes using your Blossom reports and bank ACH files.</li>
             <li>Blossom Payroll does not currently hold SOC 2, ISO 27001, or PCI-DSS certifications, and we do not claim third-party certifications we do not hold. As Blossom Payroll grows, we publish only the safeguards and certifications we have actually completed.</li>
             <li>Questions about how Blossom fits your business? Call Gabriel or Timothy directly at{" "}
-              <a href="tel:4329945563" className="font-medium text-pine-deep underline">432-994-5563</a>.
+              <a href="tel:4329945563" className="whitespace-nowrap font-medium text-pine-deep underline">432-994-5563</a>.
             </li>
           </ul>
         </article>
@@ -152,6 +156,7 @@ export default function TrustPage() {
       </section>
 
       <PublicFooter />
+      <MobileStickySalesBar />
     </main>
   );
 }
