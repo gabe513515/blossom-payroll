@@ -14,7 +14,6 @@ import { CapabilitiesDisclosure } from "@/components/CapabilitiesDisclosure";
 import { OpsBonusCallout } from "@/components/OpsBonusCallout";
 import { PublicFooter } from "@/components/PublicFooter";
 import { LeadForm } from "@/components/LeadForm";
-import { LANDING_FAQS, LANDING_FEATURES } from "@/lib/landing-content";
 import { TAGLINE } from "@/lib/savings-calculator";
 import { BIN_CHARTS_PROFIT_POINTS, BIN_CHARTS_SUMMARY, BIN_CHARTS_TITLE, planPosTotals } from "@/lib/pos-public";
 import type { BillingInterval } from "@/lib/billing-interval";
@@ -76,6 +75,9 @@ export function LandingPage() {
           </Link>
           <Link href="/templates" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Free templates
+          </Link>
+          <Link href="/employee" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+            Employee Portal
           </Link>
           <Link href="/signin" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Sign in
@@ -277,15 +279,6 @@ export function LandingPage() {
       <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">Everything included</h2>
         <EverythingIncludedPillars />
-        <h3 className="mt-8 font-display text-2xl text-pine-deep">More tools in every plan</h3>
-        <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {LANDING_FEATURES.map((feature) => (
-            <article key={feature.title} className="rounded-3xl border border-line bg-white p-5">
-              <h3 className="font-display text-2xl text-pine-deep">{feature.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-muted">{feature.detail}</p>
-            </article>
-          ))}
-        </div>
       </section>
 
       <section id="walkthrough" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
@@ -308,18 +301,6 @@ export function LandingPage() {
       <SetupHelpBanner />
 
       <SmallBusinessFaq id="home-small-business-faq" />
-
-      <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
-        <h2 className="font-display text-3xl text-pine-deep">FAQ</h2>
-        <div className="mt-4 grid gap-3">
-          {LANDING_FAQS.map((item) => (
-            <article key={item.q} className="rounded-3xl border border-line bg-white p-5">
-              <h3 className="font-medium">{item.q}</h3>
-              <p className="mt-2 text-sm leading-6 text-muted">{item.a}</p>
-            </article>
-          ))}
-        </div>
-      </section>
 
       <PublicFooter />
       <MobileStickySalesBar />

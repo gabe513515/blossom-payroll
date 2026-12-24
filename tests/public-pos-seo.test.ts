@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import robots from "../src/app/robots";
 import sitemap from "../src/app/sitemap";
-import { LANDING_FAQS } from "../src/lib/landing-content";
+import { SMALL_BUSINESS_FAQS } from "../src/lib/small-business-faq";
 import { PLANS } from "../src/lib/plans";
 import { POS_ADDON_PRICE_CENTS } from "../src/lib/pos-billing";
 import { posPageKind } from "../src/lib/public-session";
@@ -127,7 +127,7 @@ describe("JSON-LD", () => {
     const questions = faq.mainEntity.map((item) => [item.name, item.acceptedAnswer.text]);
     assert.deepEqual(
       questions,
-      LANDING_FAQS.map((item) => [item.q, item.a]),
+      SMALL_BUSINESS_FAQS.map((item) => [item.q, item.a]),
     );
   });
 
@@ -189,7 +189,7 @@ describe("public POS copy", () => {
     assert.match(landing, /BIN_CHARTS_TITLE/);
     assert.match(landing, /\/pos#bin-charts/);
     assert.match(site, /Bin Charts & Food Waste Control/);
-    assert.equal(LANDING_FAQS.some((item) => item.q.includes("Bin Charts")), true);
+    assert.equal(SMALL_BUSINESS_FAQS.some((item) => item.q.includes("Bin Charts")), true);
     for (const file of PUBLIC_COPY_FILES) {
       const text = readFileSync(file, "utf8");
       assert.equal(/promo/i.test(text), false, file);

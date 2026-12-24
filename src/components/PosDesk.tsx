@@ -172,7 +172,7 @@ export function PosDesk() {
   const [editing, setEditing] = useState<Partial<PosItem> | null>(null);
   const [cashiers, setCashiers] = useState<Array<{ id: number; name: string; cashier: boolean; role: string }>>([]);
   const [barcodeInput, setBarcodeInput] = useState("");
-  const [scanToast, setScanToast] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [scanNotice, setScanNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const barcodeInputRef = useRef<HTMLInputElement | null>(null);
   const [pendingTerminal, setPendingTerminal] = useState<PendingTerminalPayment | null>(null);
   const [readers, setReaders] = useState<TerminalReader[]>([]);
@@ -421,9 +421,9 @@ export function PosDesk() {
     if (matched) {
       addToCart(matched);
       const nextQty = (cart.find((line) => line.item.id === matched.id)?.qty ?? 0) + 1;
-      setScanToast({ tone: "ok", text: `Added ${matched.name} (SKU ${matched.sku}) · qty ${nextQty}` });
+      setScanNotice({ tone: "ok", text: `Added ${matched.name} (SKU ${matched.sku}) · qty ${nextQty}` });
     } else {
-      setScanToast({ tone: "error", text: `No active item matches SKU "${code}".` });
+      setScanNotice({ tone: "error", text: `No active item matches SKU "${code}".` });
     }
     setBarcodeInput("");
     barcodeInputRef.current?.focus();
@@ -772,12 +772,12 @@ export function PosDesk() {
                   Open Cash Drawer
                 </Button>
               </div>
-              {scanToast ? (
+              {scanNotice ? (
                 <p
-                  className={`mt-2 text-xs font-medium ${scanToast.tone === "ok" ? "text-pine-deep" : "text-copper"}`}
+                  className={`mt-2 text-xs font-medium ${scanNotice.tone === "ok" ? "text-pine-deep" : "text-copper"}`}
                   role="status"
                 >
-                  {scanToast.text}
+                  {scanNotice.text}
                 </p>
               ) : null}
             </form>

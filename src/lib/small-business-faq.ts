@@ -23,4 +23,16 @@ export const SMALL_BUSINESS_FAQS = [
     q: "How do I get my first month free?",
     a: "New companies can call us directly at 432-994-5563 and we will set up your first month free. Gabriel or Timothy will answer and can walk you through your first payroll run.",
   },
+  {
+    q: "Can employees clock in from a phone?",
+    a: "Yes. The same web app works in the browser and can be installed on Android, iPhone, or iPad.",
+  },
+  {
+    q: "Is the Operations Templates Library included?",
+    a: "Yes. Every Blossom Payroll plan includes the Operations Templates Library at no extra cost: hourly bin charts, preventive maintenance charts, opening and closing checklists, temperature logs, waste sheets, and inventory reorder sheets. Managers can print the sheets or download CSV files.",
+  },
+  {
+    q: "How do Bin Charts help restaurants cut food waste?",
+    a: "Bin Charts & Food Waste Control is optional inside Blossom POS. It builds hourly prep pars from completed sales. Managers can log prep and waste and review food cost, including logged waste, against profit.",
+  },
 ] as const;

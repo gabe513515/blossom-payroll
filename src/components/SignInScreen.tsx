@@ -8,6 +8,7 @@ import { IndustrySelect } from "@/components/IndustrySelect";
 import { PayScheduleSelect } from "@/components/PayScheduleSelect";
 import { UseCurrentLocationButton } from "@/components/UseCurrentLocationButton";
 import { AuthErrorAlert, Button, Field, FieldError, controlClass } from "@/components/ui";
+import { FOOTER_DISCLAIMER } from "@/lib/legal-disclosures";
 import {
   firstFieldErrorKey,
   firstFieldErrorMessage,
@@ -38,6 +39,14 @@ function scrollIntoCenter(target: HTMLElement | null | undefined) {
 export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin" | "signup" }) {
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [mode, setMode] = useState<"signin" | "signup">(initialMode);
+  const [employeePortal, setEmployeePortal] = useState(false);
+  useEffect(() => {
+    try {
+      setEmployeePortal(new URLSearchParams(window.location.search).get("portal") === "employee");
+    } catch {
+      /* ignore */
+    }
+  }, []);
   const [companyName, setCompanyName] = useState("");
   const [industry, setIndustry] = useState<IndustryId | "">("");
   const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
@@ -200,8 +209,18 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
         superAdmin?: boolean;
         companyId?: number | null;
         billingActive?: boolean;
+        role?: string;
       };
-      window.location.href = me.superAdmin ? "/admin" : me.companyId && !me.billingActive ? "/billing" : "/";
+      if (me.superAdmin) {
+        window.location.href = "/admin";
+      } else if (employeePortal || mode === "signup" && !companyName.trim()) {
+        // Employees always land in their own Employee Portal, never in company setup or billing.
+        window.location.href = "/";
+      } else if (me.companyId && !me.billingActive && me.role === "admin") {
+        window.location.href = "/billing";
+      } else {
+        window.location.href = "/";
+      }
     } catch (err) {
       showFormError(err instanceof Error ? err.message : "Could not sign in.");
     } finally {
@@ -226,20 +245,24 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
             priority
           />
           <Link href="/" className="mt-5 inline-block text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll</Link>
-          <h1 className="mt-2 font-display text-4xl text-pine-deep">{awaitingVerification ? "Confirm your email" : signup ? "Add your company" : "Sign in"}</h1>
+          <h1 className="mt-2 font-display text-4xl text-pine-deep">{awaitingVerification ? "Confirm your email" : employeePortal ? (signup ? "Create your employee login" : "Employee Portal sign in") : signup ? "Add your company" : "Sign in"}</h1>
           <p className="mt-3 text-sm leading-6 text-muted">
             {awaitingVerification
               ? "Enter the 6-digit code from your email, or open the Confirm my email link in that message."
+              : employeePortal
+              ? signup
+                ? "Employees never create a company. Use the email address your employer has on file for you, leave the company name blank, and choose a password."
+                : "Sign in with the email your employer has on file to open your Employee Portal: pay stubs, year-end totals, hours, schedule, and PTO."
               : signup
               ? "Enter your company name, choose the industry and weekly or biweekly payroll, and create your login. Your company gets its own private workspace and starter roles for that type of business."
-              : "Sign in with email and password to open your company's workspace."}
+              : "Sign in with email and password to open your company's workspace or your Employee Portal."}
           </p>
           {signup && plan && !awaitingVerification ? (
             <p className="mt-4 rounded-2xl bg-[#ffe3ee] px-4 py-3 text-sm text-pine-deep">
               Selected plan: <strong>{plan.name}</strong> (${plan.monthlyPrice.toFixed(2)} / month, {planEmployeeLimitLabel(plan).toLowerCase()}). You can confirm it on the Billing page after setup.
             </p>
           ) : null}
-          {signup && !plan && !awaitingVerification ? (
+          {signup && !employeePortal && !plan && !awaitingVerification ? (
             <p className="mt-4 text-sm text-muted">
               Not sure which plan?{" "}
               <Link href="/#pricing" className="text-pine underline">
@@ -259,7 +282,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
           >
             {awaitingVerification ? null : (
               <>
-            {signup ? (
+            {signup && !employeePortal ? (
               <Field label="Company name">
                 <input
                   className={controlClass()}
@@ -271,7 +294,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
                 />
               </Field>
             ) : null}
-            {signup ? (
+            {signup && !employeePortal ? (
               <div ref={(node) => { fieldNodes.current.industry = node; }}>
                 <IndustrySelect
                   value={industry}
@@ -285,8 +308,8 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
                 />
               </div>
             ) : null}
-            {signup ? <PayScheduleSelect value={paySchedule} onChange={setPaySchedule} required={companyName.trim() !== ""} /> : null}
-            {signup ? (
+            {signup && !employeePortal ? <PayScheduleSelect value={paySchedule} onChange={setPaySchedule} required={companyName.trim() !== ""} /> : null}
+            {signup && !employeePortal ? (
               <>
                 <Field label="Worksite address">
                   <input className={controlClass()} value={address} onChange={(event) => setAddress(event.target.value)} />
@@ -476,7 +499,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
               </Button>
             ) : (
               <Button type="submit" disabled={saving}>
-                {signup ? (saving ? "Setting up…" : "Add Company & Create Login") : "Sign in"}
+                {signup ? (saving ? "Setting up…" : employeePortal || !companyName.trim() ? "Create Employee Login" : "Add Company & Create Login") : employeePortal ? "Sign in to Employee Portal" : "Sign in"}
               </Button>
             )}
           </form>
@@ -490,7 +513,7 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
             {" · "}
             <Link href="/terms" className="underline">Terms of Service</Link>
           </p>
-          {signup && !awaitingVerification ? (
+          {signup && !employeePortal && !awaitingVerification ? (
             <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted">
               {PLANS.map((item) => (
                 <Link
@@ -518,7 +541,26 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
             {signup ? "Already have an account? Sign in" : "New company? Add your company"}
           </button>
           )}
-          <p className="mt-6 text-xs text-muted">© 2026 Blossom Payroll · Owned by Gabriel Eduardo Rafael Espinoza</p>
+          {!awaitingVerification ? (
+          <div className="mt-4 rounded-2xl border border-line bg-paper px-4 py-3 text-sm leading-6 text-pine-deep">
+            {employeePortal ? (
+              <p>
+                Are you an employer?{" "}
+                <Link href="/signin" className="font-medium underline">Employer sign in</Link>
+                {" · "}
+                <Link href="/signup" className="font-medium underline">Add your company</Link>
+              </p>
+            ) : (
+              <p>
+                Employee?{" "}
+                <Link href="/employee" className="font-medium underline">Open your Employee Portal</Link>
+                {" "}to see pay stubs, hours, and your schedule. Employees never create a company.
+              </p>
+            )}
+          </div>
+          ) : null}
+          <p className="mt-6 text-xs leading-5 text-muted">{FOOTER_DISCLAIMER}</p>
+          <p className="mt-2 text-xs text-muted">© 2026 Blossom Payroll · Owned by Gabriel Eduardo Rafael Espinoza</p>
           {awaitingVerification || configured !== true ? null : (
           <a
             href={!signup || termsAccepted ? "/api/auth/google" : undefined}

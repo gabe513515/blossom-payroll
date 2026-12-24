@@ -1,5 +1,5 @@
 // Printable voucher payroll checks: one 8.5x11" page per employee with the check on
-// top and two pay-stub vouchers below (standard QuickBooks / VersaCheck top-check stock).
+// top and two pay-stub vouchers below (standard top-check voucher stock).
 // The employer prints these on their own check stock and signs them; Blossom never
 // moves money and never prints bank account numbers.
 

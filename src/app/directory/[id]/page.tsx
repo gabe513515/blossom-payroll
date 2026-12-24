@@ -255,7 +255,7 @@ export default function EmployeeRecordPage() {
             >
               <h2 className="font-medium">Prior YTD (Switching Mid-Year) &amp; Worker Type</h2>
               <p className="text-sm text-muted">
-                Switching from ADP, Gusto, or Paychex mid-year? Enter prior-provider totals so Social Security ($184,500 cap), FUTA ($7,000 cap), and year-end summaries stay accurate from your first Blossom pay run.
+                Switching from another payroll provider mid-year? Enter prior-provider totals so Social Security ($184,500 cap), FUTA ($7,000 cap), and year-end summaries stay accurate from your first Blossom pay run.
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Worker type">

@@ -20,7 +20,7 @@ import { pageMetadata } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Why Us: Why Choose Blossom Payroll Over ADP, Gusto, Paychex & QuickBooks",
+  title: "Why Us: Why Choose Blossom Payroll Over Typical Per-Employee Payroll",
   description:
     "Why spend more when you can pay less with Blossom Payroll? Flat $49, $99, and $199 monthly plans with $0 per-employee fees, time clock and scheduling included, an optional $100/mo POS, and direct Midland, Texas founder support.",
   path: "/why-us",
@@ -39,15 +39,15 @@ const REASONS = [
   },
   {
     title: "All-in-one operations included",
-    body: "Every plan includes the time clock with worksite location checks, meal and rest breaks, weekly scheduling, shift swaps and drops, offer letters, employee handbooks, and the free Operations Templates Library at no extra charge.",
+    body: "Time clock, scheduling, hiring paperwork, and operations templates come with every plan, so you do not pay extra for separate apps. The full list is just below.",
   },
   {
     title: "Built-in Blossom POS for $100/mo flat",
-    body: "Add a register built for cafes, bakeries, restaurants, and food trucks: Stripe Terminal contactless card readers, 80mm and 58mm thermal receipts, cash drawer and USB barcode scanner support, profit and loss, and daily restock and food waste control. One vendor instead of two.",
+    body: "Run your register, with Stripe Terminal card readers, and your payroll from one account, built for cafes, bakeries, restaurants, and food trucks. One vendor instead of two, with one bill and one support number.",
   },
   {
     title: "Real 2026 payroll and tax workflow",
-    body: "Blossom calculates 2026 IRS federal income tax withholding, Social Security, Medicare, and FUTA, then gives you a NACHA .ach direct-deposit file to upload to your own bank, printable 8.5 x 11 inch top-check voucher checks, per-run EFTPS Form 941 and FUTA deposit summaries, and W-2 and 1099-NEC prep.",
+    body: "Up-to-date 2026 tax math, a bank-ready direct-deposit file or printable checks, and clear tax deposit summaries and W-2 and 1099-NEC prep, so payday and tax time are easy to follow. The steps are explained further down this page.",
   },
   {
     title: "Real Midland, Texas founder support",
@@ -94,7 +94,7 @@ export default function WhyUsPage() {
                 Why spend more when you can pay less with Blossom Payroll?
               </h1>
               <p className="mt-4 max-w-2xl text-base leading-7 text-white/85 sm:text-lg">
-                ADP, Gusto, Paychex, and QuickBooks Payroll usually charge a base fee plus a fee for every employee, every month. Timothy and I built Blossom Payroll in Midland, Texas with flat monthly pricing, the operations tools small teams actually use, and honest answers about what is live today.
+                Many payroll providers charge a base fee plus a fee for every employee, every month. Timothy and I built Blossom Payroll in Midland, Texas with flat monthly pricing, the operations tools small teams actually use, and honest answers about what is live today.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full bg-white px-6 text-sm font-semibold text-pine-deep">
@@ -163,14 +163,14 @@ export default function WhyUsPage() {
             Flat pricing vs. per-employee providers
           </h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
-            Estimated monthly cost by team size, using the same published starting rates and typical quote ranges shown on our comparison page.
+            Estimated monthly cost by team size. Every figure other than Blossom Payroll is an illustrative estimate based on common industry base-plus-per-employee fee models (for example, about $40 to $50 base plus $6 to $12 per employee per month), not a quote from or price of any specific company.
           </p>
           <p className="mt-3 text-xs text-muted sm:hidden">Swipe the table sideways to see every column.</p>
           <div className="mt-2 max-w-full overflow-x-auto">
             <table className="w-full min-w-[640px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-line text-xs uppercase tracking-wide text-muted">
-                  <th scope="col" className="py-3 pr-4">Provider</th>
+                  <th scope="col" className="py-3 pr-4">Pricing model compared</th>
                   {TEAM_SIZES.map((size) => (
                     <th scope="col" key={size} className="py-3 pr-4">{size} employees</th>
                   ))}
@@ -210,7 +210,7 @@ export default function WhyUsPage() {
             </table>
           </div>
           <p className="mt-4 text-xs leading-5 text-muted">
-            Competitor figures are estimates for comparison only; ADP and Paychex quote custom pricing. Full-service providers that include automated tax filing may cost more for that service.
+            Comparison figures are illustrative estimates for comparison only; some providers quote custom pricing. Full-service providers that include automated tax filing may cost more for that service.
           </p>
           <div className="mt-4 flex flex-wrap gap-3">
             <Link href="/calculator" className="inline-flex min-h-11 items-center rounded-full bg-pine px-5 text-sm font-medium text-white">

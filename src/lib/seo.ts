@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { CALCULATOR_FAQS, LANDING_FAQS } from "@/lib/landing-content";
+import { CALCULATOR_FAQS } from "@/lib/landing-content";
+import { SMALL_BUSINESS_FAQS } from "@/lib/small-business-faq";
 import { PLANS } from "@/lib/plans";
 import { POS_ADDON_MONTHLY, POS_FAQS, POS_PUBLIC_DESCRIPTION, POS_PUBLIC_TITLE } from "@/lib/pos-public";
 import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/site";
@@ -114,7 +115,7 @@ export function landingFaqJsonLd() {
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: LANDING_FAQS.map((item) => ({
+    mainEntity: SMALL_BUSINESS_FAQS.map((item) => ({
       "@type": "Question",
       name: item.q,
       acceptedAnswer: {
