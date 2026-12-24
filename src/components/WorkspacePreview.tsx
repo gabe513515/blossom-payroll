@@ -42,7 +42,7 @@ export function WorkspacePreview() {
       <div className="rounded-[2rem] border border-line bg-white p-5 sm:p-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-sm font-medium text-copper">Sample workspace preview — illustrative data</p>
+            <p className="text-sm font-medium text-copper">Sample workspace preview: illustrative data</p>
             <h2
               id="workspace-preview-heading"
               className="mt-3 font-display text-3xl leading-tight text-pine-deep sm:text-4xl"

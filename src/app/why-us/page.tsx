@@ -8,6 +8,8 @@ import { IndustryGrid, SetupHelpBanner, SwitchingSteps } from "@/components/Conv
 import { SmallBusinessFaq } from "@/components/SmallBusinessFaq";
 import { CapabilitiesDisclosure } from "@/components/CapabilitiesDisclosure";
 import { LeadForm } from "@/components/LeadForm";
+import { HiddenFeeBreakdown } from "@/components/HiddenFeeBreakdown";
+import { MidlandFounderStory } from "@/components/MidlandFounderStory";
 import { PublicFooter } from "@/components/PublicFooter";
 import {
   blossomCost,
@@ -81,6 +83,9 @@ export default function WhyUsPage() {
         <nav aria-label="Site" className="flex flex-wrap items-center gap-2">
           <Link href="/why-us" aria-current="page" className="inline-flex min-h-11 items-center rounded-full border border-pine bg-white px-4 text-sm font-medium text-pine-deep">
             Why Us
+          </Link>
+          <Link href="/about" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+            About
           </Link>
           <Link href="/compare" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Compare
@@ -258,6 +263,10 @@ export default function WhyUsPage() {
       <SwitchingSteps id="why-us-how-switching-works" />
 
       <IndustryGrid id="why-us-built-for-your-business" />
+
+      <HiddenFeeBreakdown id="why-us-hidden-fee-breakdown" />
+
+      <MidlandFounderStory id="why-us-midland-founder-story" />
 
       <SetupHelpBanner />
 

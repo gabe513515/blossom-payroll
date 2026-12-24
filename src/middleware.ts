@@ -7,6 +7,7 @@ import { publicRedirectFor } from "@/lib/public-redirects";
 const PUBLIC_EXACT = new Set([
   "/",
   "/why-us",
+  "/about",
   "/switch",
   "/employee",
   "/midland-odessa-payroll",
