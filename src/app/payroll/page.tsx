@@ -1,12 +1,14 @@
 "use client";
 
+import { ContractorW9Status } from "@/components/ContractorW9Status";
+
 import { PlanCapacityBanner } from "@/components/PlanCapacityBanner";
 
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Copy, Download, FileSpreadsheet, Landmark, Printer, Search } from "lucide-react";
 import { api, hoursLabel, money } from "@/lib/api";
-import { addDays, businessToday, formatDayLabel, formatRange, lastClosedPayPeriod } from "@/lib/dates";
-import { payFrequencyLabel, periodLength } from "@/lib/pay-schedule";
+import { businessToday, formatDayLabel, formatRange, lastClosedPayPeriod, shiftPayPeriod } from "@/lib/dates";
+import { payFrequencyLabel } from "@/lib/pay-schedule";
 import type { PayFrequency, PayStub, PayrollException } from "@/lib/types";
 import { ManagerOnly, useAccess } from "@/components/AccessProvider";
 import { CheckPayrollPanel } from "@/components/CheckPayrollPanel";
@@ -68,6 +70,9 @@ type DepositSummary = {
   totalForm941Deposit: number;
   futaAccrual: number;
   stateWithholding: number;
+  sutaRatePercent?: number;
+  sutaTaxableWages?: number;
+  sutaEstimate?: number;
 };
 
 export default function PayrollPage() {
@@ -146,10 +151,9 @@ function PayrollRegister() {
   }, [ready, start, end, frequency]);
 
   function shiftPeriod(direction: number) {
-    const step = periodLength(frequency);
-    const nextStart = addDays(start, direction * step);
-    setStart(nextStart);
-    setEnd(addDays(nextStart, step - 1));
+    const next = shiftPayPeriod({ start, end }, frequency, direction);
+    setStart(next.start);
+    setEnd(next.end);
   }
 
   async function runPayroll() {
@@ -357,9 +361,9 @@ function PayrollRegister() {
   function duplicateLastPayRun() {
     const latest = data?.history[0];
     if (!latest) return;
-    const days = periodLength(latest.frequency);
-    const nextStart = addDays(latest.end, 1);
-    const nextEnd = addDays(nextStart, days - 1);
+    const next = shiftPayPeriod({ start: latest.start, end: latest.end }, latest.frequency, 1);
+    const nextStart = next.start;
+    const nextEnd = next.end;
     setFrequency(latest.frequency);
     setStart(nextStart);
     setEnd(nextEnd);
@@ -544,6 +548,23 @@ function PayrollRegister() {
                 Accounting Journal Entry CSV
               </a>
             ) : null}
+            {currentRun ? (
+              <a
+                href={`/api/payroll/cpa-bundle?runId=${currentRun.id}`}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium"
+              >
+                <Download size={16} />
+                CPA Export Bundle (ZIP)
+              </a>
+            ) : start && end ? (
+              <a
+                href={`/api/payroll/cpa-bundle?start=${start}&end=${end}`}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium"
+              >
+                <Download size={16} />
+                CPA Export Bundle (ZIP)
+              </a>
+            ) : null}
             <Button variant="ghost" onClick={() => setAchSettingsOpen(true)}>
               Bank ACH settings
             </Button>
@@ -602,6 +623,12 @@ function PayrollRegister() {
                   <dd>{money(deposit.totalForm941Deposit)}</dd>
                 </div>
                 <DepositRow label="FUTA accrual this run (Form 940, deposited separately)" value={money(deposit.futaAccrual)} />
+                {deposit.sutaEstimate != null ? (
+                  <DepositRow
+                    label={"Texas SUTA estimate (" + deposit.sutaRatePercent + "% on first $9,000 per employee, estimate)"}
+                    value={money(deposit.sutaEstimate)}
+                  />
+                ) : null}
                 {deposit.stateWithholding > 0 ? (
                   <DepositRow label="State income tax withheld (state portal, not EFTPS)" value={money(deposit.stateWithholding)} />
                 ) : null}
@@ -728,6 +755,7 @@ function PayrollRegister() {
                 Preview 1099-NEC
               </Button>
             </div>
+            <ContractorW9Status year={taxYear || end.slice(0, 4)} />
 
             {worksheetPreview ? (
               <div className="mt-3 rounded-2xl border border-line bg-paper p-3 text-sm">

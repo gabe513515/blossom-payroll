@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { SignInScreen } from "@/components/SignInScreen";
 import { IndustrySelect } from "@/components/IndustrySelect";
 import { PayScheduleSelect } from "@/components/PayScheduleSelect";
+import { isPayFrequency } from "@/lib/pay-schedule";
 import { EmailVerifyForm } from "@/components/EmailVerifyForm";
 import { UseCurrentLocationButton } from "@/components/UseCurrentLocationButton";
 import { Button, Field, inputClass } from "@/components/ui";
@@ -268,7 +269,7 @@ function CompanySetup({ access, onReady }: { access: Access; onReady: () => void
         window.localStorage.removeItem("blossom-pending-industry");
         window.sessionStorage.removeItem("blossom-pending-industry");
       }
-      if (pendingSchedule === "weekly" || pendingSchedule === "biweekly") {
+      if (isPayFrequency(pendingSchedule)) {
         setPaySchedule(pendingSchedule);
         window.localStorage.removeItem("blossom-pending-schedule");
         window.sessionStorage.removeItem("blossom-pending-schedule");

@@ -1,4 +1,4 @@
-import type { BillingInterval } from "./billing-interval";
+import { priceForInterval, type BillingInterval } from "./billing-interval";
 import { PLANS, type Plan } from "./plans";
 
 export type CompetitorPricing = {
@@ -155,10 +155,13 @@ export function estimateCompetitorCost(
 ): number {
   const count = Math.max(1, Math.round(employees));
   const monthly = competitor.baseMonthly + competitor.perPersonMonthly * count;
-  return interval === "year" ? monthly * 12 : monthly;
+  if (interval === "year") return monthly * 12;
+  if (interval === "semimonthly") return Math.round(((monthly * 12) / 26) * 100) / 100;
+  return monthly;
 }
 
 export function blossomCost(employees: number, interval: BillingInterval): number {
   const plan = blossomPlanForHeadcount(employees);
+  if (interval === "semimonthly") return priceForInterval(plan.monthlyPrice, "semimonthly");
   return interval === "year" ? plan.annualPrice : plan.monthlyPrice;
 }

@@ -112,7 +112,8 @@ export function findUpcomingReminderCandidates(
   for (const company of companies) {
     if (!company.ownerEmail.trim()) continue;
     const daysUntilPayday = diffDays(todayIso, company.payday);
-    if (daysUntilPayday === 2) {
+    // Due from 2 days before payday through payday itself; the send log keeps it to one email per payday.
+    if (daysUntilPayday >= 0 && daysUntilPayday <= 2) {
       candidates.push({
         companyId: company.companyId,
         companyName: company.companyName,

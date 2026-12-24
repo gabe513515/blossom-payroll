@@ -27,7 +27,11 @@ export function assertPayWindow(start: string, end: string, frequency: PayFreque
       400,
       frequency === "weekly"
         ? "Weekly payroll uses a Monday-to-Sunday pay period."
-        : "Biweekly payroll uses a two-week pay period.",
+        : frequency === "semimonthly"
+          ? "Semimonthly payroll uses the 1st-15th or the 16th-end of month."
+          : frequency === "monthly"
+            ? "Monthly payroll uses a calendar month."
+            : "Biweekly payroll uses a two-week pay period.",
     );
   }
 }
@@ -110,6 +114,8 @@ export function buildPayStubs(
   options?: {
     companyTaxState?: string;
     ytdSocialSecurityWages?: Map<number, number>;
+    /** Medicare wages paid earlier this calendar year, used for 0.9% Additional Medicare Tax. */
+    ytdMedicareWages?: Map<number, number>;
     overtime?: OvertimeRules;
     deductions?: CompanyDeduction[];
   },
@@ -180,6 +186,8 @@ export function buildPayStubs(
       exempt: Boolean(employee.w4Exempt),
       state: employee.taxState || options?.companyTaxState || "",
       ytdSocialSecurityWages: options?.ytdSocialSecurityWages?.get(employee.id) ?? 0,
+      ytdMedicareWages:
+        options?.ytdMedicareWages?.get(employee.id) ?? options?.ytdSocialSecurityWages?.get(employee.id) ?? 0,
       federalOverride: employee.federalWithholdingOverride,
       stateOverride: employee.stateWithholdingOverride,
       socialSecurityOverride: employee.ssWithholdingOverride,
@@ -207,6 +215,7 @@ export function buildPayStubs(
       stateWithholding: tax.state,
       socialSecurity: tax.socialSecurity,
       medicare: tax.medicare,
+      additionalMedicare: tax.additionalMedicare,
       eligibleWages,
       retirementRate: employee.retirementRate,
       retirementEmployee,

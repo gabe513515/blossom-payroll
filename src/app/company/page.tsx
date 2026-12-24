@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { api, money } from "@/lib/api";
 import { INDUSTRIES, type IndustryId } from "@/lib/industries";
-import { payFrequencyLabel } from "@/lib/pay-schedule";
+import { asPayFrequency, payFrequencyLabel } from "@/lib/pay-schedule";
 import type { Department, JobRole, PayFrequency } from "@/lib/types";
 import { ManagerOnly } from "@/components/AccessProvider";
 import { CompanyOps } from "@/components/CompanyOps";
@@ -64,7 +64,7 @@ function CompanyDesk() {
       setCompany(profile.company);
       setName(profile.company.name);
       setIndustry(profile.company.industry);
-      setPaySchedule(profile.company.paySchedule === "weekly" ? "weekly" : "biweekly");
+      setPaySchedule(asPayFrequency(profile.company.paySchedule));
       setAutoPayrollEnabled(Boolean(profile.company.autoPayrollEnabled));
       setAutoPayrollRunDay(String(profile.company.autoPayrollRunDay ?? 1));
       setRoles(roleResult.roles);
@@ -147,7 +147,7 @@ function CompanyDesk() {
       <PageHeader
         eyebrow="Company"
         title="Company and roles"
-        description="Choose the industry, weekly or biweekly payroll, and the job roles you assign to employees, schedules, and payroll."
+        description="Choose the industry, weekly, biweekly, semimonthly, or monthly payroll, and the job roles you assign to employees, schedules, and payroll."
       />
       <ErrorBanner message={error} />
       {notice ? <p className="mb-4 rounded-3xl border border-line bg-card p-4 text-sm leading-6">{notice}</p> : null}

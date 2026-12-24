@@ -74,8 +74,8 @@ export function accessLevel(value: unknown): AccessLevel {
 }
 
 export function payFrequency(value: unknown): PayFrequency {
-  if (value === "weekly" || value === "biweekly") return value;
-  throw new HttpError(400, "Pay frequency must be weekly or biweekly.");
+  if (value === "weekly" || value === "biweekly" || value === "semimonthly" || value === "monthly") return value;
+  throw new HttpError(400, "Pay frequency must be weekly, biweekly, semimonthly, or monthly.");
 }
 
 export function employeeStatus(value: unknown): EmployeeStatus {

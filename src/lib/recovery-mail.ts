@@ -12,14 +12,6 @@ export type RecoveryEmailContent = {
 export type FailedPaymentStep = 1 | 3 | 7;
 export type AbandonedSignupStep = "2h" | "24h";
 
-export type RecoveryCandidate = {
-  companyId: number;
-  companyName: string;
-  ownerEmail: string;
-  kind: "failed_payment" | "abandoned_signup" | "win_back";
-  step: string;
-};
-
 export type RecoveryCompanyRow = {
   companyId: number;
   companyName: string;
@@ -29,6 +21,8 @@ export type RecoveryCompanyRow = {
   updatedAt: string | null;
   currentPeriodEnd: string | null;
   billingExempt: boolean;
+  pastDueAt?: string | null;
+  canceledAt?: string | null;
 };
 
 function billingLink(baseUrl = SITE_URL): string {
@@ -180,13 +174,42 @@ export function buildWinBackEmail(input: {
   };
 }
 
-function hoursBetween(earlierIso: string | null, nowMs: number): number | null {
+function hoursBetween(earlierIso: string | null | undefined, nowMs: number): number | null {
   if (!earlierIso) return null;
   const ts = Date.parse(earlierIso);
   if (!Number.isFinite(ts)) return null;
   return (nowMs - ts) / (1000 * 60 * 60);
 }
 
+function episodeKey(iso: string | null | undefined): string {
+  if (!iso) return "unknown";
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return String(iso).slice(0, 19);
+  return new Date(ts).toISOString().slice(0, 16);
+}
+
+export type RecoveryCandidate = {
+  companyId: number;
+  companyName: string;
+  ownerEmail: string;
+  kind: "failed_payment" | "abandoned_signup" | "win_back";
+  step: string;
+  /** Unique per company + kind: identifies this step of this past-due/cancel/signup episode. */
+  stepKey: string;
+  /** Earlier steps of the same episode to mark as handled so they never go out late. */
+  supersededStepKeys: string[];
+};
+
+/**
+ * Picks the recovery emails that are due now.
+ *
+ * Timing is measured from the real past-due date (pastDueAt) or cancel date (canceledAt)
+ * recorded by the Stripe webhook, never from the subscription period end. Windows are open
+ * ended (Day 1 = 24h or more, Day 3 = 72h or more, Day 7 = 168h or more) and the caller
+ * skips anything already in notification_send_log, so each step goes out exactly once even
+ * when a scheduled run is late. When a run is late enough that a later step is due, only
+ * the latest due step is sent and the earlier ones are marked as handled.
+ */
 export function findRecoveryCandidates(
   rows: RecoveryCompanyRow[],
   now: Date = new Date(),
@@ -198,32 +221,50 @@ export function findRecoveryCandidates(
     if (row.billingExempt) continue;
     if (!row.ownerEmail || !row.ownerEmail.includes("@")) continue;
     const status = (row.subscriptionStatus ?? "").toLowerCase();
+    const base = { companyId: row.companyId, companyName: row.companyName, ownerEmail: row.ownerEmail };
 
     if (status === "past_due" || status === "unpaid") {
-      const refHours = hoursBetween(row.updatedAt ?? row.currentPeriodEnd ?? row.createdAt, nowMs);
-      if (refHours == null) continue;
-      const days = refHours / 24;
-      if (days >= 6.5 && days < 8) {
-        candidates.push({ companyId: row.companyId, companyName: row.companyName, ownerEmail: row.ownerEmail, kind: "failed_payment", step: "7" });
-      } else if (days >= 2.5 && days < 4) {
-        candidates.push({ companyId: row.companyId, companyName: row.companyName, ownerEmail: row.ownerEmail, kind: "failed_payment", step: "3" });
-      } else if (days >= 0.5 && days < 2) {
-        candidates.push({ companyId: row.companyId, companyName: row.companyName, ownerEmail: row.ownerEmail, kind: "failed_payment", step: "1" });
+      const since = row.pastDueAt ?? row.updatedAt ?? row.createdAt;
+      const hours = hoursBetween(since, nowMs);
+      if (hours == null) continue;
+      const episode = episodeKey(since);
+      const key = (step: number) => episode + ":day" + step;
+      if (hours >= 168) {
+        candidates.push({ ...base, kind: "failed_payment", step: "7", stepKey: key(7), supersededStepKeys: [key(1), key(3)] });
+      } else if (hours >= 72) {
+        candidates.push({ ...base, kind: "failed_payment", step: "3", stepKey: key(3), supersededStepKeys: [key(1)] });
+      } else if (hours >= 24) {
+        candidates.push({ ...base, kind: "failed_payment", step: "1", stepKey: key(1), supersededStepKeys: [] });
       }
     } else if (status === "pending_payment") {
-      const ageHours = hoursBetween(row.createdAt, nowMs);
-      if (ageHours == null) continue;
-      if (ageHours >= 24 && ageHours < 36) {
-        candidates.push({ companyId: row.companyId, companyName: row.companyName, ownerEmail: row.ownerEmail, kind: "abandoned_signup", step: "24h" });
-      } else if (ageHours >= 2 && ageHours < 6) {
-        candidates.push({ companyId: row.companyId, companyName: row.companyName, ownerEmail: row.ownerEmail, kind: "abandoned_signup", step: "2h" });
+      const hours = hoursBetween(row.createdAt, nowMs);
+      if (hours == null) continue;
+      const episode = episodeKey(row.createdAt);
+      if (hours >= 24) {
+        candidates.push({
+          ...base,
+          kind: "abandoned_signup",
+          step: "24h",
+          stepKey: episode + ":24h",
+          supersededStepKeys: [episode + ":2h"],
+        });
+      } else if (hours >= 2) {
+        candidates.push({ ...base, kind: "abandoned_signup", step: "2h", stepKey: episode + ":2h", supersededStepKeys: [] });
       }
     } else if (status === "canceled") {
-      const ageHours = hoursBetween(row.updatedAt ?? row.currentPeriodEnd ?? row.createdAt, nowMs);
-      if (ageHours == null) continue;
-      const days = ageHours / 24;
-      if (days >= 13.5 && days < 15.5) {
-        candidates.push({ companyId: row.companyId, companyName: row.companyName, ownerEmail: row.ownerEmail, kind: "win_back", step: "14d" });
+      const since = row.canceledAt ?? row.updatedAt ?? row.createdAt;
+      const hours = hoursBetween(since, nowMs);
+      if (hours == null) continue;
+      const days = hours / 24;
+      // Send once from day 14. Stop after day 60 so long-canceled accounts are not emailed out of the blue.
+      if (days >= 14 && days <= 60) {
+        candidates.push({
+          ...base,
+          kind: "win_back",
+          step: "14d",
+          stepKey: episodeKey(since) + ":14d",
+          supersededStepKeys: [],
+        });
       }
     }
   }

@@ -6,6 +6,8 @@ import { useMemo, useState } from "react";
 import { formatPlanPrice, planEmployeeLimitLabel, PLANS } from "@/lib/plans";
 import { BusinessSizePricing } from "@/components/BusinessSizePricing";
 import { WorkspacePreview } from "@/components/WorkspacePreview";
+import { HomeSavingsSlider } from "@/components/HomeSavingsSlider";
+import { HowPaydayWorks, TrustStrip } from "@/components/HowPaydayWorks";
 import { EverythingIncludedPillars } from "@/components/EverythingIncludedPillars";
 import { MobileStickySalesBar } from "@/components/MobileStickySalesBar";
 import { IndustryGrid, SetupHelpBanner, SwitchingSteps } from "@/components/ConversionBlocks";
@@ -19,7 +21,7 @@ import { SwitchInTenMinutes } from "@/components/SwitchInTenMinutes";
 import { LeadForm } from "@/components/LeadForm";
 import { TAGLINE } from "@/lib/savings-calculator";
 import { BIN_CHARTS_PROFIT_POINTS, BIN_CHARTS_SUMMARY, BIN_CHARTS_TITLE, planPosTotals } from "@/lib/pos-public";
-import type { BillingInterval } from "@/lib/billing-interval";
+import { formatPriceForInterval, intervalSuffix, priceForInterval, type BillingInterval } from "@/lib/billing-interval";
 
 function planForTeam(size: number) {
   if (size <= 15) return PLANS[0];
@@ -52,15 +54,15 @@ export function LandingPage() {
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-paper">
-      <header className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <Link href="/" className="flex items-center gap-3">
+      <header className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6">
+        <Link href="/" className="flex shrink-0 items-center gap-3">
           <Image src="/blossom-logo.jpg" alt="Cherry blossom tree logo for Blossom Payroll" width={56} height={56} className="h-14 w-14 rounded-2xl object-cover" priority />
           <span>
             <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom</span>
             <span className="block font-display text-2xl leading-none text-pine-deep">Payroll</span>
           </span>
         </Link>
-        <nav aria-label="Site" className="flex flex-wrap gap-2 sm:gap-x-6 items-center [&>*]:shrink-0">
+        <nav aria-label="Site" className="flex flex-wrap gap-2 sm:gap-x-4 items-center lg:flex-nowrap lg:gap-x-4 xl:gap-x-5 [&>*]:shrink-0 [&>*]:whitespace-nowrap">
 <Link href="/why-us" className="inline-flex min-h-11 items-center text-sm font-medium text-pine-deep hover:underline">
             Why Us
           </Link>
@@ -104,16 +106,16 @@ export function LandingPage() {
                 <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full bg-white px-6 text-sm font-semibold text-pine-deep">
                   Add Your Company
                 </Link>
-                <Link href="/calculator" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
-                  See your savings
-                </Link>
+                <a href="#workspace-preview" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
+                  Try live demo, no card needed
+                </a>
                 <Link href="/why-us" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
                   Why Us
                 </Link>
               </div>
               <p className="mt-5 text-sm leading-6 text-white/85">
-                New companies that call us directly get their first month free:{" "}
-                <a href="tel:4329945563" className="whitespace-nowrap font-semibold text-white underline">432-994-5563</a>
+                Call for 1 month free:{" "}
+                <a href="tel:4329945563" className="inline-flex min-h-11 items-center whitespace-nowrap font-semibold text-white underline">432-994-5563</a>
               </p>
             </div>
             <div className="min-w-0">
@@ -124,6 +126,10 @@ export function LandingPage() {
       </section>
 
       <WorkspacePreview />
+
+      <HomeSavingsSlider />
+
+      <HowPaydayWorks />
 
       <BusinessSizePricing id="home-pick-your-size" />
 
@@ -189,17 +195,18 @@ export function LandingPage() {
       <section id="pricing" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
         <h2 className="font-display text-3xl text-pine-deep">Plans &amp; pricing</h2>
         <p className="mt-3 max-w-3xl text-sm leading-6 text-muted">
-          Pay monthly, or choose annual billing and save 2 months. Starter is $49/mo or $490/yr, Growth is $99/mo or $990/yr, and Scale is $199/mo or $1,990/yr. Cancel anytime from Billing, Manage billing, or by contacting 432-994-5563.
+          Pay monthly, pay every 2 weeks (semimonthly billing, same yearly cost as monthly), or choose annual billing and save 2 months. Starter is $49/mo or $490/yr, Growth is $99/mo or $990/yr, and Scale is $199/mo or $1,990/yr. Cancel anytime from Billing, Manage billing, or by contacting 432-994-5563.
         </p>
         <p className="mt-3 max-w-3xl text-base font-medium text-pine-deep">
           What you see is what you pay. No hidden fees.
         </p>
+        <TrustStrip className="mt-3" />
         <div className="mt-4">
           <BillingIntervalToggle value={interval} onChange={setInterval} id="pricing-interval" />
         </div>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           {PLANS.map((item) => {
-            const price = annual ? item.annualPrice : item.monthlyPrice;
+            const price = priceForInterval(item.monthlyPrice, interval);
             return (
               <article
                 key={item.tier}
@@ -216,10 +223,10 @@ export function LandingPage() {
                 <h3 className="font-display text-2xl text-pine-deep">{item.name}</h3>
                 <p className="mt-2 font-display text-4xl text-pine-deep">
                   {formatPlanPrice(price)}
-                  <span className="text-base text-muted"> {annual ? "/ year" : "/ month"}</span>
+                  <span className="text-base text-muted"> {intervalSuffix(interval)}</span>
                 </p>
                 <p className="mt-1 text-sm text-muted">
-                  {formatPlanPrice(item.monthlyPrice)}/mo or {formatPlanPrice(item.annualPrice)}/yr
+                  {formatPlanPrice(item.monthlyPrice)}/mo, {formatPriceForInterval(item.monthlyPrice, "semimonthly")} every 2 weeks, or {formatPlanPrice(item.annualPrice)}/yr
                 </p>
                 <p className="mt-3 text-sm font-medium text-pine-deep">{planEmployeeLimitLabel(item)}</p>
                 <p className="mt-2 text-sm text-muted">{item.summary}</p>
@@ -256,14 +263,16 @@ export function LandingPage() {
             <article key={row.tier} className="rounded-3xl border border-line bg-white p-6">
               <h3 className="font-display text-2xl text-pine-deep">{row.name} + POS</h3>
               <p className="mt-2 font-display text-4xl text-pine-deep">
-                {annual ? row.annualTotalLabel : row.totalLabel}
-                <span className="text-base text-muted"> {annual ? "/ year" : "/ month"}</span>
+                {annual ? row.annualTotalLabel : interval === "semimonthly" ? formatPriceForInterval(row.total, "semimonthly") : row.totalLabel}
+                <span className="text-base text-muted"> {intervalSuffix(interval)}</span>
               </p>
               <p className="mt-2 text-sm font-medium text-pine-deep">{row.employeeLimitLabel}</p>
               <p className="mt-3 text-sm text-muted">
                 {annual
                   ? `${row.annualPayrollLabel} payroll + $1,000 POS`
-                  : `${row.payrollLabel} payroll + $100 POS`}
+                  : interval === "semimonthly"
+                    ? `${formatPriceForInterval(row.payroll, "semimonthly")} payroll + ${formatPriceForInterval(row.pos, "semimonthly")} POS`
+                    : `${row.payrollLabel} payroll + $100 POS`}
               </p>
             </article>
           ))}

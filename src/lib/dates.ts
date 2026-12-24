@@ -1,3 +1,5 @@
+import type { PayFrequency } from "./types";
+
 const DEFAULT_TIMEZONE = "America/Chicago";
 
 /**
@@ -44,7 +46,32 @@ export function weekDays(weekStart: string): string[] {
   return Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
 }
 
-export function payPeriodFor(iso: string, frequency: "weekly" | "biweekly" = "biweekly"): { start: string; end: string } {
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+function lastDayOfMonth(year: number, monthIndex: number): number {
+  return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+}
+
+/**
+ * Pay period containing the given date.
+ * - weekly: Monday through Sunday
+ * - biweekly: two weeks anchored on PAY_PERIOD_ANCHOR
+ * - semimonthly: the 1st through the 15th, then the 16th through the last day of the month
+ * - monthly: the 1st through the last day of the month
+ */
+export function payPeriodFor(iso: string, frequency: PayFrequency = "biweekly"): { start: string; end: string } {
+  if (frequency === "semimonthly" || frequency === "monthly") {
+    const date = parseIsoDate(iso.slice(0, 10));
+    const year = date.getUTCFullYear();
+    const month = date.getUTCMonth();
+    const prefix = year + "-" + pad2(month + 1) + "-";
+    const last = lastDayOfMonth(year, month);
+    if (frequency === "monthly") return { start: prefix + "01", end: prefix + pad2(last) };
+    if (date.getUTCDate() <= 15) return { start: prefix + "01", end: prefix + "15" };
+    return { start: prefix + "16", end: prefix + pad2(last) };
+  }
   if (frequency === "weekly") {
     const start = startOfWeek(iso);
     return { start, end: addDays(start, 6) };
@@ -58,9 +85,26 @@ export function payPeriodFor(iso: string, frequency: "weekly" | "biweekly" = "bi
   return { start, end: addDays(start, 13) };
 }
 
+/**
+ * Moves a pay period forward (positive) or backward (negative) by whole periods.
+ * Works for every schedule, including semimonthly and monthly periods whose length changes by month.
+ */
+export function shiftPayPeriod(
+  period: { start: string; end: string },
+  frequency: PayFrequency,
+  direction: number,
+): { start: string; end: string } {
+  let current = payPeriodFor(period.start, frequency);
+  const steps = Math.trunc(direction);
+  for (let i = 0; i < Math.abs(steps); i++) {
+    current = steps > 0 ? payPeriodFor(addDays(current.end, 1), frequency) : payPeriodFor(addDays(current.start, -1), frequency);
+  }
+  return current;
+}
+
 export function lastClosedPayPeriod(
   today: string,
-  frequency: "weekly" | "biweekly" = "biweekly",
+  frequency: PayFrequency = "biweekly",
 ): { start: string; end: string } {
   const current = payPeriodFor(today, frequency);
   if (current.end < today) return current;

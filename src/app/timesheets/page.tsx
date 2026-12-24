@@ -3,8 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Plus } from "lucide-react";
 import { api, hoursLabel, money } from "@/lib/api";
-import { addDays, businessToday, formatDayLabel, formatRange, formatTime, payPeriodFor } from "@/lib/dates";
-import { periodLength } from "@/lib/pay-schedule";
+import { shiftPayPeriod, addDays, businessToday, formatDayLabel, formatRange, formatTime, payPeriodFor } from "@/lib/dates";
 import type { Employee, PayFrequency, Timesheet, TimesheetStatus } from "@/lib/types";
 import { useAccess } from "@/components/AccessProvider";
 import { ClockPanel } from "@/components/ClockPanel";
@@ -94,10 +93,9 @@ export default function TimesheetsPage() {
   const flagged = rows.filter((row) => row.status === "flagged").length;
 
   function shiftPeriod(direction: number) {
-    const step = periodLength(paySchedule);
-    const nextStart = addDays(start, direction * step);
-    setStart(nextStart);
-    setEnd(addDays(nextStart, step - 1));
+    const next = shiftPayPeriod({ start, end }, paySchedule, direction);
+    setStart(next.start);
+    setEnd(next.end);
   }
 
   async function save(patch: Partial<Timesheet> & { status?: TimesheetStatus }) {

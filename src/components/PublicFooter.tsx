@@ -103,6 +103,9 @@ export function PublicFooter() {
                 <Link href="/trust" className={linkClass}>Trust &amp; Compliance</Link>
               </li>
               <li>
+                <Link href="/status" className={linkClass}>System status</Link>
+              </li>
+              <li>
                 <Link href="/privacy" className={linkClass}>Privacy</Link>
               </li>
               <li>

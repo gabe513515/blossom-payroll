@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { EmailVerifyForm } from "@/components/EmailVerifyForm";
 import { IndustrySelect } from "@/components/IndustrySelect";
 import { PayScheduleSelect } from "@/components/PayScheduleSelect";
+import { TrustStrip } from "@/components/HowPaydayWorks";
 import { UseCurrentLocationButton } from "@/components/UseCurrentLocationButton";
 import { AuthErrorAlert, Button, Field, FieldError, controlClass } from "@/components/ui";
 import { FOOTER_DISCLAIMER } from "@/lib/legal-disclosures";
@@ -357,6 +358,20 @@ export function SignInScreen({
             <p className="mt-4 rounded-2xl bg-[#ffe3ee] px-4 py-3 text-sm text-pine-deep">
               Selected plan: <strong>{plan.name}</strong> (${plan.monthlyPrice.toFixed(2)} / month, {planEmployeeLimitLabel(plan).toLowerCase()}). You can confirm it on the Billing page after setup.
             </p>
+          ) : null}
+          {signup && !employeePortal && !awaitingVerification ? (
+            <div className="mt-4 grid gap-3">
+              <TrustStrip />
+              <ol className="grid gap-2 rounded-2xl border border-line bg-paper p-4 text-sm leading-6 text-pine-deep sm:grid-cols-3">
+                <li><strong>1. Approve hours.</strong> Your team clocks in, you approve timesheets.</li>
+                <li><strong>2. Run payroll.</strong> Taxes and net pay are calculated and stubs go to the Employee Portal.</li>
+                <li><strong>3. Pay your team.</strong> Upload the NACHA .ach file to your bank or print voucher checks.</li>
+              </ol>
+              <p className="text-xs leading-5 text-muted">
+                Questions before you start? Call the Midland, Texas founders at{" "}
+                <a href="tel:4329945563" className="inline-flex min-h-11 items-center font-semibold underline">432-994-5563</a>.
+              </p>
+            </div>
           ) : null}
           {signup && !employeePortal && !plan && !awaitingVerification ? (
             <p className="mt-4 text-sm text-muted">

@@ -1,6 +1,7 @@
 import type Stripe from "stripe";
 import {
   companyIdForCustomer,
+  recordBillingDates,
   saveSubscription,
   stripeClient,
   stripeId,
@@ -65,6 +66,12 @@ async function persistSubscription(
     status: subscription.status,
     periodEnd: subscriptionPeriodEnd(subscription),
     billingInterval: interval,
+  });
+  await recordBillingDates({
+    companyId: resolvedCompany,
+    customerId,
+    subscriptionId: subscription.id,
+    status: subscription.status,
   });
   if (checkoutIncludesPos(subscription.metadata) && resolvedCompany) {
     await savePosSubscription({
@@ -232,6 +239,13 @@ export async function POST(request: Request) {
           periodEnd: subscriptionPeriodEnd(subscription),
           billingInterval: interval,
         });
+        await recordBillingDates({
+          companyId: resolvedCompany,
+          customerId,
+          subscriptionId: subscription.id,
+          status,
+          at: event.created ? new Date(event.created * 1000) : new Date(),
+        });
         if (checkoutIncludesPos(subscription.metadata) || (await companyIdForPosSubscription(subscription.id))) {
           await savePosSubscription({
             companyId: resolvedCompany ?? (await companyIdForPosSubscription(subscription.id)),
@@ -243,10 +257,24 @@ export async function POST(request: Request) {
       }
     }
 
+    if (event.type === "invoice.paid" || event.type === "invoice.payment_succeeded") {
+      const invoice = event.data.object as Stripe.Invoice;
+      const customerId = stripeId(invoice.customer);
+      if (customerId && (invoice.amount_paid ?? 0) > 0) {
+        await recordBillingDates({ customerId, status: "active" }).catch(() => null);
+      }
+    }
+
     if (event.type === "invoice.payment_failed") {
       const invoice = event.data.object as Stripe.Invoice;
       const customerId = stripeId(invoice.customer);
       const companyId = customerId ? await companyIdForCustomer(customerId) : null;
+      if (customerId || companyId) {
+        const failedAt = event.created ? new Date(event.created * 1000) : new Date();
+        await recordBillingDates({ companyId, customerId, status: "past_due", at: failedAt }).catch((err) => {
+          console.error("Could not record past-due date", err instanceof Error ? err.message.slice(0, 180) : "unknown");
+        });
+      }
       await sendFailedPaymentRecoveryEmail({
         invoiceId: invoice.id,
         to: invoice.customer_email ?? null,

@@ -31,6 +31,16 @@ export function BillingIntervalToggle({
       <button
         type="button"
         className={`min-h-11 rounded-full px-4 text-sm font-medium ${
+          value === "semimonthly" ? "bg-pine text-white" : "text-pine-deep"
+        }`}
+        aria-pressed={value === "semimonthly"}
+        onClick={() => onChange("semimonthly")}
+      >
+        Semimonthly (every 2 weeks)
+      </button>
+      <button
+        type="button"
+        className={`min-h-11 rounded-full px-4 text-sm font-medium ${
           value === "year" ? "bg-pine text-white" : "text-pine-deep"
         }`}
         aria-pressed={value === "year"}

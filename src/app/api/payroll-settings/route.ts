@@ -3,7 +3,8 @@ import { writeAudit } from "@/lib/audit";
 import { sql } from "@/lib/db";
 import { readAutoPayrollStatus, saveAutoPayrollSettings } from "@/lib/auto-payroll";
 import { asPayFrequency } from "@/lib/pay-schedule";
-import { asRecord, jsonError, optionalString, payFrequency, requiredNumber } from "@/lib/validate";
+import { asRecord, HttpError, jsonError, optionalString, payFrequency, requiredNumber } from "@/lib/validate";
+import { normalizeSutaRate } from "@/lib/suta";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
         require_2fa_payroll: boolean | number;
         pay_schedule: string;
       }>(
-        `select payday_offset_days, timezone, payroll_display_name, payroll_footer, tax_state, require_2fa_payroll, pay_schedule
+        `select payday_offset_days, timezone, payroll_display_name, payroll_footer, tax_state, require_2fa_payroll, pay_schedule, suta_rate
          from companies where id = $1`,
         [manager.companyId],
       )
@@ -53,8 +54,9 @@ export async function PATCH(request: Request) {
         payroll_footer: string;
         tax_state: string;
         require_2fa_payroll: boolean | number;
+        suta_rate: string | number | null;
       }>(
-        `select payday_offset_days, timezone, payroll_display_name, payroll_footer, tax_state, require_2fa_payroll
+        `select payday_offset_days, timezone, payroll_display_name, payroll_footer, tax_state, require_2fa_payroll, suta_rate
          from companies where id = $1`,
         [manager.companyId],
       )
@@ -65,12 +67,21 @@ export async function PATCH(request: Request) {
       body.payrollDisplayName != null ||
       body.payrollFooter != null ||
       body.taxState != null ||
+      body.sutaRate != null ||
       body.require2faPayroll != null;
+    let sutaRate = normalizeSutaRate(existing?.suta_rate ?? 2.7);
+    if (body.sutaRate != null && body.sutaRate !== "") {
+      const parsed = Number(body.sutaRate);
+      if (!Number.isFinite(parsed) || parsed < 0 || parsed > 10) {
+        throw new HttpError(400, "Texas SUTA rate must be a percentage between 0 and 10.");
+      }
+      sutaRate = normalizeSutaRate(parsed);
+    }
     if (touchesCoreSettings) {
       await sql(
         `update companies
          set payday_offset_days = $1, timezone = $2, payroll_display_name = $3, payroll_footer = $4,
-             tax_state = $5, require_2fa_payroll = $6
+             tax_state = $5, require_2fa_payroll = $6, suta_rate = $8
          where id = $7`,
         [
           body.paydayOffsetDays == null ? Number(existing?.payday_offset_days ?? 5) : Math.round(requiredNumber(body.paydayOffsetDays, "Payday offset")),
@@ -80,6 +91,7 @@ export async function PATCH(request: Request) {
           body.taxState == null ? existing?.tax_state ?? "" : optionalString(body.taxState, "Tax state", 2).toUpperCase(),
           body.require2faPayroll == null ? Boolean(existing?.require_2fa_payroll) : Boolean(body.require2faPayroll),
           manager.companyId,
+          sutaRate,
         ],
       );
     }

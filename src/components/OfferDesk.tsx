@@ -1,4 +1,5 @@
 "use client";
+import { asPayFrequency } from "@/lib/pay-schedule";
 
 import { useMemo, useState } from "react";
 import { api, money } from "@/lib/api";
@@ -189,10 +190,12 @@ export function OfferFormModal({
             <select
               className={inputClass}
               value={draft.payFrequency}
-              onChange={(event) => onChange({ ...draft, payFrequency: event.target.value === "weekly" ? "weekly" : "biweekly" })}
+              onChange={(event) => onChange({ ...draft, payFrequency: asPayFrequency(event.target.value) })}
             >
               <option value="weekly">Weekly</option>
               <option value="biweekly">Biweekly</option>
+              <option value="semimonthly">Semimonthly</option>
+              <option value="monthly">Monthly</option>
             </select>
           </Field>
           <Field label="Start date">

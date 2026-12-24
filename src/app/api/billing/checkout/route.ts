@@ -121,7 +121,7 @@ export async function POST(request: Request) {
         uiMode,
         interval,
         includePos,
-        blockPromotionCodeEntry: interval === "year" && hasMonthlyOnlyPromoCodes(await listActivePromoCodes()),
+        blockPromotionCodeEntry: interval !== "month" && hasMonthlyOnlyPromoCodes(await listActivePromoCodes()),
       }),
     );
     if (uiMode === "embedded") {

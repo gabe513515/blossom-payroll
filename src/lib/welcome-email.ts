@@ -1,3 +1,4 @@
+import { persistableInterval, priceForInterval, type BillingInterval } from "./billing-interval";
 import { sql } from "./db";
 import { brandedEmailHtml, escapeHtml } from "./email-template";
 import { sendMail, type MailResult } from "./mail";
@@ -10,7 +11,7 @@ export const SUPPORT_PHONE = "432-994-5563";
 export type WelcomeEmailInput = {
   companyName: string;
   plan: Plan;
-  interval: "month" | "year";
+  interval: BillingInterval;
   includesPos: boolean;
 };
 
@@ -60,7 +61,12 @@ export function welcomeEmailSubject(planName: string): string {
 export function buildWelcomeEmail(input: WelcomeEmailInput): WelcomeEmailContent {
   const benefits = welcomeEmailBenefits(input);
   const money = (value: number) => "$" + value.toLocaleString("en-US");
-  const price = input.interval === "year" ? money(input.plan.annualPrice) + " a year" : money(input.plan.monthlyPrice) + " a month";
+  const price =
+    input.interval === "year"
+      ? money(input.plan.annualPrice) + " a year"
+      : input.interval === "semimonthly"
+        ? "$" + priceForInterval(input.plan.monthlyPrice, "semimonthly").toFixed(2) + " every 2 weeks"
+        : money(input.plan.monthlyPrice) + " a month";
   const billingUrl = SITE_URL.replace(/\/+$/, "") + "/billing";
   const company = input.companyName.trim();
   const greeting = company ? "Hi " + company + " team," : "Hi there,";
@@ -190,7 +196,7 @@ export async function sendWelcomeEmailOnce(
     const content = buildWelcomeEmail({
       companyName: company.name ?? "",
       plan,
-      interval: company.billing_interval === "year" ? "year" : "month",
+      interval: persistableInterval(company.billing_interval),
       includesPos: exempt || truthy(company.pos_addon_active),
     });
 

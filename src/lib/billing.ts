@@ -209,6 +209,50 @@ export async function saveSubscription(input: {
   }
 }
 
+/**
+ * Records when a company first became past due or canceled, so recovery emails count
+ * days from the real event instead of the subscription period end.
+ * - past_due / unpaid: set past_due_at once (kept through repeated retries)
+ * - canceled: set canceled_at once
+ * - active / trialing: clear both, so a later failure starts a fresh reminder sequence
+ */
+export async function recordBillingDates(input: {
+  companyId?: number | null;
+  customerId?: string | null;
+  subscriptionId?: string | null;
+  status: string | null;
+  at?: Date;
+}): Promise<void> {
+  const status = (input.status ?? "").trim().toLowerCase();
+  const at = (input.at ?? new Date()).toISOString();
+  let setClause = "";
+  if (status === "past_due" || status === "unpaid") {
+    setClause = "past_due_at = coalesce(past_due_at, $2), canceled_at = null";
+  } else if (status === "canceled") {
+    setClause = "canceled_at = coalesce(canceled_at, $2)";
+  } else if (status === "active" || status === "trialing") {
+    setClause = "past_due_at = null, canceled_at = null";
+  } else {
+    return;
+  }
+  const clears = status === "active" || status === "trialing";
+  const withValue = (id: number | string) => (clears ? [id] : [id, at]);
+  if (input.companyId) {
+    await sql(`update companies set ${setClause} where id = $1`, withValue(input.companyId));
+    return;
+  }
+  if (input.subscriptionId) {
+    const updated = await sql<{ id: number }>(
+      `update companies set ${setClause} where stripe_subscription_id = $1 returning id`,
+      withValue(input.subscriptionId),
+    );
+    if (updated[0]) return;
+  }
+  if (input.customerId) {
+    await sql(`update companies set ${setClause} where stripe_customer_id = $1`, withValue(input.customerId));
+  }
+}
+
 export function stripeId(value: string | { id: string } | null | undefined): string | null {
   if (!value) return null;
   return typeof value === "string" ? value : value.id;

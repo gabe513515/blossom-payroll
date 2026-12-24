@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
 import { JsonLd } from "@/components/JsonLd";
-import type { BillingInterval } from "@/lib/billing-interval";
+import { formatPriceForInterval, intervalSuffix, type BillingInterval } from "@/lib/billing-interval";
 import { OpsBonusCallout } from "@/components/OpsBonusCallout";
 import { PosBillCalculator } from "@/components/PosBillCalculator";
 import { CapabilitiesDisclosure } from "@/components/CapabilitiesDisclosure";
@@ -146,22 +146,24 @@ export function PosPublicPage() {
           <BillingIntervalToggle value={interval} onChange={setInterval} id="pos-pricing-interval" />
         </div>
         <p className="mt-4 font-display text-3xl text-pine-deep">
-          {annual ? "$1,000" : "$100"}
-          <span className="text-base text-muted"> {annual ? "/ year" : "/ month"} POS add-on</span>
+          {annual ? "$1,000" : interval === "semimonthly" ? formatPriceForInterval(100, "semimonthly") : "$100"}
+          <span className="text-base text-muted"> {intervalSuffix(interval)} POS add-on</span>
         </p>
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           {totals.map((row) => (
             <article key={row.tier} className="rounded-3xl border border-line bg-white p-6">
               <h3 className="font-display text-2xl text-pine-deep">{row.name}</h3>
               <p className="mt-2 font-display text-4xl text-pine-deep">
-                {annual ? row.annualTotalLabel : row.totalLabel}
-                <span className="text-base text-muted"> {annual ? "/ year" : "/ month"}</span>
+                {annual ? row.annualTotalLabel : interval === "semimonthly" ? formatPriceForInterval(row.total, "semimonthly") : row.totalLabel}
+                <span className="text-base text-muted"> {intervalSuffix(interval)}</span>
               </p>
               <p className="mt-2 text-sm font-medium text-pine-deep">{row.employeeLimitLabel}</p>
               <p className="mt-3 text-sm text-muted">
                 {annual
                   ? `${row.annualPayrollLabel} payroll + $1,000 POS`
-                  : `${row.payrollLabel} payroll + $100 POS`}
+                  : interval === "semimonthly"
+                    ? `${formatPriceForInterval(row.payroll, "semimonthly")} payroll + ${formatPriceForInterval(row.pos, "semimonthly")} POS`
+                    : `${row.payrollLabel} payroll + $100 POS`}
               </p>
               <Link href={`/signup?plan=${row.tier}&interval=${interval}`} className="mt-6 inline-flex min-h-12 items-center rounded-full bg-pine px-5 text-sm font-semibold text-white">
                 Choose {row.name}

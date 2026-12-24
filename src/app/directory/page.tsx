@@ -7,7 +7,7 @@ import { buildEmployeeCsvTemplate, parseEmployeeCsv, type EmployeeCsvParseResult
 import { api, money } from "@/lib/api";
 import { businessToday } from "@/lib/dates";
 import { TEXAS_FINAL_PAY_NOTICE } from "@/lib/legal-disclosures";
-import { payFrequencyLabel } from "@/lib/pay-schedule";
+import { asPayFrequency, payFrequencyLabel } from "@/lib/pay-schedule";
 import type { AccessLevel, Department, Employee, EmployeeStatus, JobRole, PayFrequency, TerminationType, WorkerType } from "@/lib/types";
 import { canManageHiring, canRunPayroll, useAccess } from "@/components/AccessProvider";
 import {
@@ -165,7 +165,7 @@ function DirectoryDesk() {
       setEmployees(result.employees);
       setDepartments(result.departments);
       setRoles(result.roles ?? []);
-      setPaySchedule(result.paySchedule === "weekly" ? "weekly" : "biweekly");
+      setPaySchedule(asPayFrequency(result.paySchedule));
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load the directory.");
@@ -868,6 +868,8 @@ function DirectoryDesk() {
                 >
                   <option value="weekly">Weekly</option>
                   <option value="biweekly">Biweekly</option>
+                  <option value="semimonthly">Semimonthly</option>
+                  <option value="monthly">Monthly</option>
                 </select>
               </Field>
               <Field label="Hire date">

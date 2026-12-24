@@ -1,4 +1,5 @@
 "use client";
+import { asPayFrequency } from "@/lib/pay-schedule";
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
@@ -55,7 +56,7 @@ function InvitesDesk() {
       setOffers(hiring.offers ?? []);
       setRoles(hiring.roles ?? []);
       setDepartments(hiring.departments ?? []);
-      setPaySchedule(hiring.paySchedule === "weekly" ? "weekly" : "biweekly");
+      setPaySchedule(asPayFrequency(hiring.paySchedule));
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load invites.");

@@ -1,4 +1,5 @@
 "use client";
+import { asPayFrequency } from "@/lib/pay-schedule";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -110,7 +111,7 @@ function HiringDesk() {
       setTasks(result.onboarding);
       setOffers(result.offers ?? []);
       setRecords(result.records ?? []);
-      setPaySchedule(result.paySchedule === "weekly" ? "weekly" : "biweekly");
+      setPaySchedule(asPayFrequency(result.paySchedule));
       setProgress(result.progress ?? []);
       setCareersPath(result.careersPath ?? "");
       setError("");

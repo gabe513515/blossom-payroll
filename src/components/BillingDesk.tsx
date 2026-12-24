@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, money } from "@/lib/api";
-import { parseBillingInterval, type BillingInterval } from "@/lib/billing-interval";
+import { intervalSuffix, parseBillingInterval, unitAmountForInterval, type BillingInterval } from "@/lib/billing-interval";
 import { FIRST_MONTH_ANNUAL_MESSAGE, FIRST_MONTH_PROMO_CODE } from "@/lib/promo-rules";
 import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
 import { Badge, Button, ErrorBanner, PageHeader } from "@/components/ui";
@@ -121,6 +121,11 @@ async function confirmCheckout(sessionId: string): Promise<{ paid: boolean; stat
   return last ?? { paid: false };
 }
 
+/** Price shown for a billing interval, starting from the monthly price in dollars. */
+function priceForInterval(monthlyPrice: number, interval: BillingInterval): number {
+  return unitAmountForInterval(Math.round(monthlyPrice * 100), interval) / 100;
+}
+
 export function BillingDesk() {
   const [billing, setBilling] = useState<BillingState | null>(null);
   const [error, setError] = useState("");
@@ -143,7 +148,7 @@ export function BillingDesk() {
 
   /** The first-month-free code only works on monthly billing, so block it in the UI before calling the server. */
   function monthlyOnlyPromoBlocked(intervalValue: BillingInterval) {
-    return checkoutPromoCode().toUpperCase() === FIRST_MONTH_PROMO_CODE && intervalValue === "year";
+    return checkoutPromoCode().toUpperCase() === FIRST_MONTH_PROMO_CODE && intervalValue !== "month";
   }
 
   function changeInterval(next: BillingInterval) {
@@ -500,8 +505,8 @@ export function BillingDesk() {
             {billing.customMonthlyPrice === 0 ? "Complimentary access" : "Custom pricing"}
           </p>
           <h2 className="mt-2 font-display text-3xl text-pine-deep">
-            {money(interval === "year" ? billing.customMonthlyPrice * 10 : billing.customMonthlyPrice)}
-            {interval === "year" ? " / year" : " / month"}
+            {money(priceForInterval(billing.customMonthlyPrice, interval))}
+            {" "}{intervalSuffix(interval)}
           </h2>
           <p className="mt-2 text-sm leading-6 text-muted">
             {billing.customMonthlyPrice === 0
@@ -627,8 +632,8 @@ export function BillingDesk() {
             {billing.posAddon.billingExempt ? " This is a complimentary account, so POS can be unlocked with no card charge." : ""}
           </p>
           <p className="mt-2 font-display text-3xl text-pine-deep">
-            {money(interval === "year" ? billing.posAddon.annualPrice : billing.posAddon.monthlyPrice)}
-            <span className="text-base text-muted"> {interval === "year" ? "/ year" : "/ month"}</span>
+            {money(priceForInterval(billing.posAddon.monthlyPrice, interval))}
+            <span className="text-base text-muted"> {intervalSuffix(interval)}</span>
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {billing.posAddon.active ? (
@@ -643,7 +648,9 @@ export function BillingDesk() {
                     ? "Unlock POS"
                     : interval === "year"
                       ? "Add POS for $1,000/yr"
-                      : "Add POS for $100/mo"}
+                      : interval === "semimonthly"
+                        ? "Add POS for " + money(priceForInterval(100, "semimonthly")) + " every 2 weeks"
+                        : "Add POS for $100/mo"}
               </Button>
             )}
           </div>
@@ -654,13 +661,13 @@ export function BillingDesk() {
           const current = billing?.subscription.planTier === plan.tier && billing.subscription.status === "active";
           const custom = billing?.customMonthlyPrice != null;
           const monthlyShown = custom ? billing.customMonthlyPrice : plan.monthlyPrice;
-          const shownPrice = interval === "year" ? (monthlyShown ?? plan.monthlyPrice) * 10 : monthlyShown;
+          const shownPrice = priceForInterval(monthlyShown ?? plan.monthlyPrice, interval);
           return (
             <article key={plan.tier} className="rounded-3xl border border-line bg-white p-5">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">{plan.name}</p>
               <p className="mt-2 font-display text-4xl text-pine-deep">
                 {money(shownPrice ?? plan.monthlyPrice)}
-                <span className="text-base text-muted"> {interval === "year" ? "/ year" : "/ month"}</span>
+                <span className="text-base text-muted"> {intervalSuffix(interval)}</span>
               </p>
               {custom ? (
                 <p className="mt-1 text-sm text-muted">

@@ -16,6 +16,22 @@ export const SMALL_BUSINESS_FAQS = [
     a: "Yes. Employees can sign in and open My Pay on their phone to see their own pay stubs and year-end totals, and pay stubs can also be printed.",
   },
   {
+    q: "Why does flat-rate pricing cost less as my team grows?",
+    a: "You pay one flat monthly price for the whole company: $49 for up to 15 employees, $99 for up to 50, or $199 for unlimited employees. There are no per-employee fees, so adding a new hire does not raise your bill until you move up a plan. Payroll priced as a base fee plus a charge for each person gets more expensive with every hire.",
+  },
+  {
+    q: "Can I switch to Blossom in the middle of the year?",
+    a: "Yes. Import your team from a CSV export of your current payroll, then enter each employee's year-to-date wages and withholding from your last pay stub or payroll report. Blossom uses those year-to-date totals for Social Security wage limits, Additional Medicare Tax, and year-end W-2 totals. Call 432-994-5563 and we will help you move over.",
+  },
+  {
+    q: "Will this work with my CPA or accountant?",
+    a: "Yes. Every finalized pay run has a balanced double-entry Accounting Journal Entry CSV grouped by department, and a CPA Export Bundle that downloads the payroll summary, journal entry, and tax deposit worksheet together. Year-end W-2, Form 941, Form 940, and 1099-NEC worksheets are available as CSV files.",
+  },
+  {
+    q: "Am I locked in, and can I get my data out?",
+    a: "No lock-in. Monthly plans have no annual contract, you can cancel anytime from Billing or by calling 432-994-5563, and you can export your payroll, employee, and year-end data as CSV files whenever you want.",
+  },
+  {
     q: "Can I upgrade or cancel anytime?",
     a: "Yes. You can move between Starter, Growth, and Scale as your team changes, and you can cancel anytime from Billing, Manage billing, or by calling 432-994-5563. There is no long-term contract.",
   },

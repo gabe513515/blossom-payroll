@@ -14,6 +14,7 @@ const PUBLIC_EXACT = new Set([
   "/oilfield-field-service-payroll",
   "/salon-barbershop-auto-shop-payroll",
   "/trust",
+  "/status",
   "/signin",
   "/signup",
   "/verify",

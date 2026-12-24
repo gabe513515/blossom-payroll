@@ -1,6 +1,7 @@
 import { sql } from "@/lib/db";
 import { businessToday, payPeriodFor } from "@/lib/dates";
 import { sendMail } from "@/lib/mail";
+import { claimNotification, releaseNotification } from "@/lib/notification-log";
 import { asPayFrequency } from "@/lib/pay-schedule";
 import { paydayFor } from "@/lib/payroll";
 import {
@@ -18,10 +19,20 @@ function hasCronSecret(request: Request): boolean {
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret) return false;
   const auth = request.headers.get("authorization") ?? "";
-  return auth === `Bearer ${secret}`;
+  const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+  const alt = request.headers.get("x-cron-secret")?.trim() ?? "";
+  return bearer === secret || alt === secret;
+}
+
+export async function GET(request: Request) {
+  return handle(request);
 }
 
 export async function POST(request: Request) {
+  return handle(request);
+}
+
+async function handle(request: Request) {
   try {
     if (!hasCronSecret(request)) {
       const admin = await requireSuperAdmin(request);
@@ -69,11 +80,25 @@ export async function POST(request: Request) {
       };
     });
 
-    const candidates = findUpcomingReminderCandidates(companies, today);
+    const due = findUpcomingReminderCandidates(companies, today);
+    const candidates: typeof due = [];
+    for (const candidate of due) {
+      const already = await sql<{ id: number }>(
+        "select id from notification_send_log where company_id = $1 and kind = $2 and step_key = $3",
+        [candidate.companyId, candidate.kind, candidate.targetDate],
+      );
+      if (already.length === 0) candidates.push(candidate);
+    }
     let sent = 0;
+    let skippedAlreadySent = due.length - candidates.length;
 
     if (!dryRun) {
       for (const candidate of candidates) {
+        const claimed = await claimNotification(candidate.companyId, candidate.kind, candidate.targetDate, candidate.ownerEmail);
+        if (!claimed) {
+          skippedAlreadySent += 1;
+          continue;
+        }
         const email =
           candidate.kind === "pre_payday"
             ? buildPrePaydayReminderEmail({ companyName: candidate.companyName, payday: candidate.targetDate })
@@ -85,10 +110,19 @@ export async function POST(request: Request) {
           html: email.html,
         }).catch(() => ({ status: "failed" as const }));
         if (result.status === "sent") sent += 1;
+        else await releaseNotification(candidate.companyId, candidate.kind, candidate.targetDate);
       }
     }
 
-    return Response.json({ ok: true, today, candidates: candidates.length, sent, dryRun });
+    return Response.json({
+      ok: true,
+      today,
+      due: due.length,
+      candidates: candidates.length,
+      skippedAlreadySent,
+      sent,
+      dryRun,
+    });
   } catch (error) {
     return jsonError(error);
   }

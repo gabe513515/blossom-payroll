@@ -47,6 +47,7 @@ export function CompanyOps() {
     payrollDisplayName: "",
     payrollFooter: "",
     taxState: "",
+    sutaRate: "2.7",
     require2faPayroll: false,
     timezone: "America/Chicago",
   });
@@ -73,6 +74,7 @@ export function CompanyOps() {
         payroll_display_name: string;
         payroll_footer: string;
         tax_state: string;
+        suta_rate?: string | number | null;
         require_2fa_payroll: boolean | number;
         timezone: string;
       };
@@ -82,6 +84,7 @@ export function CompanyOps() {
       payrollDisplayName: settings.company.payroll_display_name ?? "",
       payrollFooter: settings.company.payroll_footer ?? "",
       taxState: settings.company.tax_state ?? "",
+      sutaRate: String(settings.company.suta_rate ?? 2.7),
       require2faPayroll: Boolean(settings.company.require_2fa_payroll),
       timezone: settings.company.timezone ?? "America/Chicago",
     });
@@ -132,6 +135,10 @@ export function CompanyOps() {
           <input className={inputClass} value={payrollSettings.taxState} onChange={(event) => setPayrollSettings({ ...payrollSettings, taxState: event.target.value })} maxLength={2} />
         </Field>
         <p className="-mt-2 text-xs text-muted">Two-letter state, like TX.</p>
+        <Field label="Texas SUTA rate (%)">
+          <input className={inputClass} type="number" step="0.01" min="0" max="10" inputMode="decimal" value={payrollSettings.sutaRate} onChange={(event) => setPayrollSettings({ ...payrollSettings, sutaRate: event.target.value })} />
+        </Field>
+        <p className="-mt-2 text-xs text-muted">Your Texas Workforce Commission unemployment tax rate. New Texas employers usually start at 2.7%. It applies to the first $9,000 each employee earns in a year. Shown on payroll as an estimate.</p>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={payrollSettings.require2faPayroll} onChange={(event) => setPayrollSettings({ ...payrollSettings, require2faPayroll: event.target.checked })} />
           Require 2FA to run payroll
