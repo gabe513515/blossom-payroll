@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
 import { PublicFooter } from "@/components/PublicFooter";
+import { WalkthroughLeadSection } from "@/components/WalkthroughLeadSection";
 import { FOOTER_DISCLAIMER } from "@/lib/legal-disclosures";
 import { absoluteUrl, organizationJsonLd, pageMetadata } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -155,7 +156,8 @@ export default function Contractor1099PayrollPage() {
             IRS. {FOOTER_DISCLAIMER}
           </p>
         </section>
-      </main>
+              <WalkthroughLeadSection source="https://blossompayroll.com/contractor-1099-payroll" idPrefix="contractor-lead" />
+</main>
 
       <PublicFooter />
     </div>

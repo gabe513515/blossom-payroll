@@ -266,7 +266,7 @@ export function SignInScreen({
         // Employees always land in their own Employee Portal, never in company setup or billing.
         window.location.href = "/";
       } else if (me.companyId && !me.billingActive && me.role === "admin") {
-        window.location.href = "/billing";
+        window.location.href = plan && mode === "signup" ? `/billing?plan=${plan.tier}` : "/billing";
       } else {
         window.location.href = "/";
       }

@@ -14,7 +14,14 @@ export async function redirectAfterVerification() {
     window.location.href = "/signin";
     return;
   }
-  window.location.href = me.superAdmin ? "/admin" : me.companyId && !me.billingActive ? "/billing" : "/";
+  let billingHref = "/billing";
+  try {
+    const saved = (window.sessionStorage.getItem("blossom-selected-plan") ?? "").toLowerCase();
+    if (saved === "starter" || saved === "growth" || saved === "scale") billingHref = `/billing?plan=${saved}`;
+  } catch {
+    /* sessionStorage can be blocked; fall back to plain Billing. */
+  }
+  window.location.href = me.superAdmin ? "/admin" : me.companyId && !me.billingActive ? billingHref : "/";
 }
 
 export function EmailVerifyForm({
