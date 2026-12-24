@@ -4,6 +4,7 @@ import { assertBillingAllowsStaff } from "./billing-guard";
 import { sql } from "./db";
 import { blossomLogoUrl, BLOSSOM_LOGO_ALT } from "./email-template";
 import { canonicalEmployeePortalUrl, canonicalOnboardingUrl, sendMail, type MailResult } from "./mail";
+import { isValidAbaRouting } from "./nacha";
 import { startOnboarding } from "./people";
 import { asPayFrequency } from "./pay-schedule";
 import { getCompanyProfile, listDepartments } from "./queries";
@@ -946,7 +947,13 @@ export async function markAccountCreated(token: string) {
   );
 }
 
-export async function saveOnboardingDetails(token: string, input: Record<string, unknown>) {
+export const ACH_AUTHORIZATION_VERSION = "2026-12-24-v1";
+
+export async function saveOnboardingDetails(
+  token: string,
+  input: Record<string, unknown>,
+  meta: { clientIp?: string } = {},
+) {
   const offer = await requireOpenOffer(token);
   if (!offer.offerSignedAt) throw new HttpError(400, "Sign the offer letter first.");
   const phone = requiredString(input.phone, "Phone", 40);
@@ -970,16 +977,37 @@ export async function saveOnboardingDetails(token: string, input: Record<string,
   const routing = optionalString(input.bankRouting, "Routing number", 9);
   const account = optionalString(input.bankAccount, "Account number", 17);
   const accountType = input.bankAccountType === "savings" ? "savings" : input.bankAccountType === "checking" ? "checking" : "";
-  if (routing || account || bankName) {
+  const bankSubmitted = Boolean(routing || account || bankName);
+  if (bankSubmitted) {
+    if (input.achAuthorized !== true) {
+      throw new HttpError(
+        400,
+        "Check the direct deposit ACH authorization box to save your bank details, or clear the bank fields to skip direct deposit.",
+      );
+    }
     if (!/^\d{9}$/.test(routing)) throw new HttpError(400, "Routing number must be 9 digits.");
+    if (!isValidAbaRouting(routing)) {
+      throw new HttpError(400, "Routing number is not valid. Check the 9 digits on your check or bank statement.");
+    }
     if (!/^\d{4,17}$/.test(account)) throw new HttpError(400, "Account number must be 4 to 17 digits.");
     if (!accountType) throw new HttpError(400, "Choose checking or savings.");
     const { encryptSecret, last4 } = await import("./crypto-secret");
     await sql(
       `update employees
-       set phone = $1, bank_routing = $2, bank_account = $3, bank_account_type = $4, bank_last4 = $5, updated_at = now()
+       set phone = $1, bank_routing = $2, bank_account = $3, bank_account_type = $4, bank_last4 = $5,
+           ach_authorized_at = now(), ach_authorized_version = $8, ach_authorized_ip = $9, updated_at = now()
        where id = $6 and company_id = $7`,
-      [phone, encryptSecret(routing), encryptSecret(account), accountType, last4(account), offer.employeeId, offer.companyId],
+      [
+        phone,
+        encryptSecret(routing),
+        encryptSecret(account),
+        accountType,
+        last4(account),
+        offer.employeeId,
+        offer.companyId,
+        ACH_AUTHORIZATION_VERSION,
+        (meta.clientIp ?? "").slice(0, 64),
+      ],
     );
   } else {
     await sql(

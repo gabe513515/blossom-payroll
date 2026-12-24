@@ -67,6 +67,8 @@ export type Employee = {
   bankAccount?: string;
   bankAccountType?: "checking" | "savings";
   bankAccountLast4?: string;
+  achAuthorizedAt?: string | null;
+  achAuthorizedVersion?: string;
   taxState?: string;
   federalWithholdingOverride?: number | null;
   stateWithholdingOverride?: number | null;

@@ -12,6 +12,14 @@ import { canManageHiring, useAccess } from "@/components/AccessProvider";
 import { VerificationPanel } from "@/components/VerificationPanel";
 import { Badge, Button, ErrorBanner, Field, inputClass, PageHeader } from "@/components/ui";
 
+function formatConsentDate(value: string): string {
+  const trimmed = value.trim();
+  const normalized = /[zZ]|[+-]\d\d(:?\d\d)?$/.test(trimmed) ? trimmed : `${trimmed.replace(" ", "T")}Z`;
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Chicago" }) + " CT";
+}
+
 type RecordResponse = {
   employee: Employee;
   benefits: { benefitId: number; name: string; category: string; summary: string; status: string }[];
@@ -172,6 +180,13 @@ export default function EmployeeRecordPage() {
             <p className="mt-2 text-sm">
               Direct deposit: {data.employee.bankAccountLast4 ? `Account ending ${data.employee.bankAccountLast4}` : "Not on file"}
             </p>
+            {payroll && data.employee.bankAccountLast4 ? (
+              <p className="mt-1 text-xs text-muted">
+                {data.employee.achAuthorizedAt
+                  ? `ACH direct deposit authorized by employee on ${formatConsentDate(data.employee.achAuthorizedAt)}${data.employee.achAuthorizedVersion ? ` (authorization ${data.employee.achAuthorizedVersion})` : ""}`
+                  : "No electronic ACH authorization on record. Keep the employee's signed paper authorization on file."}
+              </p>
+            ) : null}
             <p className="mt-2 text-sm">
               401(k):{" "}
               {data.employee.retirementRate > 0

@@ -392,7 +392,7 @@ export default function OnboardingPage() {
                     return;
                   }
                   setError("");
-                  void submit("/details", details);
+                  void submit("/details", { ...details, achAuthorized: bankEntered ? achAuthorized : false });
                 }}
               >
                 Save onboarding details
