@@ -42,7 +42,7 @@ async function handle(request: Request) {
     const url = new URL(request.url);
     const dryRun = url.searchParams.get("dryRun") === "1";
 
-    const rows = await sql<{
+    const rawRows = await sql<{
       company_id: number;
       company_name: string;
       owner_email: string;
@@ -50,19 +50,28 @@ async function handle(request: Request) {
       timezone: string | null;
       payday_offset_days: number | null;
     }>(
-      `select distinct on (c.id)
-              c.id as company_id,
+      `select c.id as company_id,
               c.name as company_name,
               a.email as owner_email,
               c.pay_schedule,
               c.timezone,
               c.payday_offset_days
        from companies c
-       join company_memberships m on m.company_id = c.id and m.role = 'admin'
-       join accounts a on a.id = m.account_id
-       where c.subscription_status in ('active', 'trialing') or c.billing_exempt = true
-       order by c.id, m.id asc`,
+       join company_admins a on a.company_id = c.id
+       where a.email <> ''
+         and c.deleted_at is null
+         and (c.subscription_status in ('active', 'trialing') or c.billing_exempt = true)
+       order by c.id asc, a.sub asc`,
     );
+
+    // One row per company: use the first admin (by sub) that has an email.
+    const seenCompany = new Set<number>();
+    const rows: typeof rawRows = [];
+    for (const row of rawRows) {
+      if (seenCompany.has(row.company_id)) continue;
+      seenCompany.add(row.company_id);
+      rows.push(row);
+    }
 
     const today = businessToday("America/Chicago");
     const companies: ReminderCompanyInput[] = rows.map((row) => {
