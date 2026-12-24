@@ -2,7 +2,7 @@ export type EmployeeStatus = "active" | "on_leave" | "inactive" | "terminated";
 export type TerminationType = "voluntary" | "involuntary" | "other";
 export type WorkerType = "w2" | "1099";
 export type TimesheetStatus = "pending" | "approved" | "flagged";
-export type PayFrequency = "weekly" | "biweekly";
+export type PayFrequency = "weekly" | "biweekly" | "semimonthly" | "monthly";
 export type AccessLevel = "manager" | "staff";
 
 export type Promotion = {
@@ -147,6 +147,7 @@ export type PayStub = {
   stateWithholding?: number;
   socialSecurity?: number;
   medicare?: number;
+  additionalMedicare?: number;
   eligibleWages: number;
   retirementRate: number;
   retirementEmployee: number;

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import Stripe from "stripe";
-import { persistableInterval, posAddonAmountCents, type BillingInterval } from "./billing-interval";
+import { persistableInterval, posAddonAmountCents, stripeRecurring, type BillingInterval } from "./billing-interval";
 import { SAAS_BUSINESS_TAX_CODE, type CheckoutUiMode } from "./checkout";
 import { sql } from "./db";
 import { HttpError } from "./validate";
@@ -137,7 +137,8 @@ export function posAddonCheckoutParams(input: {
   const embedded = input.uiMode === "embedded";
   const interval = persistableInterval(input.interval);
   const unitAmount = posAddonAmountCents(interval);
-  const priceLabel = interval === "year" ? "$1,000/yr" : "$100/mo";
+  const priceLabel =
+    interval === "year" ? "$1,000/yr" : interval === "semimonthly" ? `$${(unitAmount / 100).toFixed(2)}/2 wks` : "$100/mo";
   const successPath = `${input.origin}/pos?addon=success&session_id={CHECKOUT_SESSION_ID}`;
   return {
     mode: "subscription",
@@ -158,7 +159,7 @@ export function posAddonCheckoutParams(input: {
         price_data: {
           currency: "usd",
           unit_amount: unitAmount,
-          recurring: { interval },
+          recurring: stripeRecurring(interval),
           product_data: {
             name: `${POS_ADDON_NAME} · ${priceLabel}`,
             description: "Point of sale, profit and loss, daily inventory restock, and Food Waste Bin Charts for this company.",
@@ -186,6 +187,6 @@ export function posAddonCheckoutParams(input: {
       : // Annual Checkout hides Stripe's promotion code box while a monthly-only code (FIRSTMONTH)
         // is active, so it cannot be typed there to make a full year free. Codes entered on the
         // Billing page are still checked and attached by our server.
-        { allow_promotion_codes: !(interval === "year" && input.blockPromotionCodeEntry) }),
+        { allow_promotion_codes: !(interval !== "month" && input.blockPromotionCodeEntry) }),
   };
 }

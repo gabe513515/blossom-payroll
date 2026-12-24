@@ -32,7 +32,7 @@ export function EmployerOnboardingChecklist({
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Getting started</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">First payroll checklist</p>
           <h2 className="mt-1 font-display text-2xl text-pine-deep">Finish setting up payroll</h2>
           <p className="mt-1 text-sm text-muted">
             {checklist.completed} of {checklist.total} complete — finish these steps to run payroll smoothly.

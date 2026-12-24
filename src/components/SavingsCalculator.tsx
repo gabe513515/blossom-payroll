@@ -46,7 +46,7 @@ export function SavingsCalculator() {
     baseFee: parsedBase,
     perPersonFee: parsedPerPerson,
   });
-  const period = interval === "year" ? "year" : "month";
+  const period = interval === "year" ? "year" : interval === "semimonthly" ? "2 weeks" : "month";
   const { plan } = estimate;
 
   const monthlyBlossom = blossomCost(plan, "month", includePos);

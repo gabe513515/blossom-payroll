@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { BillingInterval } from "@/lib/billing-interval";
+import { intervalSuffix, type BillingInterval } from "@/lib/billing-interval";
 import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
 import {
   blossomCost,
@@ -20,7 +20,7 @@ export function CompareDesk() {
   const [teamSize, setTeamSize] = useState(15);
   const [interval, setInterval] = useState<BillingInterval>("month");
   const annual = interval === "year";
-  const unit = annual ? "/year" : "/month";
+  const unit = intervalSuffix(interval).replace("/ ", "/");
   const plan = blossomPlanForHeadcount(teamSize);
   const blossomPrice = blossomCost(teamSize, interval);
 

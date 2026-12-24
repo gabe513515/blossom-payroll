@@ -20,6 +20,7 @@ const PUBLIC_EXACT = new Set([
   "/calculator",
   "/compare",
   "/trust",
+  "/status",
   "/signin",
   "/signup",
   "/verify",

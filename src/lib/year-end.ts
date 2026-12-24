@@ -1,3 +1,4 @@
+import { listContractorW9, W9_CLASSIFICATION_LABELS, type ContractorW9View } from "./contractor-w9";
 import { csvCell } from "./csv";
 import { businessToday } from "./dates";
 import { sql } from "./db";
@@ -284,6 +285,7 @@ export async function contractor1099Summary(companyId: number, year: number): Pr
 
 export async function contractor1099SummaryCsv(companyId: number, year: number): Promise<string> {
   const rows = await contractor1099Summary(companyId, year);
+  const w9s = await listContractorW9(companyId).catch(() => new Map<number, ContractorW9View>());
   const header = [
     "Contractor",
     "Email",
@@ -294,6 +296,14 @@ export async function contractor1099SummaryCsv(companyId: number, year: number):
     "Requires 1099-NEC (>= $600)",
     "Missing Address",
     "Missing TIN/W-9",
+    "W-9 signed",
+    "W-9 signed at",
+    "W-9 legal name",
+    "W-9 business name",
+    "W-9 tax classification",
+    "TIN type",
+    "TIN (masked)",
+    "W-9 address",
   ];
   return [
     "1099-NEC contractor payment summary and checklist your CPA can use for filing. Blossom does not e-file Form 1099-NEC.",
@@ -308,7 +318,24 @@ export async function contractor1099SummaryCsv(companyId: number, year: number):
         row.totalPaid.toFixed(2),
         row.requires1099Nec ? "yes" : "no",
         row.missingAddress ? "yes" : "no",
-        row.missingTin ? "yes" : "no",
+        w9s.get(row.employeeId)?.signedAt ? "no" : row.missingTin ? "yes" : "no",
+        w9s.get(row.employeeId)?.signedAt ? "yes" : "no",
+        w9s.get(row.employeeId)?.signedAt ?? "",
+        w9s.get(row.employeeId)?.legalName ?? "",
+        w9s.get(row.employeeId)?.businessName ?? "",
+        w9s.get(row.employeeId) ? W9_CLASSIFICATION_LABELS[w9s.get(row.employeeId)!.taxClassification] : "",
+        w9s.get(row.employeeId)?.tinType?.toUpperCase() ?? "",
+        w9s.get(row.employeeId)?.tinMasked ?? "",
+        w9s.get(row.employeeId)
+          ? [
+              w9s.get(row.employeeId)!.addressLine1,
+              w9s.get(row.employeeId)!.city,
+              w9s.get(row.employeeId)!.state,
+              w9s.get(row.employeeId)!.postalCode,
+            ]
+              .filter(Boolean)
+              .join(", ")
+          : "",
       ]
         .map(csvCell)
         .join(","),

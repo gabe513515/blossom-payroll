@@ -4,6 +4,7 @@ import { sql } from "./db";
 import { roundHours, roundMoney } from "./labor";
 import type { Department, Employee, Policy, Shift, Timesheet } from "./types";
 import { ensureCompanyRoles } from "./roles";
+import { asPayFrequency } from "./pay-schedule";
 
 type DepartmentRow = {
   id: number;
@@ -136,7 +137,7 @@ export function mapEmployee(row: EmployeeRow): Employee {
     payRate: num(row.pay_rate),
     withholdingRate: num(row.withholding_rate),
     retirementRate: num(row.retirement_rate ?? 0),
-    payFrequency: row.pay_frequency === "weekly" ? "weekly" : "biweekly",
+    payFrequency: asPayFrequency(row.pay_frequency),
     accessLevel: row.access_level === "manager" ? "manager" : "staff",
     appRole: row.app_role === "manager" ? "manager" : "employee",
     phone: row.phone,

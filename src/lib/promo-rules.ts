@@ -13,8 +13,8 @@ export function isFirstMonthPromo(promo: { code: string }): boolean {
 }
 
 /** The first-month-free code is limited to monthly billing so one code can never make a whole year free. */
-export function promoBlockedForInterval(promo: { code: string }, interval: "month" | "year"): boolean {
-  return isFirstMonthPromo(promo) && interval === "year";
+export function promoBlockedForInterval(promo: { code: string }, interval: "month" | "year" | "semimonthly"): boolean {
+  return isFirstMonthPromo(promo) && interval !== "month";
 }
 
 /**

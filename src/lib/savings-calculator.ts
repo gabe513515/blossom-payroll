@@ -1,4 +1,4 @@
-import type { BillingInterval } from "./billing-interval";
+import { priceForInterval, type BillingInterval } from "./billing-interval";
 import { PLANS, type Plan } from "./plans";
 import { POS_ADDON_ANNUAL, POS_ADDON_MONTHLY } from "./pos-public";
 
@@ -34,9 +34,9 @@ export function planForTeamSize(teamSize: number): Plan {
 }
 
 export function blossomCost(plan: Plan, interval: BillingInterval, includePos: boolean): number {
-  const payroll = interval === "year" ? plan.annualPrice : plan.monthlyPrice;
+  const payroll = interval === "semimonthly" ? priceForInterval(plan.monthlyPrice, "semimonthly") : interval === "year" ? plan.annualPrice : plan.monthlyPrice;
   if (!includePos) return payroll;
-  return payroll + (interval === "year" ? POS_ADDON_ANNUAL : POS_ADDON_MONTHLY);
+  return payroll + (interval === "year" ? POS_ADDON_ANNUAL : priceForInterval(POS_ADDON_MONTHLY, interval === "semimonthly" ? "semimonthly" : "month"));
 }
 
 /** Illustrative monthly cost for a base fee plus a per-person fee. */
@@ -51,7 +51,9 @@ export function exampleProviderCost(
   interval: BillingInterval,
 ): number {
   const monthly = exampleProviderMonthly(teamSize, baseFee, perPersonFee);
-  return interval === "year" ? Math.round(monthly * 12 * 100) / 100 : monthly;
+  if (interval === "year") return Math.round(monthly * 12 * 100) / 100;
+  if (interval === "semimonthly") return Math.round(((monthly * 12) / 26) * 100) / 100;
+  return monthly;
 }
 
 export type SavingsEstimate = {
@@ -84,7 +86,12 @@ export function estimateSavings(input: {
     blossom,
     example,
     difference: Math.round((example - blossom) * 100) / 100,
-    blossomMonthlyEquivalent: input.interval === "year" ? Math.round((blossom / 12) * 100) / 100 : blossom,
+    blossomMonthlyEquivalent:
+      input.interval === "year"
+        ? Math.round((blossom / 12) * 100) / 100
+        : input.interval === "semimonthly"
+          ? Math.round(((blossom * 26) / 12) * 100) / 100
+          : blossom,
   };
 }
 

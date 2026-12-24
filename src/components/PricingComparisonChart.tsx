@@ -73,7 +73,7 @@ export function PricingComparisonChart() {
           <g key={tick}>
             <line x1={MARGIN.left} x2={WIDTH - MARGIN.right} y1={y(tick)} y2={y(tick)} stroke="var(--line)" strokeWidth={1} />
             <text x={MARGIN.left - 8} y={y(tick) + 4} textAnchor="end" fontSize={12} fill="var(--muted)">
-              ${"$"}{tick}
+              {"$" + tick}
             </text>
           </g>
         ))}
@@ -86,11 +86,11 @@ export function PricingComparisonChart() {
             <g key={row.employees}>
               <rect x={blossomX} y={y(row.blossom)} width={barW} height={y(0) - y(row.blossom)} fill={BLOSSOM_COLOR} rx={2} />
               <text x={blossomX + barW / 2} y={y(row.blossom) - 6} textAnchor="middle" fontSize={12} fontWeight={600} fill="var(--pine-deep)">
-                ${"$"}{row.blossom}
+                {"$" + row.blossom}
               </text>
               <rect x={typicalX} y={y(row.typical)} width={barW} height={y(0) - y(row.typical)} fill={TYPICAL_COLOR} rx={2} />
               <text x={typicalX + barW / 2} y={y(row.typical) - 6} textAnchor="middle" fontSize={12} fill="var(--ink)">
-                ${"$"}{row.typical}
+                {"$" + row.typical}
               </text>
               <text x={center} y={HEIGHT - MARGIN.bottom + 20} textAnchor="middle" fontSize={13} fill="var(--ink)">
                 {row.employees}
@@ -119,9 +119,9 @@ export function PricingComparisonChart() {
           {ROWS.map((row) => (
             <tr key={row.employees} className="border-b border-line/70 last:border-0">
               <th scope="row" className="py-1.5 pr-2 font-medium text-ink">{row.employees}</th>
-              <td className="py-1.5 pr-2 text-right font-semibold text-pine-deep">${"$"}{row.blossom}/mo</td>
-              <td className="py-1.5 pr-2 text-right text-muted">${"$"}{row.typical}/mo</td>
-              <td className="py-1.5 text-right text-ink">${"$"}{row.saved}/mo</td>
+              <td className="py-1.5 pr-2 text-right font-semibold text-pine-deep">{"$" + row.blossom}/mo</td>
+              <td className="py-1.5 pr-2 text-right text-muted">{"$" + row.typical}/mo</td>
+              <td className="py-1.5 text-right text-ink">{"$" + row.saved}/mo</td>
             </tr>
           ))}
         </tbody>

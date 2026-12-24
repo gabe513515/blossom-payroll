@@ -1,4 +1,6 @@
 import { roundMoney } from "./labor";
+import { periodsPerYear } from "./pay-schedule";
+import type { PayFrequency } from "./types";
 
 export const TAX_YEAR = 2026;
 export const SOCIAL_SECURITY_RATE = 0.062;
@@ -11,7 +13,9 @@ export const FUTA_NET_RATE = 0.006;
 
 export type TaxInput = {
   taxableWages: number;
-  payFrequency: "weekly" | "biweekly";
+  payFrequency: PayFrequency;
+  /** Medicare wages paid earlier in the same calendar year (before this paycheck). */
+  ytdMedicareWages?: number;
   workerType?: "w2" | "1099";
   filingStatus?: string;
   extraWithholding?: number;
@@ -34,6 +38,8 @@ export type TaxBreakdown = {
   state: number;
   socialSecurity: number;
   medicare: number;
+  /** 0.9% Additional Medicare Tax on Medicare wages above $200,000 year to date. */
+  additionalMedicare: number;
   total: number;
 };
 
@@ -54,12 +60,13 @@ export function calculatePayrollTax(input: TaxInput): TaxBreakdown {
       state: 0,
       socialSecurity: 0,
       medicare: 0,
+      additionalMedicare: 0,
       total: 0,
     };
   }
 
   const wages = Math.max(0, input.taxableWages);
-  const periods = input.payFrequency === "weekly" ? 52 : 26;
+  const periods = periodsPerYear(input.payFrequency);
   const filingStatus = input.multipleJobs ? "single" : input.filingStatus;
   const annual = wages * periods + Math.max(0, input.otherIncome ?? 0);
   const standardDeduction = filingDeduction(filingStatus) + Math.max(0, input.deductions ?? 0);
@@ -83,12 +90,22 @@ export function calculatePayrollTax(input: TaxInput): TaxBreakdown {
   let medicare = roundMoney(wages * MEDICARE_RATE);
   if (input.medicareOverride != null) medicare = roundMoney(Math.max(0, input.medicareOverride));
 
+  // Employers must withhold 0.9% Additional Medicare Tax once an employee's calendar-year
+  // Medicare wages pass $200,000, regardless of filing status. Only the portion of this
+  // paycheck above the threshold is taxed.
+  const medicareBefore = Math.max(0, input.ytdMedicareWages ?? 0);
+  const medicareAfter = medicareBefore + wages;
+  const additionalMedicare = roundMoney(
+    Math.max(0, medicareAfter - Math.max(medicareBefore, ADDITIONAL_MEDICARE_THRESHOLD)) * ADDITIONAL_MEDICARE_RATE,
+  );
+
   return {
     federal,
     state,
     socialSecurity,
     medicare,
-    total: roundMoney(federal + state + socialSecurity + medicare),
+    additionalMedicare,
+    total: roundMoney(federal + state + socialSecurity + medicare + additionalMedicare),
   };
 }
 

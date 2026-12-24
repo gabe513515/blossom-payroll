@@ -11,6 +11,7 @@ import {
 import {
   parseBillingInterval,
   persistableInterval,
+  stripeRecurring,
   posAddonAmountCents,
   type BillingInterval,
 } from "./billing-interval";
@@ -56,19 +57,23 @@ export function checkoutSessionCreateParams(
   const interval = persistableInterval(input.interval);
   const includePos = Boolean(input.includePos);
   const successPath = `${input.origin}/billing?checkout=success&session_id={CHECKOUT_SESSION_ID}`;
+  const priceDigits = (input.unitAmount / 100).toFixed(input.unitAmount % 100 === 0 ? 0 : 2);
   const payrollPriceLabel =
-    interval === "year"
-      ? `$${(input.unitAmount / 100).toFixed(input.unitAmount % 100 === 0 ? 0 : 2)}/yr`
-      : `$${(input.unitAmount / 100).toFixed(input.unitAmount % 100 === 0 ? 0 : 2)}/mo`;
+    interval === "year" ? `$${priceDigits}/yr` : interval === "semimonthly" ? `$${priceDigits}/2 wks` : `$${priceDigits}/mo`;
   const posAmount = posAddonAmountCents(interval);
-  const posPriceLabel = interval === "year" ? "$1,000/yr" : "$100/mo";
+  const posPriceLabel =
+    interval === "year"
+      ? "$1,000/yr"
+      : interval === "semimonthly"
+        ? `$${(posAmount / 100).toFixed(2)}/2 wks`
+        : "$100/mo";
   const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [
     {
       quantity: 1,
       price_data: {
         currency: "usd",
         unit_amount: input.unitAmount,
-        recurring: { interval },
+        recurring: stripeRecurring(interval),
         product_data: {
           name: input.customPrice
             ? `Blossom Payroll ${input.plan.name} custom price · ${payrollPriceLabel}`
@@ -90,7 +95,7 @@ export function checkoutSessionCreateParams(
       price_data: {
         currency: "usd",
         unit_amount: posAmount,
-        recurring: { interval },
+        recurring: stripeRecurring(interval),
         product_data: {
           name: `${POS_ADDON_NAME} + Food Waste Bin Charts · ${posPriceLabel}`,
           description:
@@ -133,7 +138,7 @@ export function checkoutSessionCreateParams(
       : // Annual Checkout hides Stripe's promotion code box while a monthly-only code (FIRSTMONTH)
         // is active, so it cannot be typed there to make a full year free. Codes entered on the
         // Billing page are still checked and attached by our server.
-        { allow_promotion_codes: !(interval === "year" && input.blockPromotionCodeEntry) }),
+        { allow_promotion_codes: !(interval !== "month" && input.blockPromotionCodeEntry) }),
   };
 }
 

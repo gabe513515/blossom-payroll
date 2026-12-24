@@ -20,7 +20,7 @@ import type { ReceiptPaperWidth } from "@/lib/pos-receipt";
 import { useAccess } from "@/components/AccessProvider";
 import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
 import { PosBinCharts } from "@/components/PosBinCharts";
-import type { BillingInterval } from "@/lib/billing-interval";
+import { formatPriceForInterval, intervalSuffix, type BillingInterval } from "@/lib/billing-interval";
 import { Badge, Button, ErrorBanner, Field, Modal, PageHeader, inputClass } from "@/components/ui";
 import { enqueuePosOfflineSale, readPosOfflineQueue, writePosOfflineQueue, type QueuedPosSale } from "@/lib/pos-offline-queue";
 
@@ -721,8 +721,8 @@ export function PosDesk() {
             <BillingIntervalToggle value={interval} onChange={setInterval} id="pos-desk-interval" />
           </div>
           <p className="mt-2 font-display text-4xl text-pine-deep">
-            {interval === "year" ? "$1,000" : "$100"}
-            <span className="text-base text-muted"> {interval === "year" ? "/ year" : "/ month"}</span>
+            {interval === "year" ? "$1,000" : interval === "semimonthly" ? formatPriceForInterval(100, "semimonthly") : "$100"}
+            <span className="text-base text-muted"> {intervalSuffix(interval)}</span>
           </p>
           <p className="mt-3 text-sm leading-6 text-muted">
             Each business is the Merchant of Record. Card processing, KYC, and payouts are provided by Stripe. Complimentary
@@ -737,7 +737,9 @@ export function PosDesk() {
                     ? "Unlock POS for this company"
                     : interval === "year"
                       ? "Add POS for $1,000/yr"
-                      : "Add POS for $100/mo"}
+                      : interval === "semimonthly"
+                        ? "Add POS for " + formatPriceForInterval(100, "semimonthly") + " every 2 weeks"
+                        : "Add POS for $100/mo"}
               </Button>
             </div>
           ) : (

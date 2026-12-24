@@ -12,6 +12,7 @@ import {
   FUTA_WAGE_BASE,
 } from "./tax";
 import { HttpError } from "./validate";
+import { estimateTexasSuta, normalizeSutaRate, type SutaEmployeeInput } from "./suta";
 
 function num(value: string | number | null | undefined): number {
   if (value == null || value === "") return 0;
@@ -33,6 +34,9 @@ export type FederalDepositSummary = {
   totalForm941Deposit: number;
   futaAccrual: number;
   stateWithholding: number;
+  sutaRatePercent: number;
+  sutaTaxableWages: number;
+  sutaEstimate: number;
 };
 
 type RunRow = { id: number; period_start: string; period_end: string; status: string };
@@ -49,6 +53,7 @@ type StubRow = {
   state_withholding: string | number;
   social_security: string | number;
   medicare: string | number;
+  additional_medicare?: string | number | null;
 };
 
 export async function federalDepositSummary(companyId: number, runId: number): Promise<FederalDepositSummary> {
@@ -64,7 +69,7 @@ export async function federalDepositSummary(companyId: number, runId: number): P
 
   const stubs = await sql<StubRow>(
     `select s.employee_id, e.worker_type, e.prior_ytd_year, e.prior_ytd_gross, e.prior_ytd_ss_wages, e.prior_ytd_futa_wages,
-            s.gross_pay, s.retirement_employee, s.federal_withholding, s.state_withholding, s.social_security, s.medicare
+            s.gross_pay, s.retirement_employee, s.federal_withholding, s.state_withholding, s.social_security, s.medicare, s.additional_medicare
      from pay_stubs s
      join employees e on e.id = s.employee_id
      where s.pay_run_id = $1 and e.company_id = $2`,
@@ -95,6 +100,7 @@ export async function federalDepositSummary(companyId: number, runId: number): P
   let stateWithholding = 0;
   let futaAccrual = 0;
   let employeeCount = 0;
+  const sutaInputs: SutaEmployeeInput[] = [];
 
   for (const stub of stubs) {
     const isContractor = stub.worker_type === "1099";
@@ -112,11 +118,23 @@ export async function federalDepositSummary(companyId: number, runId: number): P
     const beforeMed = (hasPrior ? Math.max(0, num(stub.prior_ytd_gross)) : 0) + (priorTaxable.get(stub.employee_id) ?? 0);
     const afterMed = beforeMed + taxable;
     const addlSlice = Math.max(0, afterMed - Math.max(beforeMed, ADDITIONAL_MEDICARE_THRESHOLD));
-    additionalMedicare += addlSlice * ADDITIONAL_MEDICARE_RATE;
+    // Runs saved after Additional Medicare withholding was added store the exact amount withheld
+    // on the stub, so the deposit worksheet matches the paychecks. Older runs recompute it.
+    if (stub.additional_medicare != null && stub.additional_medicare !== "") {
+      additionalMedicare += Math.max(0, num(stub.additional_medicare));
+    } else {
+      additionalMedicare += addlSlice * ADDITIONAL_MEDICARE_RATE;
+    }
 
     const futaBefore = (hasPrior ? Math.max(0, num(stub.prior_ytd_futa_wages)) : 0) + (priorGross.get(stub.employee_id) ?? 0);
     const futaTaxable = Math.max(0, Math.min(gross, FUTA_WAGE_BASE - futaBefore));
     futaAccrual += futaTaxable * FUTA_NET_RATE;
+    sutaInputs.push({
+      employeeId: stub.employee_id,
+      workerType: stub.worker_type,
+      grossPay: gross,
+      ytdGrossBefore: (hasPrior ? Math.max(0, num(stub.prior_ytd_gross)) : 0) + (priorGross.get(stub.employee_id) ?? 0),
+    });
   }
 
   federalIncomeTax = roundMoney(federalIncomeTax);
@@ -125,6 +143,12 @@ export async function federalDepositSummary(companyId: number, runId: number): P
   additionalMedicare = roundMoney(additionalMedicare);
   stateWithholding = roundMoney(stateWithholding);
   futaAccrual = roundMoney(futaAccrual);
+  const rateRows = await sql<{ suta_rate: string | number | null }>(
+    "select suta_rate from companies where id = $1",
+    [companyId],
+  ).catch(() => []);
+  const suta = estimateTexasSuta(sutaInputs, normalizeSutaRate(rateRows[0]?.suta_rate ?? 2.7));
+
   // Employer matches the employee's 6.2% Social Security and 1.45% Medicare (not Additional Medicare).
   const employerSocialSecurity = employeeSocialSecurity;
   const employerMedicare = employeeMedicare;
@@ -152,5 +176,8 @@ export async function federalDepositSummary(companyId: number, runId: number): P
     totalForm941Deposit,
     futaAccrual,
     stateWithholding,
+    sutaRatePercent: suta.ratePercent,
+    sutaTaxableWages: suta.taxableWages,
+    sutaEstimate: suta.estimatedTax,
   };
 }

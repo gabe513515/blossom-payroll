@@ -13,6 +13,7 @@ import {
   type CompanyDeduction,
 } from "./payroll";
 import { readAutoPayrollStatus } from "./auto-payroll";
+import { estimateTexasSuta, normalizeSutaRate } from "./suta";
 import { getCompanyProfile, listEmployees, listTimesheets } from "./queries";
 import { getTimekeepingConfig } from "./timekeeping";
 import type { PayFrequency, PayStub } from "./types";
@@ -53,6 +54,7 @@ type StubRow = {
   state_withholding?: string | number;
   social_security?: string | number;
   medicare?: string | number;
+  additional_medicare?: string | number | null;
   other_deductions?: string | number;
 };
 
@@ -104,7 +106,7 @@ export async function listPaidDates(companyId: number): Promise<Set<string>> {
 export async function previewPayroll(companyId: number, start: string, end: string, frequency: PayFrequency) {
   assertPayWindow(start, end, frequency);
   const year = end.slice(0, 4);
-  const [employees, timesheets, weekTimesheets, alreadyPaid, company, ytdRows, timekeeping, deductions] = await Promise.all([
+  const [employees, timesheets, weekTimesheets, alreadyPaid, company, ytdRows, priorYearRows, timekeeping, deductions] = await Promise.all([
     listEmployees(companyId),
     listTimesheets(companyId, start, end),
     listTimesheets(companyId, startOfWeek(start), end),
@@ -120,6 +122,18 @@ export async function previewPayroll(companyId: number, start: string, end: stri
        group by s.employee_id`,
       [companyId, `${year}-01-01`, `${Number(year) + 1}-01-01`],
     ),
+    sql<{ employee_id: number; medicare_wages: string | number; gross: string | number }>(
+      `select s.employee_id,
+              coalesce(sum(s.gross_pay - s.retirement_employee), 0) as medicare_wages,
+              coalesce(sum(s.gross_pay), 0) as gross
+       from pay_stubs s
+       join pay_runs r on r.id = s.pay_run_id
+       where r.company_id = $1
+         and r.period_end >= $2
+         and r.period_end < $3
+       group by s.employee_id`,
+      [companyId, `${year}-01-01`, start],
+    ),
     getTimekeepingConfig(companyId),
     companyDeductions(companyId),
   ]);
@@ -133,6 +147,20 @@ export async function previewPayroll(companyId: number, start: string, end: stri
   for (const row of ytdRows) {
     ytdSocialSecurityWages.set(row.employee_id, (ytdSocialSecurityWages.get(row.employee_id) ?? 0) + num(row.wages));
   }
+  // Year-to-date wages before this pay period, matching the federal deposit worksheet:
+  // prior-provider gross wages (when recorded for this year) plus earlier Blossom runs.
+  const ytdMedicareWages = new Map<number, number>();
+  const ytdGrossWages = new Map<number, number>();
+  for (const employee of employees) {
+    if (employee.priorYtdYear === yearNum && (employee.priorYtdGross ?? 0) > 0) {
+      ytdMedicareWages.set(employee.id, employee.priorYtdGross ?? 0);
+      ytdGrossWages.set(employee.id, employee.priorYtdGross ?? 0);
+    }
+  }
+  for (const row of priorYearRows) {
+    ytdMedicareWages.set(row.employee_id, (ytdMedicareWages.get(row.employee_id) ?? 0) + Math.max(0, num(row.medicare_wages)));
+    ytdGrossWages.set(row.employee_id, (ytdGrossWages.get(row.employee_id) ?? 0) + Math.max(0, num(row.gross)));
+  }
   const included = employees.filter(
     (employee) =>
       employee.status !== "inactive" &&
@@ -145,6 +173,7 @@ export async function previewPayroll(companyId: number, start: string, end: stri
   const stubs = buildPayStubs(included, unpaidRows, weekTimesheets, alreadyPaid, end, {
     companyTaxState: company.tax_state,
     ytdSocialSecurityWages,
+    ytdMedicareWages,
     overtime: {
       weeklyHours: timekeeping.overtimeWeeklyHours,
       dailyHours: timekeeping.overtimeDailyHours,
@@ -210,6 +239,36 @@ async function payrollWarnings(
   return warnings;
 }
 
+async function sutaEstimateForPeriod(companyId: number, start: string, stubs: PayStub[]) {
+  const year = start.slice(0, 4);
+  const [companyRows, employees, priorRows] = await Promise.all([
+    sql<{ suta_rate: string | number | null }>("select suta_rate from companies where id = $1", [companyId]).catch(() => []),
+    listEmployees(companyId),
+    sql<{ employee_id: number; gross: string | number }>(
+      "select s.employee_id, coalesce(sum(s.gross_pay), 0) as gross from pay_stubs s join pay_runs r on r.id = s.pay_run_id where r.company_id = $1 and r.period_end >= $2 and r.period_end < $3 group by s.employee_id",
+      [companyId, year + "-01-01", start],
+    ),
+  ]);
+  const before = new Map<number, number>();
+  for (const employee of employees) {
+    if (employee.priorYtdYear === Number(year) && (employee.priorYtdGross ?? 0) > 0) {
+      before.set(employee.id, employee.priorYtdGross ?? 0);
+    }
+  }
+  for (const row of priorRows) {
+    before.set(row.employee_id, (before.get(row.employee_id) ?? 0) + Math.max(0, num(row.gross)));
+  }
+  return estimateTexasSuta(
+    stubs.map((stub) => ({
+      employeeId: stub.employeeId,
+      workerType: stub.workerType,
+      grossPay: stub.grossPay,
+      ytdGrossBefore: before.get(stub.employeeId) ?? 0,
+    })),
+    normalizeSutaRate(companyRows[0]?.suta_rate ?? 2.7),
+  );
+}
+
 export async function loadPayroll(companyId: number, start: string, end: string, frequency?: PayFrequency) {
   const company = await getCompanyProfile(companyId);
   const schedule = asPayFrequency(company.pay_schedule);
@@ -240,7 +299,7 @@ export async function loadPayroll(companyId: number, start: string, end: string,
               d.name as department_name, s.regular_hours, s.overtime_hours, s.pay_rate,
               s.regular_pay, s.overtime_pay, s.tips, s.gross_pay, s.withholding, s.net_pay,
               e.withholding_rate, s.eligible_wages, s.retirement_rate, s.retirement_employee, s.retirement_employer,
-              s.federal_withholding, s.state_withholding, s.social_security, s.medicare, s.other_deductions
+              s.federal_withholding, s.state_withholding, s.social_security, s.medicare, s.additional_medicare, s.other_deductions
        from pay_stubs s
        join employees e on e.id = s.employee_id
        join departments d on d.id = e.department_id
@@ -267,6 +326,7 @@ export async function loadPayroll(companyId: number, start: string, end: string,
       stateWithholding: num(row.state_withholding ?? 0),
       socialSecurity: num(row.social_security ?? 0),
       medicare: num(row.medicare ?? 0),
+      additionalMedicare: num(row.additional_medicare ?? 0),
       eligibleWages: num(row.eligible_wages),
       retirementRate: num(row.retirement_rate),
       retirementEmployee: num(row.retirement_employee),
@@ -284,6 +344,7 @@ export async function loadPayroll(companyId: number, start: string, end: string,
   }
 
   const employerTaxes = employerTaxTotals(stubs);
+  const suta = await sutaEstimateForPeriod(companyId, start, stubs);
   const warnings = await payrollWarnings(companyId, stubs, periodTimesheets, company.tax_state ?? "");
 
   return {
@@ -322,6 +383,7 @@ export async function loadPayroll(companyId: number, start: string, end: string,
       netTotal: roundMoney(stubs.reduce((sum, stub) => sum + stub.netPay, 0)),
       cashNeeded: payrollCashNeeded(stubs),
     },
+    suta,
     autoPayroll: await readAutoPayrollStatus(companyId),
     history: runs.map((item) => ({
       id: item.id,

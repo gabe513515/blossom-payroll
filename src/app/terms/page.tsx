@@ -27,15 +27,16 @@ export default function TermsPage() {
 
           <h2 className="font-display text-2xl text-pine-deep">Founder ownership and employer license</h2>
           <p>
-            <strong>Gabriel Eduardo Rafael Espinoza</strong> is the sole founder and owner of Blossom Payroll. The website,
-            software, branding, design, and all intellectual property belong exclusively to him. Employers and their
+            <strong>Gabriel Eduardo Rafael Espinoza</strong> and <strong>Timothy Galloway</strong> are the co-founders and
+            co-owners of Blossom Payroll. The website, software, branding, design, and all intellectual property belong to
+            them. Employers and their
             authorized users receive only a limited, revocable, non-exclusive subscription license to use Blossom Payroll
             while the company is paid and in good standing. That license ends when the subscription ends, when the account
             is past due, or when access is revoked for a violation of these terms. You may not copy, resell, reverse
             engineer, or rebrand the service.
           </p>
           <p>
-            Blossom Payroll is the business name used by its owner. These terms do not represent that Blossom Payroll is a
+            Blossom Payroll is the business name used by its co-owners. These terms do not represent that Blossom Payroll is a
             registered limited liability company, corporation, bank, or licensed money transmitter.
           </p>
 

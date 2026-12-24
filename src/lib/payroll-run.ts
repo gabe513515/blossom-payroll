@@ -25,7 +25,7 @@ export async function runPayrollForCompany(input: {
   const schedule = asPayFrequency(company.pay_schedule);
   const frequency = input.frequency ?? schedule;
   if (frequency !== schedule) {
-    throw new HttpError(400, "Payroll uses this company's weekly or biweekly schedule.");
+    throw new HttpError(400, "Payroll uses this company's weekly, biweekly, semimonthly, or monthly schedule.");
   }
   if (!isIsoDate(input.start) || input.end < input.start) throw new HttpError(400, "Pay period dates are invalid.");
   assertPayWindow(input.start, input.end, frequency);
@@ -57,7 +57,7 @@ export async function runPayrollForCompany(input: {
   const runId = inserted[0].id;
   const values: unknown[] = [];
   const placeholders = stubs.map((stub, index) => {
-    const offset = index * 20;
+    const offset = index * 21;
     values.push(
       runId,
       stub.employeeId,
@@ -79,12 +79,13 @@ export async function runPayrollForCompany(input: {
       stub.socialSecurity ?? 0,
       stub.medicare ?? 0,
       stub.otherDeductions ?? 0,
+      stub.additionalMedicare ?? 0,
     );
-    return `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9}, $${offset + 10}, $${offset + 11}, $${offset + 12}, $${offset + 13}, $${offset + 14}, $${offset + 15}, $${offset + 16}, $${offset + 17}, $${offset + 18}, $${offset + 19}, $${offset + 20})`;
+    return `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9}, $${offset + 10}, $${offset + 11}, $${offset + 12}, $${offset + 13}, $${offset + 14}, $${offset + 15}, $${offset + 16}, $${offset + 17}, $${offset + 18}, $${offset + 19}, $${offset + 20}, $${offset + 21})`;
   });
   await sql(
     `insert into pay_stubs
-      (pay_run_id, employee_id, regular_hours, overtime_hours, pay_rate, regular_pay, overtime_pay, tips, gross_pay, withholding, net_pay, eligible_wages, retirement_rate, retirement_employee, retirement_employer, federal_withholding, state_withholding, social_security, medicare, other_deductions)
+      (pay_run_id, employee_id, regular_hours, overtime_hours, pay_rate, regular_pay, overtime_pay, tips, gross_pay, withholding, net_pay, eligible_wages, retirement_rate, retirement_employee, retirement_employer, federal_withholding, state_withholding, social_security, medicare, other_deductions, additional_medicare)
      values ${placeholders.join(", ")}`,
     values,
   );

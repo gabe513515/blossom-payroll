@@ -7,6 +7,7 @@ import { formatDayLabel, formatRange, formatTime } from "@/lib/dates";
 import { payFrequencyLabel, asPayFrequency } from "@/lib/pay-schedule";
 import type { Employee } from "@/lib/types";
 import { ErrorBanner, PageHeader } from "@/components/ui";
+import { ContractorW9Form } from "@/components/ContractorW9Form";
 
 type MyPay = {
   companyName?: string;
@@ -142,6 +143,8 @@ export default function MyPayPage() {
                 value={`${data.ptoBalance} hours remaining`}
               />
             </dl>
+
+            {isContractor ? <ContractorW9Form /> : null}
 
             {data.nextShift ? (
               <p className="mt-4 rounded-2xl bg-paper px-4 py-3 text-sm text-pine-deep">
