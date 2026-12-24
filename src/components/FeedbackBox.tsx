@@ -273,7 +273,10 @@ export function FeedbackBox() {
     ? "bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-5"
     : hasSalesBar
       ? "bottom-[calc(5rem+env(safe-area-inset-bottom))]"
-      : "bottom-[calc(1rem+env(safe-area-inset-bottom))]";
+      : // On phones (<640px) the default spot is lifted just above the homepage hero's
+        // "Try live demo" button so it never covers it; short phones keep the 1rem offset.
+        // Desktop (sm:) keeps the original bottom-right offset.
+        "bottom-[calc(1rem+env(safe-area-inset-bottom))] max-sm:bottom-[max(1rem,calc(100dvh-44.75rem))] sm:bottom-[calc(1rem+env(safe-area-inset-bottom))]";
 
   return (
     <>
@@ -303,7 +306,7 @@ export function FeedbackBox() {
               : { touchAction: "none" }
           }
           className={
-            "feedback-launcher print-hidden fixed z-40 inline-flex min-h-12 select-none items-center gap-1.5 rounded-full bg-[#2563EB] py-0 pl-2.5 pr-4 text-sm font-semibold text-white shadow-lg ring-1 ring-white/40 transition-colors hover:bg-[#1D4ED8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] [-webkit-touch-callout:none] " +
+            "feedback-launcher print-hidden fixed z-40 inline-flex min-h-12 select-none items-center gap-1.5 rounded-full bg-[#2563EB] py-0 pl-2.5 pr-4 text-sm font-semibold max-sm:min-h-11 max-sm:gap-1 max-sm:pl-2 max-sm:pr-3 max-sm:text-xs text-white shadow-lg ring-1 ring-white/40 transition-colors hover:bg-[#1D4ED8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] [-webkit-touch-callout:none] " +
             (dragging ? "cursor-grabbing scale-[1.03] shadow-xl " : "cursor-grab ") +
             (position ? "" : "right-3 sm:right-5 " + launcherPosition)
           }
