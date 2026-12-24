@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { TemplatesLibrary } from "@/components/TemplatesLibrary";
 import { TemplatesPublicPage } from "@/components/TemplatesPublicPage";
-import { signedIn } from "@/lib/public-session";
+import { signedInForAppPage } from "@/lib/public-session";
 import { pageMetadata } from "@/lib/seo";
 import { OPS_BONUS_TITLE } from "@/lib/ops-templates";
 
@@ -15,6 +15,6 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function TemplatesPage() {
-  if (await signedIn()) return <TemplatesLibrary />;
+  if (await signedInForAppPage()) return <TemplatesLibrary />;
   return <TemplatesPublicPage />;
 }

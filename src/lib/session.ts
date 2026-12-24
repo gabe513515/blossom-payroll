@@ -103,6 +103,14 @@ function unseal<T>(token: string | undefined): T | null {
   return decode<T>(payload);
 }
 
+export function sealToken(value: unknown): string {
+  return seal(value);
+}
+
+export function unsealToken<T>(token: string | undefined): T | null {
+  return unseal<T>(token);
+}
+
 export function readCookie(request: Request, name: string): string | undefined {
   const header = request.headers.get("cookie");
   if (!header) return undefined;

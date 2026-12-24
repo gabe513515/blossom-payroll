@@ -58,9 +58,15 @@ export function SignInScreen({
     fetch("/api/me")
       .then(async (response) => {
         if (!response.ok) return;
-        const me = (await response.json().catch(() => ({}))) as { superAdmin?: boolean; signedOut?: boolean; email?: string };
+        const me = (await response.json().catch(() => ({}))) as {
+          superAdmin?: boolean;
+          adminViewMode?: "admin" | "manager" | "employee" | "public";
+          signedOut?: boolean;
+          email?: string;
+        };
         if (me.signedOut || !me.email) return;
-        window.location.replace(me.superAdmin ? "/admin" : "/");
+        if (me.superAdmin && me.adminViewMode === "public") return;
+        window.location.replace(me.superAdmin && (!me.adminViewMode || me.adminViewMode === "admin") ? "/admin" : "/");
       })
       .catch(() => undefined);
   }, [redirectIfSignedIn]);

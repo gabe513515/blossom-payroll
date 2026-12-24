@@ -1,7 +1,9 @@
 import { getIdentity } from "../../cursor/identity";
 import { passwordAccountForSub } from "./accounts";
 import { sql } from "./db";
+import { readAdminViewCookie, resolveAdminViewCompany, resolveAdminViewEmployee } from "./admin-view";
 import { readSession } from "./session";
+import { isSuperAdminEmail } from "./super-admin-emails";
 import type { Employee } from "./types";
 import { HttpError } from "./validate";
 
@@ -284,6 +286,53 @@ export async function requireViewer(request: Request): Promise<Viewer | Response
   const matchedEmail = recordEmail(identity);
   if (matchedEmail) await acceptInvite(matchedEmail, identity.sub);
 
+  if (isSuperAdminEmail(identity.email, identity.emailVerified)) {
+    const view = readAdminViewCookie(request);
+    if (view && view.sub === identity.sub) {
+      if (view.mode === "manager") {
+        const company = await resolveAdminViewCompany(identity.sub, email, view.companyId, false);
+        const linked = company && matchedEmail
+          ? (
+              await sql<{ id: number }>(
+                "select id from employees where company_id = $1 and lower(email) = $2 order by id desc limit 1",
+                [company.id, matchedEmail],
+              )
+            )[0]
+          : undefined;
+        return {
+          sub: identity.sub,
+          role: "admin",
+          level: "manager",
+          firm: false,
+          employeeId: linked ? Number(linked.id) : null,
+          companyId: company?.id ?? null,
+          companyName: company?.name ?? "",
+          name: identity.name || email || "Admin",
+          email,
+          linked: Boolean(linked),
+          emailVerified: true,
+        };
+      }
+      if (view.mode === "employee") {
+        const company = await resolveAdminViewCompany(identity.sub, email, view.companyId, true);
+        const emp = company ? await resolveAdminViewEmployee(company.id, email, view.employeeId) : null;
+        return {
+          sub: identity.sub,
+          role: "employee",
+          level: "staff",
+          firm: false,
+          employeeId: emp?.id ?? null,
+          companyId: company?.id ?? null,
+          companyName: company?.name ?? "",
+          name: emp ? `${emp.firstName} ${emp.lastName}`.trim() : identity.name || email || "Employee",
+          email,
+          linked: Boolean(emp),
+          emailVerified: true,
+        };
+      }
+    }
+  }
+
   const firm = await isFirmMember(identity);
   if (firm) {
     const company = await firmCompany(identity);
@@ -412,6 +461,7 @@ export async function requireCompanyAllowUnpaid(request: Request): Promise<Compa
 export async function requireCompany(request: Request): Promise<CompanyViewer | Response> {
   const viewer = await requireCompanyAllowUnpaid(request);
   if (viewer instanceof Response) return viewer;
+  if (isSuperAdminEmail(viewer.email, viewer.emailVerified)) return viewer;
   const { billingRequiredMessage, companyHasPaidAccess } = await import("./billing");
   if (!(await companyHasPaidAccess(viewer.companyId))) {
     return Response.json(
