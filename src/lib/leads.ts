@@ -158,3 +158,75 @@ export async function deliverLeadEmail(
     failed: results.filter((r) => !r.ok).map((r) => r.to),
   };
 }
+
+export function buildLeadConfirmationEmail(input: LeadInput) {
+  const firstName = input.name.trim().split(/\s+/)[0] || "there";
+  const business = input.businessName.trim();
+  const base = "https://blossompayroll.com";
+  const subject = business
+    ? `Thanks for reaching out about ${business} — Blossom Payroll`
+    : "Thanks for reaching out to Blossom Payroll";
+  const intro = business
+    ? `Thanks for requesting a walkthrough for ${business}. We got your note and will follow up personally soon.`
+    : "Thanks for requesting a walkthrough of Blossom Payroll. We got your note and will follow up personally soon.";
+  const phoneLine = "Want to talk right away or ask about earning your first month free? Call me directly at 432-994-5563.";
+  const quickStart = [
+    `- Start your workspace anytime: ${base}/signup`,
+    `- Estimate flat monthly or annual pricing: ${base}/calculator`,
+    `- See how staff sign in without creating a company: ${base}/employee`,
+  ];
+
+  const text = [
+    `Hi ${firstName},`,
+    "",
+    intro,
+    "",
+    phoneLine,
+    "",
+    "In the meantime, here are a few helpful links:",
+    ...quickStart,
+    "",
+    "Flat pricing starts at $49/mo for up to 15 employees (or save 2 months with annual billing) with NACHA .ach bank files, printable checks, EFTPS deposit summaries, time clock, and Employee Portal included.",
+    "",
+    "Talk soon,",
+    "Gabriel Espinoza",
+    "Blossom Payroll · Midland, TX",
+    "432-994-5563",
+  ].join("\n");
+
+  const p = 'style="margin:0 0 16px;font-size:16px;line-height:1.7;"';
+  const bodyHtml = [
+    `<p ${p}>Hi ${escapeHtml(firstName)},</p>`,
+    `<p ${p}>${escapeHtml(intro)}</p>`,
+    `<p ${p}><strong>${escapeHtml(phoneLine)}</strong></p>`,
+    `<p style="margin:0 0 8px;font-size:15px;font-weight:700;color:#0d3f8f;">Quick-start links while we connect:</p>`,
+    `<ul style="margin:0 0 16px;padding-left:20px;font-size:15px;line-height:1.7;">
+      <li><a href="${base}/signup" style="color:#1a6fe0;">Create your company workspace</a></li>
+      <li><a href="${base}/calculator" style="color:#1a6fe0;">Run the flat-rate payroll calculator</a></li>
+      <li><a href="${base}/employee" style="color:#1a6fe0;">Preview the Employee Portal</a></li>
+    </ul>`,
+    `<p ${p}>Flat pricing starts at $49/mo for up to 15 employees (or save 2 months with annual billing) with NACHA .ach bank files, printable checks, EFTPS deposit summaries, time clock, and Employee Portal included.</p>`,
+    `<p style="margin:20px 0 0;font-size:16px;line-height:1.7;">Talk soon,<br />Gabriel Espinoza<br />Blossom Payroll · Midland, TX<br />432-994-5563</p>`,
+  ].join("");
+
+  return {
+    subject,
+    text,
+    html: brandedEmailHtml({ title: "We got your note",
+      bodyHtml,
+    }),
+  };
+}
+
+export async function deliverLeadConfirmationEmail(
+  input: LeadInput,
+  send: typeof sendMail = sendMail,
+): Promise<{ sent: boolean }> {
+  try {
+    const email = buildLeadConfirmationEmail(input);
+    const result = await send({ to: input.email, subject: email.subject, text: email.text, html: email.html });
+    return { sent: result.status === "sent" };
+  } catch {
+    return { sent: false };
+  }
+}

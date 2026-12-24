@@ -36,17 +36,55 @@ function scrollIntoCenter(target: HTMLElement | null | undefined) {
   target?.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
-export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin" | "signup" }) {
+export function SignInScreen({
+  initialMode = "signin",
+  initialPortal = "employer",
+  redirectIfSignedIn = false,
+}: {
+  initialMode?: "signin" | "signup";
+  initialPortal?: "employer" | "employee";
+  redirectIfSignedIn?: boolean;
+}) {
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [mode, setMode] = useState<"signin" | "signup">(initialMode);
-  const [employeePortal, setEmployeePortal] = useState(false);
+  const [employeePortal, setEmployeePortal] = useState(initialPortal === "employee");
+
+  useEffect(() => {
+    if (!redirectIfSignedIn) return;
+    fetch("/api/me")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const me = (await response.json().catch(() => ({}))) as { superAdmin?: boolean; signedOut?: boolean; email?: string };
+        if (me.signedOut || !me.email) return;
+        window.location.replace(me.superAdmin ? "/admin" : "/");
+      })
+      .catch(() => undefined);
+  }, [redirectIfSignedIn]);
+
   useEffect(() => {
     try {
-      setEmployeePortal(new URLSearchParams(window.location.search).get("portal") === "employee");
+      const fromUrl = new URLSearchParams(window.location.search).get("portal");
+      if (fromUrl === "employee") setEmployeePortal(true);
+      else if (fromUrl === "employer") setEmployeePortal(false);
     } catch {
       /* ignore */
     }
   }, []);
+
+  function selectPortal(next: "employer" | "employee") {
+    const nextIsEmployee = next === "employee";
+    setEmployeePortal(nextIsEmployee);
+    setError("");
+    setFieldErrors({});
+    try {
+      const url = new URL(window.location.href);
+      if (nextIsEmployee) url.searchParams.set("portal", "employee");
+      else url.searchParams.delete("portal");
+      window.history.replaceState({}, "", url.toString());
+    } catch {
+      /* ignore */
+    }
+  }
   const [companyName, setCompanyName] = useState("");
   const [industry, setIndustry] = useState<IndustryId | "">("");
   const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
@@ -244,20 +282,75 @@ export function SignInScreen({ initialMode = "signin" }: { initialMode?: "signin
             className="h-20 w-20 rounded-[1.25rem] object-cover"
             priority
           />
-          <Link href="/" className="mt-5 inline-block text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll</Link>
-          <h1 className="mt-2 font-display text-4xl text-pine-deep">{awaitingVerification ? "Confirm your email" : employeePortal ? (signup ? "Create your employee login" : "Employee Portal sign in") : signup ? "Add your company" : "Sign in"}</h1>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+            <Link href="/" className="inline-block text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll</Link>
+            {!awaitingVerification ? (
+              <span
+                className={
+                  employeePortal
+                    ? "rounded-full bg-[#ffe3ee] px-3 py-1 text-xs font-semibold text-copper"
+                    : "rounded-full bg-[#e7f1ff] px-3 py-1 text-xs font-semibold text-pine-deep"
+                }
+              >
+                {employeePortal ? "Employee Portal" : "Employer Portal"}
+              </span>
+            ) : null}
+          </div>
+          {!awaitingVerification ? (
+            <div
+              role="group"
+              aria-label="Choose your account type"
+              className="mt-4 grid grid-cols-2 gap-1.5 rounded-full border border-line bg-paper p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={!employeePortal}
+                onClick={() => selectPortal("employer")}
+                className={
+                  !employeePortal
+                    ? "min-h-11 rounded-full bg-pine px-3 py-2 text-sm font-semibold text-white shadow-sm transition"
+                    : "min-h-11 rounded-full px-3 py-2 text-sm font-medium text-pine-deep hover:bg-white/70 transition"
+                }
+              >
+                I&apos;m an Employer
+              </button>
+              <button
+                type="button"
+                aria-pressed={employeePortal}
+                onClick={() => selectPortal("employee")}
+                className={
+                  employeePortal
+                    ? "min-h-11 rounded-full bg-copper px-3 py-2 text-sm font-semibold text-white shadow-sm transition"
+                    : "min-h-11 rounded-full px-3 py-2 text-sm font-medium text-pine-deep hover:bg-white/70 transition"
+                }
+              >
+                I&apos;m an Employee
+              </button>
+            </div>
+          ) : null}
+          <h1 className="mt-4 font-display text-4xl text-pine-deep">
+            {awaitingVerification
+              ? "Confirm your email"
+              : employeePortal
+              ? signup
+                ? "Create your Employee Portal login"
+                : "Employee Portal sign in"
+              : signup
+              ? "Employer Portal — Add your company"
+              : "Employer Portal sign in"}
+          </h1>
           <p className="mt-3 text-sm leading-6 text-muted">
             {awaitingVerification
               ? "Enter the 6-digit code from your email, or open the Confirm my email link in that message."
               : employeePortal
               ? signup
-                ? "Employees never create a company. Use the email address your employer has on file for you, leave the company name blank, and choose a password."
-                : "Sign in with the email your employer has on file to open your Employee Portal: pay stubs, year-end totals, hours, schedule, and PTO."
+                ? "Create your Employee Portal login — no company setup needed. Use the email address your employer has on file for you to view your schedule, timesheets, pay stubs, W-2 summary, and job info."
+                : "Sign in to your Employee Portal — no company setup needed. Access your schedule, time clock, timesheets, pay stubs, W-2 summary, and job info."
               : signup
-              ? "Enter your company name, choose the industry and weekly or biweekly payroll, and create your login. Your company gets its own private workspace and starter roles for that type of business."
-              : "Sign in with email and password to open your company's workspace or your Employee Portal."}
+              ? "Set up your company workspace on the Employer Portal: add your company name, industry, and pay schedule to run payroll and invite staff."
+              : "Sign in to your Employer Portal to run payroll, manage schedules, approve timesheets, and invite employees."}
           </p>
-          {signup && plan && !awaitingVerification ? (
+          {signup && !employeePortal && plan && !awaitingVerification ? (
             <p className="mt-4 rounded-2xl bg-[#ffe3ee] px-4 py-3 text-sm text-pine-deep">
               Selected plan: <strong>{plan.name}</strong> (${plan.monthlyPrice.toFixed(2)} / month, {planEmployeeLimitLabel(plan).toLowerCase()}). You can confirm it on the Billing page after setup.
             </p>

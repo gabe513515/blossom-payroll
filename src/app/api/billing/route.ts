@@ -13,6 +13,7 @@ import {
   POS_ADDON_PRICE_CENTS,
   readPosCompany,
 } from "@/lib/pos-billing";
+import { getCompanyProfile } from "@/lib/queries";
 import { jsonError } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ export async function GET(request: Request) {
     if (owner instanceof Response) return owner;
     const billing = await readCompanyBilling(owner.companyId);
     const pos = await readPosCompany(owner.companyId);
+    const company = await getCompanyProfile(owner.companyId);
     const ready = stripeCheckoutReady();
     const paidAccess =
       billing.billingExempt || billing.subscriptionStatus === "active" || billing.subscriptionStatus === "trialing";
@@ -34,6 +36,7 @@ export async function GET(request: Request) {
       setupNote: ready || paidAccess
         ? null
         : BILLING_UNAVAILABLE_MESSAGE,
+      companyIndustry: company.industry ?? "",
       employeeCount: await employeeCount(owner.companyId),
       customMonthlyPrice:
         billing.customMonthlyPriceCents == null ? null : Math.round(billing.customMonthlyPriceCents) / 100,

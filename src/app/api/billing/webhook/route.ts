@@ -20,6 +20,7 @@ import { companyIdForConnectAccount, saveConnectFlags } from "@/lib/pos-connect"
 import { completePendingCardSale, getPosSaleByCheckoutSession, getPosSaleByPaymentIntent } from "@/lib/pos";
 import { readPosCompany } from "@/lib/pos-billing";
 import { sendWelcomeEmailOnce } from "@/lib/welcome-email";
+import { sendFailedPaymentRecoveryEmail } from "@/lib/payment-recovery-mail";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -240,6 +241,20 @@ export async function POST(request: Request) {
           });
         }
       }
+    }
+
+    if (event.type === "invoice.payment_failed") {
+      const invoice = event.data.object as Stripe.Invoice;
+      const customerId = stripeId(invoice.customer);
+      const companyId = customerId ? await companyIdForCustomer(customerId) : null;
+      await sendFailedPaymentRecoveryEmail({
+        invoiceId: invoice.id,
+        to: invoice.customer_email ?? null,
+        companyId,
+        amountDueCents: invoice.amount_due ?? null,
+      }).catch((err) => {
+        console.error("Failed-payment recovery email error", err instanceof Error ? err.message.slice(0, 180) : "unknown");
+      });
     }
 
     if (event.type === "account.updated") {

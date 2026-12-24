@@ -1,6 +1,8 @@
 import { discardUnconfirmedPasswordAccounts } from "@/lib/accounts";
 import { requireCompany, viewerJson } from "@/lib/access";
 import { sql } from "@/lib/db";
+import { buildTeamInviteEmail } from "@/lib/invite-mail";
+import { sendMail } from "@/lib/mail";
 import { asRecord, emailAddress, HttpError, jsonError } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +47,12 @@ export async function POST(request: Request) {
       [viewer.companyId, email, role, viewer.sub],
     );
     await discardUnconfirmedPasswordAccounts(email);
+    try {
+      const inviteMail = buildTeamInviteEmail({ companyName: viewer.companyName, role });
+      await sendMail({ to: email, subject: inviteMail.subject, text: inviteMail.text, html: inviteMail.html });
+    } catch {
+      // Non-blocking: invite is already saved.
+    }
     return viewerJson({ ok: true }, 201);
   } catch (error) {
     return jsonError(error);

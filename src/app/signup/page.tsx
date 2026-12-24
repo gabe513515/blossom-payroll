@@ -1,18 +1,12 @@
-"use client";
-
-import { useEffect } from "react";
 import { SignInScreen } from "@/components/SignInScreen";
 
-export default function SignUpPage() {
-  useEffect(() => {
-    fetch("/api/me")
-      .then(async (response) => {
-        if (!response.ok) return;
-        const me = (await response.json().catch(() => ({}))) as { superAdmin?: boolean; signedOut?: boolean; email?: string };
-        if (me.signedOut || !me.email) return;
-        window.location.replace(me.superAdmin ? "/admin" : "/");
-      })
-      .catch(() => undefined);
-  }, []);
-  return <SignInScreen initialMode="signup" />;
+type PageProps = {
+  searchParams?: Promise<{ portal?: string | string[] }>;
+};
+
+export default async function SignUpPage({ searchParams }: PageProps) {
+  const params = searchParams ? await searchParams : {};
+  const rawPortal = Array.isArray(params.portal) ? params.portal[0] : params.portal;
+  const initialPortal = rawPortal === "employee" ? "employee" : "employer";
+  return <SignInScreen initialMode="signup" initialPortal={initialPortal} redirectIfSignedIn />;
 }

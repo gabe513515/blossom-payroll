@@ -1,5 +1,5 @@
 import { isHoneypotTripped } from "@/lib/feedback";
-import { deliverLeadEmail, markLeadEmail, parseLeadInput, saveLead } from "@/lib/leads";
+import { deliverLeadConfirmationEmail, deliverLeadEmail, markLeadEmail, parseLeadInput, saveLead } from "@/lib/leads";
 import { clientKey, rateLimit } from "@/lib/rate-limit";
 import { asRecord, HttpError, jsonError } from "@/lib/validate";
 
@@ -29,6 +29,8 @@ export async function POST(request: Request) {
     const submittedAt = new Date();
     const id = await saveLead(input, request.headers.get("user-agent") ?? "");
     const delivery = await deliverLeadEmail(input, submittedAt);
+    // Non-blocking confirmation & quick-start email to the prospect.
+    await deliverLeadConfirmationEmail(input).catch(() => undefined);
 
     const status = delivery.failed.length === 0 ? "sent" : delivery.sent.length > 0 ? "partial" : "failed";
     await markLeadEmail(id, status, "sent: " + delivery.sent.join(", ") + "; failed: " + delivery.failed.join(", "));
