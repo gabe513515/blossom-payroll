@@ -566,7 +566,7 @@ function DirectoryDesk() {
                 Terminated{employee.terminatedAt ? ` on ${employee.terminatedAt}` : ""}
                 {employee.terminationType ? ` (${employee.terminationType})` : ""}
                 {employee.includeInFinalPay ? " · Pending final pay run" : " · Excluded from regular payroll"}
-                {employee.terminationReason ? ` — ${employee.terminationReason}` : ""}
+                {employee.terminationReason ? ` - ${employee.terminationReason}` : ""}
               </p>
             ) : null}
           </article>

@@ -68,7 +68,7 @@ export function buildMultiStepFailedPaymentEmail(input: {
     "",
     help,
     "",
-    "— Blossom Payroll",
+    "- Blossom Payroll",
   ].join("\n");
 
   const bodyHtml = [
@@ -99,7 +99,7 @@ export function buildAbandonedSignupEmail(input: {
     : `Still ready when you are: complete your Blossom Payroll setup for ${company}`;
   const lead = isFirst
     ? `You started setting up ${company} on Blossom Payroll, and your workspace is ready as soon as you finish checkout.`
-    : `Just checking in — your Blossom Payroll workspace for ${company} is saved and waiting for you to activate your flat-rate plan.`;
+    : `Just checking in: your Blossom Payroll workspace for ${company} is saved and waiting for you to activate your flat-rate plan.`;
   const pitch =
     "Flat monthly pricing starts at $49/month with no per-employee fees, including time clock, schedules, NACHA bank export, printable checks, and the Employee Portal.";
   const help = `Have a question before activating? Call us directly at ${RECOVERY_PHONE} and we will walk through it with you.`;
@@ -115,7 +115,7 @@ export function buildAbandonedSignupEmail(input: {
     "",
     help,
     "",
-    "— Blossom Payroll",
+    "- Blossom Payroll",
   ].join("\n");
 
   const bodyHtml = [
@@ -156,7 +156,7 @@ export function buildWinBackEmail(input: {
     "",
     help,
     "",
-    "— Blossom Payroll",
+    "- Blossom Payroll",
   ].join("\n");
 
   const bodyHtml = [

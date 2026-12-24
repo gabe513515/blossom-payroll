@@ -468,7 +468,7 @@ export async function form941Csv(companyId: number, year: number, quarter: 1 | 2
     ["Line 6 / 10", "Total Form 941 tax liability", w.totalTaxLiability.toFixed(2)],
   ];
   return [
-    `Form 941 Quarterly Tax Summary Worksheet — ${w.year} Q${w.quarter} (${w.periodStart} to ${w.periodEnd}). ${w.disclaimer}`,
+    `Form 941 Quarterly Tax Summary Worksheet - ${w.year} Q${w.quarter} (${w.periodStart} to ${w.periodEnd}). ${w.disclaimer}`,
     ["Line", "Description", "Amount"].join(","),
     ...rows.map((r) => r.map(csvCell).join(",")),
   ].join("\n");
@@ -573,7 +573,7 @@ export async function form940Csv(companyId: number, year: number): Promise<strin
     "Net FUTA Tax (0.6%)",
   ];
   return [
-    `Form 940 Annual FUTA Tax Summary Worksheet — ${w.year}. ${w.disclaimer}`,
+    `Form 940 Annual FUTA Tax Summary Worksheet - ${w.year}. ${w.disclaimer}`,
     ["Line", "Description", "Amount"].join(","),
     ...summaryRows.map((r) => r.map(csvCell).join(",")),
     "",

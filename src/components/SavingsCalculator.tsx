@@ -23,7 +23,7 @@ const INCLUDED = [
   "Geofenced time clock with meals and breaks",
   "Scheduling, shift swaps, and shift drops",
   "Payroll estimates, printable pay stubs, and year-end totals",
-  "Dedicated Employee Portal — no company setup required for staff",
+  "Dedicated Employee Portal (no company setup required for staff)",
   "Offer letters, handbooks, and the Operations Templates Library",
 ];
 
@@ -108,7 +108,7 @@ export function SavingsCalculator() {
           <summary className="cursor-pointer font-medium text-pine-deep">Adjust the illustrative comparison</summary>
           <p className="mt-2 leading-6 text-muted">
             Common base-plus-per-employee payroll fee models charge a monthly base fee (default $45) plus a per-employee
-            fee (default $8/employee/mo). These are illustrative estimates — not a quote from any specific provider. Put
+            fee (default $8/employee/mo). These are illustrative estimates, not a quote from any specific provider. Put
             in numbers from your own bill to compare.
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">

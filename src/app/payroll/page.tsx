@@ -284,7 +284,7 @@ function PayrollRegister() {
         const w = res.worksheet;
         setWorksheetPreview({
           kind: "941",
-          title: `Form 941 Worksheet — ${w.year} Q${w.quarter}`,
+          title: `Form 941 Worksheet - ${w.year} Q${w.quarter}`,
           lines: [
             { label: "Line 1 · W-2 employees paid", value: String(w.employeeCount) },
             { label: "Line 2 · Wages, tips, other comp", value: money(w.wagesTipsOtherComp) },
@@ -312,7 +312,7 @@ function PayrollRegister() {
         const w = res.worksheet;
         setWorksheetPreview({
           kind: "940",
-          title: `Form 940 FUTA Worksheet — ${w.year}`,
+          title: `Form 940 FUTA Worksheet - ${w.year}`,
           lines: [
             { label: "W-2 employees with wages", value: String(w.employeeCount) },
             { label: "Line 3 · Total W-2 payments", value: money(w.totalPayments) },
@@ -336,7 +336,7 @@ function PayrollRegister() {
         }>(`/api/year-end/1099-nec?year=${taxYear}`);
         setWorksheetPreview({
           kind: "1099",
-          title: `1099-NEC Contractor Summary — ${res.year}`,
+          title: `1099-NEC Contractor Summary - ${res.year}`,
           lines:
             res.contractors.length === 0
               ? [{ label: "1099 contractors", value: "None recorded yet" }]

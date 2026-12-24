@@ -39,14 +39,14 @@ const PILLARS = [
 
 export function EverythingIncludedPillars() {
   return (
-    <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="mt-5 grid divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
       {PILLARS.map((pillar) => (
-        <article key={pillar.title} className="rounded-3xl border border-line bg-white p-5">
+        <article key={pillar.title} className="p-5">
           <h3 className="font-display text-xl text-pine-deep">{pillar.title}</h3>
           <ul className="mt-3 grid gap-2 text-sm leading-6 text-muted">
             {pillar.items.map((item) => (
               <li key={item} className="flex gap-2">
-                <span aria-hidden="true" className="mt-0.5 text-copper">✓</span>
+                <span aria-hidden="true" className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-copper" />
                 <span>{item}</span>
               </li>
             ))}

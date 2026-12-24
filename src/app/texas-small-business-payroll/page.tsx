@@ -27,7 +27,7 @@ const TEXAS_HIGHLIGHTS = [
     body: "Keep quarterly wage totals organized per employee so you or your CPA can reference Texas Workforce Commission (TWC) unemployment wage thresholds and file state reports on time.",
   },
   {
-    title: "Flat pricing — no per-employee surprises",
+    title: "Flat pricing with no per-employee surprises",
     body: "Starter is $49/mo (up to 15 employees), Growth is $99/mo (up to 50), and Scale is $199/mo (unlimited). Save 2 months with annual billing ($490, $990, or $1,990/yr).",
   },
   {

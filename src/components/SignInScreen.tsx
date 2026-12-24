@@ -340,7 +340,7 @@ export function SignInScreen({
                 ? "Create your Employee Portal login"
                 : "Employee Portal sign in"
               : signup
-              ? "Employer Portal — Add your company"
+              ? "Employer Portal: Add your company"
               : "Employer Portal sign in"}
           </h1>
           <p className="mt-3 text-sm leading-6 text-muted">
@@ -348,8 +348,8 @@ export function SignInScreen({
               ? "Enter the 6-digit code from your email, or open the Confirm my email link in that message."
               : employeePortal
               ? signup
-                ? "Create your Employee Portal login — no company setup needed. Use the email address your employer has on file for you to view your schedule, timesheets, pay stubs, W-2 summary, and job info."
-                : "Sign in to your Employee Portal — no company setup needed. Access your schedule, time clock, timesheets, pay stubs, W-2 summary, and job info."
+                ? "Create your Employee Portal login (no company setup needed). Use the email address your employer has on file for you to view your schedule, timesheets, pay stubs, W-2 summary, and job info."
+                : "Sign in to your Employee Portal (no company setup needed). Access your schedule, time clock, timesheets, pay stubs, W-2 summary, and job info."
               : signup
               ? "Set up your company workspace on the Employer Portal: add your company name, industry, and pay schedule to run payroll and invite staff."
               : "Sign in to your Employer Portal to run payroll, manage schedules, approve timesheets, and invite employees."}

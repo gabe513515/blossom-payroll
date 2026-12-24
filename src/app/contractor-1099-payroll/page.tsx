@@ -28,7 +28,7 @@ const CONTRACTOR_HIGHLIGHTS = [
   },
   {
     title: "Clear contractor pay history & portal access",
-    body: "Contractors can sign straight into the dedicated Employee & Contractor Portal — with zero company setup — to review their payment records, schedules, and year-end totals.",
+    body: "Contractors can sign straight into the dedicated Employee & Contractor Portal (with zero company setup) to review their payment records, schedules, and year-end totals.",
   },
   {
     title: "NACHA .ach files & printable checks",
@@ -95,7 +95,7 @@ export default function Contractor1099PayrollPage() {
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-7 text-muted">
             Stop juggling separate spreadsheets or paying extra per-contractor fees. Blossom Payroll keeps your W-2 crew
-            and 1099 contractors together starting at $49/mo — with year-end 1099-NEC summaries, pay history, NACHA .ach
+            and 1099 contractors together starting at $49/mo, with year-end 1099-NEC summaries, pay history, NACHA .ach
             exports, printable checks, and portal access included.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
@@ -148,7 +148,7 @@ export default function Contractor1099PayrollPage() {
         </section>
 
         <section className="mt-8 rounded-3xl border border-line bg-white p-5 text-xs leading-6 text-muted">
-          <p className="font-semibold text-pine-deep">Disclaimer — not legal or tax advice</p>
+          <p className="font-semibold text-pine-deep">Disclaimer: not legal or tax advice</p>
           <p className="mt-1">
             Blossom Payroll generates pay records, NACHA .ach files, printable checks, and 1099-NEC summary worksheets.
             Your business or CPA is responsible for worker classification decisions and filing Forms 1099-NEC with the

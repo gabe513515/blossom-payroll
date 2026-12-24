@@ -30,7 +30,7 @@ const FEATURES = [
   },
   {
     title: "Employee Portal for your whole crew",
-    body: "Servers, cooks, cashiers, and leads sign into the Employee Portal — without creating a company — to check schedules, clock in, and open pay stubs and W-2 summaries.",
+    body: "Servers, cooks, cashiers, and leads sign into the Employee Portal (without creating a company) to check schedules, clock in, and open pay stubs and W-2 summaries.",
   },
 ];
 

@@ -102,7 +102,7 @@ export default function SwitchPage() {
           <ul className="mt-5 grid gap-3 md:grid-cols-2">
             {CHECKLIST.map((item) => (
               <li key={item} className="flex gap-3 rounded-2xl border border-line bg-white p-4 text-sm leading-6 text-muted">
-                <span aria-hidden="true" className="mt-0.5 font-semibold text-pine">✓</span>
+                <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-copper" />
                 <span>{item}</span>
               </li>
             ))}

@@ -117,7 +117,7 @@ export function buildAccountingJournal(input: {
         accountCode: "6100",
         accountName: "Gross Wages Expense",
         department: dept,
-        memo: `${periodLabel} — ${dept} gross wages`,
+        memo: `${periodLabel} - ${dept} gross wages`,
         debit: fromCents(bucket.grossCents),
         credit: 0,
       });
@@ -129,7 +129,7 @@ export function buildAccountingJournal(input: {
         accountCode: "6120",
         accountName: "Employer Payroll Tax Expense (FICA/Medicare)",
         department: dept,
-        memo: `${periodLabel} — ${dept} employer FICA & Medicare`,
+        memo: `${periodLabel} - ${dept} employer FICA & Medicare`,
         debit: fromCents(bucket.employerFicaCents),
         credit: 0,
       });
@@ -143,7 +143,7 @@ export function buildAccountingJournal(input: {
       accountCode: "2110",
       accountName: "Federal Income Tax Payable",
       department: "All",
-      memo: `${periodLabel} — Federal income tax withheld`,
+      memo: `${periodLabel} - Federal income tax withheld`,
       debit: 0,
       credit: fromCents(fedTaxCents),
     });
@@ -156,7 +156,7 @@ export function buildAccountingJournal(input: {
       accountCode: "2120",
       accountName: "State Income Tax Payable",
       department: "All",
-      memo: `${periodLabel} — State income tax withheld`,
+      memo: `${periodLabel} - State income tax withheld`,
       debit: 0,
       credit: fromCents(stateTaxCents),
     });
@@ -170,7 +170,7 @@ export function buildAccountingJournal(input: {
       accountCode: "2130",
       accountName: "FICA & Medicare Tax Payable",
       department: "All",
-      memo: `${periodLabel} — Employee & employer Social Security and Medicare`,
+      memo: `${periodLabel} - Employee & employer Social Security and Medicare`,
       debit: 0,
       credit: fromCents(totalFicaPayableCents),
     });
@@ -183,7 +183,7 @@ export function buildAccountingJournal(input: {
       accountCode: "2140",
       accountName: "Employee Payroll Deductions Payable",
       department: "All",
-      memo: `${periodLabel} — Benefits, retirement, and other payroll withholdings`,
+      memo: `${periodLabel} - Benefits, retirement, and other payroll withholdings`,
       debit: 0,
       credit: fromCents(otherDeductionsCents),
     });
@@ -196,7 +196,7 @@ export function buildAccountingJournal(input: {
       accountCode: "2100",
       accountName: "Net Payroll Payable",
       department: "All",
-      memo: `${periodLabel} — Net employee & contractor pay`,
+      memo: `${periodLabel} - Net employee & contractor pay`,
       debit: 0,
       credit: fromCents(netPayCents),
     });
@@ -215,7 +215,7 @@ export function buildAccountingJournal(input: {
         accountCode: "2190",
         accountName: "Payroll Rounding Adjustment",
         department: "All",
-        memo: `${periodLabel} — Rounding adjustment`,
+        memo: `${periodLabel} - Rounding adjustment`,
         debit: 0,
         credit: fromCents(diff),
       });
@@ -226,7 +226,7 @@ export function buildAccountingJournal(input: {
         accountCode: "6190",
         accountName: "Payroll Rounding Adjustment",
         department: "All",
-        memo: `${periodLabel} — Rounding adjustment`,
+        memo: `${periodLabel} - Rounding adjustment`,
         debit: fromCents(Math.abs(diff)),
         credit: 0,
       });

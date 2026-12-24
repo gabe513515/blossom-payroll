@@ -33,7 +33,7 @@ export function OfflineBanner() {
     >
       {offline
         ? "You're offline. Reconnect to Wi-Fi before recording POS card sales, clocking in/out, or running payroll."
-        : `${queuedCount} offline POS sale${queuedCount === 1 ? "" : "s"} waiting in the sync queue — open POS and tap Retry Sync.`}
+        : `${queuedCount} offline POS sale${queuedCount === 1 ? "" : "s"} waiting in the sync queue. Open POS and tap Retry Sync.`}
     </div>
   );
 }

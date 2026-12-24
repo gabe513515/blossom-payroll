@@ -18,7 +18,7 @@ export const metadata: Metadata = pageMetadata({
 const HIGHLIGHTS = [
   {
     title: "Built right here in the Permian Basin",
-    body: "Owned and operated in Midland, Texas. When you need help setting up your team or running payroll, call 432-994-5563 and talk to a real person — not a distant ticket queue.",
+    body: "Owned and operated in Midland, Texas. When you need help setting up your team or running payroll, call 432-994-5563 and talk to Gabriel or Timothy directly, not a ticket queue.",
   },
   {
     title: "Flat monthly or annual pricing",
@@ -30,7 +30,7 @@ const HIGHLIGHTS = [
   },
   {
     title: "Dedicated Employee Portal included",
-    body: "Your crew signs straight into the Employee Portal — no company setup needed — to clock in, check their schedule, review timesheets, download pay stubs, and view year-end W-2 totals.",
+    body: "Your crew signs straight into the Employee Portal (no company setup needed) to clock in, check their schedule, review timesheets, download pay stubs, and view year-end W-2 totals.",
   },
 ];
 
@@ -130,7 +130,7 @@ export default function MidlandOdessaPayrollPage() {
             ))}
           </ul>
           <p className="mt-5 text-sm leading-6 text-muted">
-            Need point-of-sale too? Add Blossom POS for $100/mo on top of any payroll plan — see{" "}
+            Need point-of-sale too? Add Blossom POS for $100/mo on top of any payroll plan. See{" "}
             <Link href="/restaurant-retail-payroll-pos" className="font-semibold text-pine underline">
               Restaurant &amp; Retail Payroll + POS
             </Link>
