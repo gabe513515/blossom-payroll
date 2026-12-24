@@ -5,6 +5,7 @@ const PUBLIC_EXACT = new Set([
   "/calculator",
   "/compare",
   "/why-us",
+  "/about",
   "/switch",
   "/employee",
   "/midland-odessa-payroll",

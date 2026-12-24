@@ -41,6 +41,7 @@ export function PublicFooter() {
             <ul className="mt-2 grid gap-0.5">
                 <li>
                   <Link href="/why-us" className={linkClass}>Why Us</Link>
+                  <Link href="/about" className={linkClass}>About</Link>
                 </li>
                 <li>
                   <Link href="/switch" className={linkClass}>Switch to Blossom</Link>

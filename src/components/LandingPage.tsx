@@ -8,6 +8,8 @@ import { BusinessSizePricing } from "@/components/BusinessSizePricing";
 import { WorkspacePreview } from "@/components/WorkspacePreview";
 import { HomeSavingsSlider } from "@/components/HomeSavingsSlider";
 import { HowPaydayWorks, TrustStrip } from "@/components/HowPaydayWorks";
+import { HiddenFeeBreakdown } from "@/components/HiddenFeeBreakdown";
+import { MidlandFounderStory } from "@/components/MidlandFounderStory";
 import { MidlandSupportGuarantee, PayStubAndPortalPreview, TaxAndSecurityTransparency } from "@/components/BuyerProofBlocks";
 import { EverythingIncludedPillars } from "@/components/EverythingIncludedPillars";
 import { MobileStickySalesBar } from "@/components/MobileStickySalesBar";
@@ -66,6 +68,9 @@ export function LandingPage() {
         <nav aria-label="Site" className="flex flex-wrap gap-2 sm:gap-x-4 items-center lg:flex-nowrap lg:gap-x-4 xl:gap-x-5 [&>*]:shrink-0 [&>*]:whitespace-nowrap">
 <Link href="/why-us" className="inline-flex min-h-11 items-center text-sm font-medium text-pine-deep hover:underline">
             Why Us
+          </Link>
+          <Link href="/about" className="inline-flex min-h-11 items-center text-sm font-medium text-pine-deep hover:underline">
+            About
           </Link>
                     <a href="#pricing" className="inline-flex min-h-11 items-center text-sm font-medium text-pine-deep hover:underline">
             Plans &amp; pricing
@@ -309,6 +314,10 @@ export function LandingPage() {
       </section>
 
       <TaxAndSecurityTransparency />
+
+      <HiddenFeeBreakdown id="home-hidden-fee-breakdown" />
+
+      <MidlandFounderStory id="home-midland-founder-story" />
 
       <MidlandSupportGuarantee />
 

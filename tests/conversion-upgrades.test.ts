@@ -47,7 +47,7 @@ describe("conversion & revenue upgrades", () => {
     const landing = readFileSync("src/components/LandingPage.tsx", "utf8");
     const preview = readFileSync("src/components/WorkspacePreview.tsx", "utf8");
     assert.equal(landing.includes("<WorkspacePreview />"), true);
-    assert.equal(preview.includes("Sample workspace preview — illustrative data"), true);
+    assert.equal(preview.includes("Sample workspace preview: illustrative data"), true);
     assert.equal(preview.includes("Payroll Run"), true);
     assert.equal(preview.includes("Employee Portal"), true);
     assert.equal(preview.includes("Blossom POS"), true);
