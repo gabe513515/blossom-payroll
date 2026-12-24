@@ -27,6 +27,7 @@ type TeamDashboard = {
   showPay: boolean;
   employerOnboarding?: ChecklistData | null;
   payrollReminders?: ReminderBannerData | null;
+  annualSwitchPrompt?: { show: boolean; finalizedPayRuns: number; planTier: string | null } | null;
 };
 
 type EmployeeDashboard = {
@@ -167,6 +168,29 @@ export function HomeDashboard() {
       </section>
       {error ? <p className="mb-4 text-sm text-alert">{error}</p> : null}
       {access.role === "admin" ? <PayrollReminderBanner reminders={teamData?.payrollReminders} /> : null}
+      {access.role === "admin" && teamData?.annualSwitchPrompt?.show ? (
+        <section className="mb-4 rounded-3xl border border-pine/30 bg-[#f4f8ff] p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">
+                {teamData.annualSwitchPrompt.finalizedPayRuns} pay runs completed
+              </p>
+              <h2 className="mt-1 font-display text-xl text-pine-deep">
+                Lock in 2 months free with annual billing
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Switch from monthly to annual billing in one click and save 2 full months every year.
+              </p>
+            </div>
+            <Link
+              href="/billing?interval=year"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-pine px-4 text-sm font-semibold text-white"
+            >
+              Switch to annual
+            </Link>
+          </div>
+        </section>
+      ) : null}
       {access.role === "admin" ? <EmployerOnboardingChecklist checklist={teamData?.employerOnboarding} /> : null}
       {access.role === "admin" ? <PosUpsellCard /> : null}
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

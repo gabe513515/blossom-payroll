@@ -12,6 +12,8 @@ const PUBLIC_EXACT = new Set([
   "/restaurant-retail-payroll-pos",
   "/texas-small-business-payroll",
   "/contractor-1099-payroll",
+  "/oilfield-field-service-payroll",
+  "/salon-barbershop-auto-shop-payroll",
   "/pos",
   "/templates",
   "/calculator",
@@ -50,6 +52,7 @@ const PUBLIC_PREFIXES = [
   "/api/apply",
   "/api/payroll/auto-run",
   "/api/reminders/payroll",
+  "/api/reminders/recovery",
   "/api/billing/webhook",
   "/api/payroll/check/webhook",
   "/api/health",
@@ -90,7 +93,8 @@ function originAllowed(request: NextRequest): boolean {
     request.nextUrl.pathname === "/api/payroll/check/webhook" ||
     request.nextUrl.pathname === "/api/health" ||
     request.nextUrl.pathname === "/api/payroll/auto-run" ||
-    request.nextUrl.pathname === "/api/reminders/payroll"
+    request.nextUrl.pathname === "/api/reminders/payroll" ||
+    request.nextUrl.pathname === "/api/reminders/recovery"
   ) {
     return true;
   }

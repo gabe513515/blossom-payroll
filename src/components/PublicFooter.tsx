@@ -27,6 +27,10 @@ export function PublicFooter() {
           {" · "}
           <Link href="/contractor-1099-payroll" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">1099 Contractors</Link>
           {" · "}
+          <Link href="/oilfield-field-service-payroll" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Oilfield &amp; Field Service</Link>
+          {" · "}
+          <Link href="/salon-barbershop-auto-shop-payroll" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Salons &amp; Auto Shops</Link>
+          {" · "}
           <Link href="/templates" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Templates</Link>
           {" · "}
           <FeedbackLink />

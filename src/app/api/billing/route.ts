@@ -13,6 +13,7 @@ import {
   POS_ADDON_PRICE_CENTS,
   readPosCompany,
 } from "@/lib/pos-billing";
+import { sql } from "@/lib/db";
 import { getCompanyProfile } from "@/lib/queries";
 import { jsonError } from "@/lib/validate";
 
@@ -38,6 +39,14 @@ export async function GET(request: Request) {
         : BILLING_UNAVAILABLE_MESSAGE,
       companyIndustry: company.industry ?? "",
       employeeCount: await employeeCount(owner.companyId),
+      finalizedPayRunsCount: Number(
+        (
+          await sql<{ count: number | string }>(
+            "select count(*) as count from pay_runs where company_id = $1 and status in ('processed', 'paid')",
+            [owner.companyId],
+          )
+        )[0]?.count ?? 0,
+      ),
       customMonthlyPrice:
         billing.customMonthlyPriceCents == null ? null : Math.round(billing.customMonthlyPriceCents) / 100,
       customPricingNote: billing.customPricingNote,

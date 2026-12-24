@@ -10,6 +10,8 @@ const PUBLIC_EXACT = new Set([
   "/restaurant-retail-payroll-pos",
   "/texas-small-business-payroll",
   "/contractor-1099-payroll",
+  "/oilfield-field-service-payroll",
+  "/salon-barbershop-auto-shop-payroll",
   "/trust",
   "/signin",
   "/signup",

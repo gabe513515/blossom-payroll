@@ -3,7 +3,7 @@
 import { PlanCapacityBanner } from "@/components/PlanCapacityBanner";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Landmark, Printer } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Download, FileSpreadsheet, Landmark, Printer, Search } from "lucide-react";
 import { api, hoursLabel, money } from "@/lib/api";
 import { addDays, businessToday, formatDayLabel, formatRange, lastClosedPayPeriod } from "@/lib/dates";
 import { payFrequencyLabel, periodLength } from "@/lib/pay-schedule";
@@ -11,7 +11,7 @@ import type { PayFrequency, PayStub, PayrollException } from "@/lib/types";
 import { ManagerOnly, useAccess } from "@/components/AccessProvider";
 import { CheckPayrollPanel } from "@/components/CheckPayrollPanel";
 import { PayScheduleSelect } from "@/components/PayScheduleSelect";
-import { Badge, Button, ErrorBanner, Modal, PageHeader } from "@/components/ui";
+import { Badge, Button, ErrorBanner, inputClass, Modal, PageHeader } from "@/components/ui";
 
 type PayrollResponse = {
   start: string;
@@ -108,6 +108,8 @@ function PayrollRegister() {
   const [achSettingsOpen, setAchSettingsOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [savingSchedule, setSavingSchedule] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [duplicateNote, setDuplicateNote] = useState("");
 
   async function load(nextStart = start, nextEnd = end, nextFrequency = frequency) {
     try {
@@ -352,6 +354,34 @@ function PayrollRegister() {
     }
   }
 
+  function duplicateLastPayRun() {
+    const latest = data?.history[0];
+    if (!latest) return;
+    const days = periodLength(latest.frequency);
+    const nextStart = addDays(latest.end, 1);
+    const nextEnd = addDays(nextStart, days - 1);
+    setFrequency(latest.frequency);
+    setStart(nextStart);
+    setEnd(nextEnd);
+    setDuplicateNote(
+      `Loaded next ${payFrequencyLabel(latest.frequency).toLowerCase()} period (${formatRange(nextStart, nextEnd)}) from your last pay run's active roster and settings.`,
+    );
+  }
+
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const visibleStubs = (data?.stubs ?? []).filter((row) => {
+    if (!normalizedSearch) return true;
+    return `${row.employeeName} ${row.role} ${row.departmentName} ${row.workerType ?? "w2"}`
+      .toLowerCase()
+      .includes(normalizedSearch);
+  });
+  const visibleHistory = (data?.history ?? []).filter((item) => {
+    if (!normalizedSearch) return true;
+    return `${item.start} ${item.end} ${item.status} ${payFrequencyLabel(item.frequency)}`
+      .toLowerCase()
+      .includes(normalizedSearch);
+  });
+
   return (
     <div>
       <PageHeader
@@ -359,20 +389,36 @@ function PayrollRegister() {
         title="Pay register"
         description="Approved hours become gross pay, with overtime and tips. Federal, state, Social Security, and Medicare withholding come off each stub. Blossom does not file or pay payroll taxes. Your business or your CPA files and pays them."
         actions={
-          start && end ? (
-            <a
-              href={`/api/payroll/export?start=${start}&end=${end}&frequency=${frequency}`}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium"
-            >
-              <Download size={16} />
-              Export CSV
-            </a>
-          ) : null
+          <div className="flex flex-wrap gap-2">
+            {data?.history && data.history.length > 0 ? (
+              <Button variant="secondary" onClick={duplicateLastPayRun}>
+                <Copy size={16} />
+                Duplicate Last Pay Run
+              </Button>
+            ) : null}
+            {start && end ? (
+              <a
+                href={`/api/payroll/export?start=${start}&end=${end}&frequency=${frequency}`}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium"
+              >
+                <Download size={16} />
+                Export CSV
+              </a>
+            ) : null}
+          </div>
         }
       />
       <PlanCapacityBanner />
       <ErrorBanner message={error} />
       <ErrorBanner message={achError} />
+      {duplicateNote ? (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-3xl border border-pine/25 bg-[#f4f8ff] px-4 py-3 text-sm text-pine-deep">
+          <span>{duplicateNote}</span>
+          <button type="button" className="text-xs font-medium text-muted" onClick={() => setDuplicateNote("")}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
 
       <section className="mb-4 rounded-3xl border border-line bg-paper p-4 text-sm">
         <p className="font-medium text-pine-deep">How payouts &amp; tax filings work</p>
@@ -487,6 +533,15 @@ function PayrollRegister() {
               >
                 <Printer size={16} />
                 Print Payroll Checks
+              </a>
+            ) : null}
+            {currentRun ? (
+              <a
+                href={`/api/payroll/runs/${currentRun.id}/journal`}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium"
+              >
+                <FileSpreadsheet size={16} />
+                Accounting Journal Entry CSV
               </a>
             ) : null}
             <Button variant="ghost" onClick={() => setAchSettingsOpen(true)}>
@@ -725,8 +780,20 @@ function PayrollRegister() {
             </section>
           ) : null}
 
+          <div className="mb-3 rounded-3xl border border-line bg-card p-3">
+            <label className="relative block">
+              <Search size={16} className="pointer-events-none absolute left-3 top-3.5 text-muted" />
+              <input
+                className={`${inputClass} pl-9`}
+                placeholder="Search pay stubs or history by employee, role, department, date, or status"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+              />
+            </label>
+          </div>
+
           <div className="grid gap-3">
-            {data.stubs.map((row) => (
+            {visibleStubs.map((row) => (
               <button
                 key={row.employeeId}
                 type="button"
@@ -773,11 +840,11 @@ function PayrollRegister() {
               <p className="text-sm text-muted">No payroll has been run yet.</p>
             ) : (
               <ul className="grid gap-2">
-                {data.history.map((item) => (
-                  <li key={item.id}>
+                {visibleHistory.map((item) => (
+                  <li key={item.id} className="flex flex-wrap items-center gap-2 rounded-2xl bg-paper px-3 py-3 text-sm">
                     <button
                       type="button"
-                      className="flex w-full items-center justify-between gap-3 rounded-2xl bg-paper px-3 py-3 text-left text-sm"
+                      className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
                       onClick={() => {
                         setFrequency(item.frequency);
                         setStart(item.start);
@@ -792,6 +859,13 @@ function PayrollRegister() {
                       </span>
                       <Badge tone={item.status === "paid" ? "good" : "warn"}>{item.status}</Badge>
                     </button>
+                    <a
+                      href={`/api/payroll/runs/${item.id}/journal`}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-xs font-medium text-pine-deep"
+                    >
+                      <FileSpreadsheet size={14} />
+                      Journal CSV
+                    </a>
                   </li>
                 ))}
               </ul>
