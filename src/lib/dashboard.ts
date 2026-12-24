@@ -3,6 +3,7 @@ import { runsPayroll, seesTeam } from "./access";
 import { listComplianceAlerts } from "./alerts";
 import { businessToday, payPeriodFor } from "./dates";
 import { sql } from "./db";
+import { readCompanyBilling } from "./billing";
 import { loadEmployerOnboardingChecklist } from "./employer-onboarding";
 import { asPayFrequency } from "./pay-schedule";
 import { paydayFor } from "./payroll";
@@ -61,6 +62,26 @@ export async function loadDashboard(viewer: CompanyViewer) {
   const payrollReminders = isOwnerAdmin
     ? computePayrollReminders({ today, payday, paySchedule: frequency })
     : null;
+  let annualSwitchPrompt: { show: boolean; finalizedPayRuns: number; planTier: string | null } | null = null;
+  if (isOwnerAdmin) {
+    const [billing, runCountRows] = await Promise.all([
+      readCompanyBilling(viewer.companyId).catch(() => null),
+      sql<{ count: number | string }>(
+        "select count(*) as count from pay_runs where company_id = $1 and status in ('processed', 'paid')",
+        [viewer.companyId],
+      ).catch(() => []),
+    ]);
+    const finalizedPayRuns = Number(runCountRows[0]?.count ?? 0);
+    if (
+      billing &&
+      !billing.billingExempt &&
+      billing.billingInterval === "month" &&
+      (billing.subscriptionStatus === "active" || billing.subscriptionStatus === "trialing") &&
+      finalizedPayRuns >= 2
+    ) {
+      annualSwitchPrompt = { show: true, finalizedPayRuns, planTier: billing.planTier };
+    }
+  }
   return {
     role: viewer.role,
     payday,
@@ -75,6 +96,7 @@ export async function loadDashboard(viewer: CompanyViewer) {
     showPay: payroll,
     employerOnboarding,
     payrollReminders,
+    annualSwitchPrompt,
   };
 }
 

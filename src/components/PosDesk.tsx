@@ -22,6 +22,7 @@ import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
 import { PosBinCharts } from "@/components/PosBinCharts";
 import type { BillingInterval } from "@/lib/billing-interval";
 import { Badge, Button, ErrorBanner, Field, Modal, PageHeader, inputClass } from "@/components/ui";
+import { enqueuePosOfflineSale, readPosOfflineQueue, writePosOfflineQueue, type QueuedPosSale } from "@/lib/pos-offline-queue";
 
 type Tab = "register" | "pnl" | "restock" | "bins" | "hardware";
 
@@ -149,6 +150,8 @@ export function PosDesk() {
   const [tab, setTab] = useState<Tab>("register");
   const [status, setStatus] = useState<Status | null>(null);
   const [error, setError] = useState("");
+  const [offlineQueue, setOfflineQueue] = useState<QueuedPosSale[]>([]);
+  const [syncingOffline, setSyncingOffline] = useState(false);
   const [notice, setNotice] = useState("");
   const [items, setItems] = useState<PosItem[]>([]);
   const [sales, setSales] = useState<PosSale[]>([]);
@@ -384,27 +387,85 @@ export function PosDesk() {
     }
   }
 
+  async function syncOfflineQueue() {
+    const queued = readPosOfflineQueue();
+    setOfflineQueue(queued);
+    if (queued.length === 0 || (typeof navigator !== "undefined" && !navigator.onLine)) return;
+    setSyncingOffline(true);
+    setError("");
+    const remaining: QueuedPosSale[] = [];
+    let syncedCount = 0;
+    for (const entry of queued) {
+      try {
+        await api<{ sale: PosSale }>("/api/pos/sales", {
+          method: "POST",
+          body: JSON.stringify(entry.payload),
+        });
+        syncedCount += 1;
+      } catch {
+        remaining.push(entry);
+      }
+    }
+    writePosOfflineQueue(remaining);
+    setOfflineQueue(remaining);
+    if (syncedCount > 0) {
+      setNotice(`Synced ${syncedCount} offline cash sale${syncedCount === 1 ? "" : "s"}.`);
+      await loadRegister().catch(() => {});
+    }
+    if (remaining.length > 0) {
+      setError(`${remaining.length} queued offline sale${remaining.length === 1 ? "" : "s"} still waiting to sync. Check Wi-Fi and click Retry Sync.`);
+    }
+    setSyncingOffline(false);
+  }
+
+  useEffect(() => {
+    setOfflineQueue(readPosOfflineQueue());
+    const handleOnline = () => {
+      void syncOfflineQueue();
+    };
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function recordCash() {
     if (!math) return;
+    const payload = {
+      lines: cart.map((line) => ({ itemId: line.item.id, qty: line.qty })),
+      discountPercent: discountMode === "percent" ? Number(discountValue) || 0 : 0,
+      discountCents: discountMode === "amount" ? Math.round((Number(discountValue) || 0) * 100) : 0,
+      tipCents,
+      customerEmail,
+    };
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      const next = enqueuePosOfflineSale({ totalCents: math.totalCents, payload });
+      setOfflineQueue(next);
+      setCart([]);
+      setCartOpen(false);
+      setNotice("Saved cash sale to the offline sync queue. It will upload as soon as Wi-Fi returns.");
+      return;
+    }
     setBusy("cash");
     setError("");
     try {
       const result = await api<{ sale: PosSale }>("/api/pos/sales", {
         method: "POST",
-        body: JSON.stringify({
-          lines: cart.map((line) => ({ itemId: line.item.id, qty: line.qty })),
-          discountPercent: discountMode === "percent" ? Number(discountValue) || 0 : 0,
-          discountCents: discountMode === "amount" ? Math.round((Number(discountValue) || 0) * 100) : 0,
-          tipCents,
-          customerEmail,
-        }),
+        body: JSON.stringify(payload),
       });
       setReceipt(result.sale);
       setCart([]);
       setCartOpen(false);
       await loadRegister();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not record the cash sale.");
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        const next = enqueuePosOfflineSale({ totalCents: math.totalCents, payload });
+        setOfflineQueue(next);
+        setCart([]);
+        setCartOpen(false);
+        setNotice("Connection dropped — saved cash sale to the offline sync queue.");
+      } else {
+        setError(err instanceof Error ? err.message : "Could not record the cash sale.");
+      }
     } finally {
       setBusy("");
     }
@@ -752,6 +813,23 @@ export function PosDesk() {
         }
       />
       <ErrorBanner message={error} />
+      {offlineQueue.length > 0 ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-copper/40 bg-[#fff8ee] px-4 py-3 text-sm text-pine-deep"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="warn">Pending Offline Sync Queue ({offlineQueue.length})</Badge>
+            <span>
+              {offlineQueue.length} offline cash ticket{offlineQueue.length === 1 ? "" : "s"} waiting to sync.
+            </span>
+          </div>
+          <Button type="button" variant="secondary" disabled={syncingOffline} onClick={() => void syncOfflineQueue()}>
+            {syncingOffline ? "Syncing…" : "Retry Sync"}
+          </Button>
+        </div>
+      ) : null}
       {notice ? <p className="mb-4 rounded-2xl border border-line bg-white px-4 py-3 text-sm text-pine-deep">{notice}</p> : null}
 
       {tab === "register" ? (

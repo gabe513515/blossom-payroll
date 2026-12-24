@@ -1,6 +1,7 @@
 import { requireManager } from "@/lib/access";
 import { sql } from "@/lib/db";
-import { getEmployee, getShift } from "@/lib/queries";
+import { getCompanyProfile, getEmployee, getShift } from "@/lib/queries";
+import { notifyEmployeeShiftPublished } from "@/lib/staff-notifications";
 import {
   asRecord,
   assertTimeOrder,
@@ -37,6 +38,18 @@ export async function POST(request: Request) {
        returning id`,
       [employeeId, employee.departmentId, date, startTime, endTime, notes, overnight, worksiteId],
     );
+    if (employee.email) {
+      const company = await getCompanyProfile(manager.companyId).catch(() => null);
+      void notifyEmployeeShiftPublished({
+        to: employee.email,
+        employeeName: `${employee.firstName} ${employee.lastName}`.trim(),
+        companyName: company?.name || "your employer",
+        date,
+        startTime,
+        endTime,
+        notes,
+      });
+    }
     return Response.json({ shift: await getShift(manager.companyId, inserted[0].id) }, { status: 201 });
   } catch (error) {
     return jsonError(error);

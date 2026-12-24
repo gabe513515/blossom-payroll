@@ -25,6 +25,7 @@ type BillingState = {
   publishableKeyConfigured: boolean;
   setupNote: string | null;
   employeeCount: number;
+  finalizedPayRunsCount?: number;
   customMonthlyPrice: number | null;
   customPricingNote: string;
   subscription: {
@@ -531,6 +532,42 @@ export function BillingDesk() {
               </Button>
             </div>
           ) : null}
+        </section>
+      ) : null}
+      {billing &&
+      billing.subscription.paidAccess &&
+      billing.subscription.billingInterval === "month" &&
+      (billing.finalizedPayRunsCount ?? 0) >= 2 ? (
+        <section
+          aria-label="Annual loyalty upgrade"
+          className="mb-5 rounded-3xl border-2 border-pine bg-white p-4 sm:p-5"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">
+                Loyalty upgrade · {billing.finalizedPayRunsCount} pay runs completed
+              </p>
+              <h2 className="mt-1 font-display text-2xl text-pine-deep">
+                Lock in 2 months free with annual billing
+              </h2>
+              <p className="mt-1.5 text-sm leading-6 text-muted">
+                You&apos;ve run {billing.finalizedPayRunsCount} payrolls on Blossom Payroll. Switch your{" "}
+                {billing.subscription.planTier ?? "current"} plan to annual billing now to lock in 2 months free every
+                year.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                changeInterval("year");
+                const tier = (billing.subscription.planTier as Plan["tier"] | null) ?? "starter";
+                void startCheckout(tier);
+              }}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full bg-pine px-5 text-sm font-semibold text-white"
+            >
+              Switch to annual &amp; save 2 months
+            </button>
+          </div>
         </section>
       ) : null}
       {billing && (billing.subscription.billingInterval !== "year" || interval === "month") ? (

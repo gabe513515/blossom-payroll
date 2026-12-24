@@ -1,6 +1,8 @@
 import { requireApprover, requireCompany, requireManager, viewerJson } from "@/lib/access";
 import { sql } from "@/lib/db";
 import { deductPtoOnApproval, getPtoPolicy, listPtoBalances, ptoHoursForRange, savePtoPolicy } from "@/lib/pto";
+import { getCompanyProfile } from "@/lib/queries";
+import { notifyEmployeePtoDecision } from "@/lib/staff-notifications";
 import { asRecord, HttpError, jsonError, optionalString, requiredDate, requiredId, requiredNumber } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -128,6 +130,34 @@ export async function PATCH(request: Request) {
       [status, id, viewer.companyId],
     );
     if (!updated[0]) throw new HttpError(404, "That PTO request was not found.");
+    const detail = (
+      await sql<{
+        email: string;
+        first_name: string;
+        last_name: string;
+        starts_on: string;
+        ends_on: string;
+        hours: string | number;
+      }>(
+        `select e.email, e.first_name, e.last_name, p.starts_on::text as starts_on, p.ends_on::text as ends_on, p.hours
+         from pto_requests p
+         join employees e on e.id = p.employee_id
+         where p.id = $1 and p.company_id = $2`,
+        [id, viewer.companyId],
+      )
+    )[0];
+    if (detail?.email) {
+      const company = await getCompanyProfile(viewer.companyId).catch(() => null);
+      void notifyEmployeePtoDecision({
+        to: detail.email,
+        employeeName: `${detail.first_name} ${detail.last_name}`.trim(),
+        companyName: company?.name || "your employer",
+        status,
+        startsOn: String(detail.starts_on).slice(0, 10),
+        endsOn: String(detail.ends_on).slice(0, 10),
+        hours: Number(detail.hours ?? 0),
+      });
+    }
     return viewerJson({
       requests: await listRequests(viewer.companyId, null),
       balances: await listPtoBalances(viewer.companyId, null),

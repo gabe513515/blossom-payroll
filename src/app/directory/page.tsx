@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Download, Plus, Search, Upload } from "lucide-react";
+import { buildEmployeeCsvTemplate, parseEmployeeCsv, type EmployeeCsvParseResult } from "@/lib/employee-csv";
 import { api, money } from "@/lib/api";
 import { businessToday } from "@/lib/dates";
 import { TEXAS_FINAL_PAY_NOTICE } from "@/lib/legal-disclosures";
@@ -140,6 +141,11 @@ function DirectoryDesk() {
   const [emailResult, setEmailResult] = useState<OfferEmailResult | null>(null);
   const [offerNotice, setOfferNotice] = useState<{ name: string; result: OfferEmailResult } | null>(null);
   const [copiedLink, setCopiedLink] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
+  const [importCsv, setImportCsv] = useState("");
+  const [importPreview, setImportPreview] = useState<EmployeeCsvParseResult | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importSummary, setImportSummary] = useState("");
   const [savingOffer, setSavingOffer] = useState(false);
   const [offerEmailTouched, setOfferEmailTouched] = useState(false);
   const [termTarget, setTermTarget] = useState<Employee | null>(null);
@@ -172,7 +178,7 @@ function DirectoryDesk() {
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return employees.filter((employee) => {
-      const haystack = `${employee.firstName} ${employee.lastName} ${employee.role} ${employee.email} ${employee.phone}`.toLowerCase();
+      const haystack = `${employee.firstName} ${employee.lastName} ${employee.role} ${employee.departmentName} ${employee.email} ${employee.phone}`.toLowerCase();
       const matchesQuery = needle === "" || haystack.includes(needle);
       const matchesDepartment = departmentId === "all" || String(employee.departmentId) === departmentId;
       const matchesStatus =
@@ -305,6 +311,35 @@ function DirectoryDesk() {
               </Button>
             ) : null}
             <Button
+              variant="secondary"
+              onClick={() => {
+                const blob = new Blob([buildEmployeeCsvTemplate()], { type: "text/csv;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "blossom-employee-import-template.csv";
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+                URL.revokeObjectURL(url);
+              }}
+            >
+              <Download size={16} />
+              Download CSV template
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setImportSummary("");
+                setImportCsv("");
+                setImportPreview(null);
+                setImportOpen(true);
+              }}
+            >
+              <Upload size={16} />
+              Bulk Import CSV
+            </Button>
+            <Button
               onClick={() => {
                 setOfferEmailTouched(false);
                 setDraft(blank(roles[0], departments[0]?.id ?? 1, paySchedule));
@@ -348,7 +383,7 @@ function DirectoryDesk() {
           <Search size={16} className="pointer-events-none absolute left-3 top-3.5 text-muted" />
           <input
             className={`${inputClass} pl-9`}
-            placeholder="Search name, role, email, or phone"
+            placeholder="Search name, email, role, department, or phone"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -561,6 +596,129 @@ function DirectoryDesk() {
         />
       ) : null}
       {emailResult ? <OfferEmailModal result={emailResult} onClose={() => setEmailResult(null)} /> : null}
+
+      {importOpen ? (
+        <Modal title="Bulk Import Employees (CSV)" onClose={() => setImportOpen(false)}>
+          <div className="grid gap-4">
+            <p className="text-sm text-muted">
+              Upload or paste a CSV with columns{" "}
+              <code className="rounded bg-paper px-1.5 py-0.5 text-xs text-pine-deep">
+                first_name,last_name,email,role,department,pay_rate,worker_type
+              </code>
+              . Plan employee limits are checked automatically.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium text-pine-deep">
+                <Upload size={15} />
+                Choose CSV file
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="hidden"
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    const text = await file.text();
+                    setImportCsv(text);
+                    setImportPreview(parseEmployeeCsv(text, new Date().toISOString().slice(0, 10)));
+                  }}
+                />
+              </label>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  const sample = buildEmployeeCsvTemplate();
+                  setImportCsv(sample);
+                  setImportPreview(parseEmployeeCsv(sample, new Date().toISOString().slice(0, 10)));
+                }}
+              >
+                Load sample CSV
+              </Button>
+            </div>
+            <textarea
+              className={`${inputClass} min-h-36 font-mono text-xs`}
+              placeholder="first_name,last_name,email,role,department,pay_rate,worker_type"
+              value={importCsv}
+              onChange={(event) => {
+                const text = event.target.value;
+                setImportCsv(text);
+                setImportPreview(text.trim() ? parseEmployeeCsv(text, new Date().toISOString().slice(0, 10)) : null);
+              }}
+            />
+            {importPreview ? (
+              <div className="rounded-2xl border border-line bg-paper p-3 text-xs">
+                <p className="font-semibold text-pine-deep">
+                  Ready to import: {importPreview.rows.length} valid row{importPreview.rows.length === 1 ? "" : "s"}
+                  {importPreview.errors.length > 0 ? ` · ${importPreview.errors.length} issue${importPreview.errors.length === 1 ? "" : "s"}` : ""}
+                </p>
+                {importPreview.rows.length > 0 ? (
+                  <ul className="mt-2 grid gap-1 text-muted">
+                    {importPreview.rows.slice(0, 5).map((row) => (
+                      <li key={row.rowNumber}>
+                        Row {row.rowNumber}: {row.firstName} {row.lastName} ({row.workerType.toUpperCase()}) · {row.role} · ${row.payRate.toFixed(2)}/hr
+                      </li>
+                    ))}
+                    {importPreview.rows.length > 5 ? <li>…and {importPreview.rows.length - 5} more</li> : null}
+                  </ul>
+                ) : null}
+                {importPreview.errors.length > 0 ? (
+                  <ul className="mt-2 grid gap-1 text-alert">
+                    {importPreview.errors.slice(0, 5).map((err) => (
+                      <li key={`${err.rowNumber}-${err.message}`}>
+                        Row {err.rowNumber}: {err.message}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+            {importSummary ? <p className="text-sm font-medium text-pine-deep">{importSummary}</p> : null}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setImportOpen(false)}>
+                Close
+              </Button>
+              <Button
+                type="button"
+                disabled={importing || !importPreview || importPreview.rows.length === 0}
+                onClick={async () => {
+                  setImporting(true);
+                  setImportSummary("");
+                  setError("");
+                  try {
+                    const res = await api<{
+                      imported: number;
+                      skipped: number;
+                      errors: Array<{ rowNumber: number; message: string }>;
+                      employees: Employee[];
+                    }>("/api/employees/import", {
+                      method: "POST",
+                      body: JSON.stringify({ csv: importCsv }),
+                    });
+                    setEmployees(res.employees);
+                    setStatusNotice(
+                      `Imported ${res.imported} employee${res.imported === 1 ? "" : "s"}${res.skipped > 0 ? ` (${res.skipped} skipped)` : ""}.`,
+                    );
+                    if (res.errors.length === 0) {
+                      setImportOpen(false);
+                    } else {
+                      setImportSummary(
+                        `Imported ${res.imported}, skipped ${res.skipped}. First notice: Row ${res.errors[0].rowNumber}: ${res.errors[0].message}`,
+                      );
+                    }
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Could not import CSV.");
+                  } finally {
+                    setImporting(false);
+                  }
+                }}
+              >
+                {importing ? "Importing…" : `Import ${importPreview?.rows.length ?? 0} employees`}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
 
       {draft ? (
         <Modal title={draft.id ? "Edit employee" : "Add employee"} onClose={() => setDraft(null)}>
