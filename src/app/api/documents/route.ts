@@ -1,7 +1,7 @@
 import { requireCompany, runsPayroll, viewerJson } from "@/lib/access";
 import { writeAudit } from "@/lib/audit";
 import { sql } from "@/lib/db";
-import { detectDocumentType, MAX_DOCUMENT_BYTES, storeDocumentBytes } from "@/lib/storage";
+import { checkUploadedDocument, MAX_DOCUMENT_BYTES, storeDocumentBytes } from "@/lib/storage";
 import { HttpError, jsonError } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
     const viewer = await requireCompany(request);
     if (viewer instanceof Response) return viewer;
     const documents = await sql(
-      `select d.id, d.category, d.title, d.requires_ack as "requiresAck", d.current_version as "currentVersion",
+      `select d.id, d.category, d.title, d.description, d.requires_ack as "requiresAck", d.current_version as "currentVersion",
               d.updated_at::text as "updatedAt"
        from company_documents d
        where d.company_id = $1
@@ -36,17 +36,18 @@ export async function POST(request: Request) {
     if (!(file instanceof File)) throw new HttpError(400, "Choose a PDF, DOCX, PNG, or JPG file.");
     if (file.size <= 0 || file.size > MAX_DOCUMENT_BYTES) throw new HttpError(400, "Files must be 8 MB or smaller.");
     const bytes = Buffer.from(await file.arrayBuffer());
-    const detected = detectDocumentType(bytes, file.type || file.name);
-    if (!detected) throw new HttpError(400, "Upload a PDF, DOCX, PNG, or JPG file.");
+    const detected = checkUploadedDocument(bytes, file.name, file.type);
+    if (!detected) throw new HttpError(400, "Upload a PDF, DOCX, PNG, or JPG file whose contents match its file type.");
     const category = String(form.get("category") ?? "policy");
     if (!["benefits", "handbook", "policy"].includes(category)) throw new HttpError(400, "Document category is invalid.");
     const title = String(form.get("title") ?? file.name).trim().slice(0, 120) || file.name;
+    const description = String(form.get("description") ?? "").trim().slice(0, 1000);
     const requiresAck = String(form.get("requiresAck") ?? "") === "true";
     const stored = await storeDocumentBytes(viewer.companyId, file.name, bytes);
     const document = await sql<{ id: number }>(
-      `insert into company_documents (company_id, category, title, requires_ack, current_version)
-       values ($1, $2, $3, $4, 1) returning id`,
-      [viewer.companyId, category, title, requiresAck],
+      `insert into company_documents (company_id, category, title, description, requires_ack, current_version)
+       values ($1, $2, $3, $4, $5, 1) returning id`,
+      [viewer.companyId, category, title, description, requiresAck],
     );
     await sql(
       `insert into company_document_versions

@@ -23,6 +23,8 @@ const PUBLIC_EXACT = new Set([
   "/reset-password",
   "/privacy",
   "/terms",
+  "/accessibility",
+  "/whats-new",
 ]);
 
 const PUBLIC_PREFIXES = ["/templates/", "/onboarding/", "/careers/", "/apply/"];

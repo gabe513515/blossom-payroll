@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import type { Benefit, BenefitEnrollment, Employee } from "@/lib/types";
 import { canRunPayroll, useAccess } from "@/components/AccessProvider";
+import { CustomBenefits } from "@/components/CustomBenefits";
 import { DocumentDesk } from "@/components/DocumentDesk";
 import { Badge, Button, ErrorBanner, PageHeader } from "@/components/ui";
 
@@ -58,6 +59,7 @@ export default function BenefitsPage() {
       />
       <ErrorBanner message={error} />
       <DocumentDesk category="benefits" canUpload={canRunPayroll(access)} />
+      <CustomBenefits canEdit={canRunPayroll(access)} />
 
       <section id="retirement" className="mb-4 rounded-3xl border border-line bg-pine-deep p-5 text-white">
         <p className="text-xs uppercase tracking-[0.16em] text-[#ffd0e0]">401(k) match</p>
