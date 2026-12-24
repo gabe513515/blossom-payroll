@@ -686,7 +686,7 @@ export function SignInScreen({
           </div>
           ) : null}
           <p className="mt-6 text-xs leading-5 text-muted">{FOOTER_DISCLAIMER}</p>
-          <p className="mt-2 text-xs text-muted">© 2026 Blossom Payroll · Owned by Gabriel Eduardo Rafael Espinoza</p>
+          <p className="mt-2 text-xs text-muted">© 2026 Blossom Payroll · Owned by Gabriel Eduardo Rafael Espinoza &amp; Timothy Galloway</p>
           {awaitingVerification || configured !== true ? null : (
           <a
             href={!signup || termsAccepted ? "/api/auth/google" : undefined}

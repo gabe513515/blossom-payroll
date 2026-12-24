@@ -462,7 +462,7 @@ export function BillingDesk() {
         ) : null}
       </section>
       <p className="mb-4 rounded-2xl border border-line bg-white px-4 py-3 text-sm leading-6 text-muted">
-        Plans renew monthly or annually until canceled anytime from Billing → Manage billing or by contacting 432-994-5563. Annual billing is 10× the monthly price and saves 2 months.
+        Plans renew monthly, every 2 weeks (26 charges/year), or annually until canceled anytime from Billing → Manage billing or by contacting 432-994-5563. Annual billing is 10× the monthly price and saves 2 months.
       </p>
       {notice ? (
         <p

@@ -296,7 +296,7 @@ export function MidlandSupportGuarantee({ id = "midland-support" }: { id?: strin
               Midland, Texas · Direct Founder Support
             </p>
             <h2 id={id + "-title"} className="mt-1 font-display text-2xl text-pine-deep sm:text-3xl">
-              Payday support guarantee: real people answer the phone
+              Direct founder support: real people answer the phone
             </h2>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">
               If something looks off on Friday morning before payroll goes out, you do not get stuck in a chat bot or a three-day ticket queue. Call{" "}
