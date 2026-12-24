@@ -74,13 +74,12 @@ export async function lookupCompanyBillingContact(companyId: number): Promise<{ 
   const rows = await sql<{ email: string; company_name: string }>(
     `select a.email, c.name as company_name
      from companies c
-     join company_memberships m on m.company_id = c.id and m.role = 'admin'
-     join accounts a on a.id = m.account_id
-     where c.id = $1
-     order by m.id asc
+     join company_admins a on a.company_id = c.id
+     where c.id = $1 and a.email <> ''
+     order by a.sub asc
      limit 1`,
     [companyId],
-  ).catch(() => []);
+  );
   const row = rows[0];
   if (!row?.email) return null;
   return { email: row.email, companyName: row.company_name };
