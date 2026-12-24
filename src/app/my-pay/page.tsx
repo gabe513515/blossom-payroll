@@ -8,6 +8,7 @@ import { payFrequencyLabel, asPayFrequency } from "@/lib/pay-schedule";
 import type { Employee } from "@/lib/types";
 import { ErrorBanner, PageHeader } from "@/components/ui";
 import { ContractorW9Form } from "@/components/ContractorW9Form";
+import { useAccess } from "@/components/AccessProvider";
 
 type MyPay = {
   companyName?: string;
@@ -43,14 +44,21 @@ type MyPay = {
 };
 
 export default function MyPayPage() {
+  const access = useAccess();
+  const linkedToEmployee = access.employeeId != null;
   const [data, setData] = useState<MyPay | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (!linkedToEmployee) {
+      // Same message /api/my-pay returns (403) for sign-ins without a staff record, without making the request.
+      setError("Link your staff record to open My Pay.");
+      return;
+    }
     api<MyPay>("/api/my-pay")
       .then(setData)
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load My Pay."));
-  }, []);
+  }, [linkedToEmployee]);
 
   const isContractor = data?.employee.workerType === "1099";
   const taxFormLabel = isContractor ? "1099-NEC" : "W-2";

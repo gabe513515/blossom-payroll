@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui";
+import { useAccess } from "@/components/AccessProvider";
 
 type PunchState = {
   lastPunch: string | null;
@@ -23,6 +24,8 @@ export function ClockPanel({ large = false, onPunch }: { large?: boolean; onPunc
   const [error, setError] = useState("");
   const [locationNote, setLocationNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const access = useAccess();
+  const linkedToEmployee = access.employeeId != null;
 
   async function load() {
     try {
@@ -43,8 +46,13 @@ export function ClockPanel({ large = false, onPunch }: { large?: boolean; onPunc
   }
 
   useEffect(() => {
+    if (!linkedToEmployee) {
+      // Same message /api/punches returns (400) for sign-ins without an employee record, without making the request.
+      setError("This sign-in is not linked to an employee record.");
+      return;
+    }
     void load();
-  }, []);
+  }, [linkedToEmployee]);
 
   async function acknowledgeGpsNotice() {
     await api("/api/punches/gps-notice", { method: "POST", body: JSON.stringify({}) });

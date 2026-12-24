@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { isPosHostname, posSubdomainRewritePath } from "@/lib/pos-host";
 import { isKnownAppPath } from "@/lib/public-paths";
 import { publicRedirectFor } from "@/lib/public-redirects";
+import { NOINDEX_ROBOTS_TAG, shouldNoIndexPath } from "@/lib/noindex-paths";
 
 const PUBLIC_EXACT = new Set([
   "/",
@@ -125,6 +126,14 @@ function posRewrite(request: NextRequest): NextResponse | null {
 }
 
 export function middleware(request: NextRequest) {
+  const response = routeRequest(request);
+  if (shouldNoIndexPath(request.nextUrl.pathname)) {
+    response.headers.set("X-Robots-Tag", NOINDEX_ROBOTS_TAG);
+  }
+  return response;
+}
+
+function routeRequest(request: NextRequest) {
   if (!originAllowed(request)) {
     return NextResponse.json({ error: "This request origin is not allowed." }, { status: 403 });
   }

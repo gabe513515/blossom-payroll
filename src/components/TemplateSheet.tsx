@@ -104,7 +104,11 @@ export function TemplateSheet({
       <article className="ops-template-sheet rounded-3xl border border-line bg-white p-4 sm:p-6">
         <header className="ops-template-header mb-4 border-b border-line pb-3">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll · Operations Templates Library</p>
-          <h1 className="mt-1 font-display text-3xl text-pine-deep">{template.title}</h1>
+          {preview ? (
+            <h2 className="mt-1 font-display text-3xl text-pine-deep">{template.title}</h2>
+          ) : (
+            <h1 className="mt-1 font-display text-3xl text-pine-deep">{template.title}</h1>
+          )}
           <p className="mt-2 text-sm text-ink">
             Company: <strong>{companyName}</strong>
           </p>

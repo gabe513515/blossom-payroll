@@ -115,7 +115,7 @@ export default function SwitchPage() {
           </p>
           <div className="switch-print-header hidden">
             <p className="switch-print-brand">Blossom Payroll</p>
-            <h1>Switching checklist</h1>
+            <h2>Switching checklist</h2>
             <p>blossompayroll.com/switch · Questions? Call 432-994-5563</p>
           </div>
           <ol className="switch-print-list mt-5 grid gap-3 md:grid-cols-2">

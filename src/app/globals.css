@@ -138,7 +138,7 @@ textarea {
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
-  body:has(#switch-checklist) .switch-print-header h1 {
+  body:has(#switch-checklist) .switch-print-header h2 {
     font-size: 24px;
     margin: 2px 0;
   }
