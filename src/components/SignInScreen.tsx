@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { EmailVerifyForm } from "@/components/EmailVerifyForm";
+import { FeedbackLink } from "@/components/FeedbackLink";
 import { IndustrySelect } from "@/components/IndustrySelect";
 import { PayScheduleSelect } from "@/components/PayScheduleSelect";
 import { TrustStrip } from "@/components/HowPaydayWorks";
@@ -623,6 +624,8 @@ export function SignInScreen({
             <Link href="/privacy" className="underline">Privacy Policy</Link>
             {" · "}
             <Link href="/terms" className="underline">Terms of Service</Link>
+            {" · "}
+            <FeedbackLink className="inline-flex min-h-9 items-center underline" />
           </p>
           {signup && !employeePortal && !awaitingVerification ? (
             <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted">

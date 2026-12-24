@@ -166,14 +166,20 @@ export function FeedbackBox() {
   // mobile bottom tab bar directly. Otherwise the launcher sat on top of the tabs.
   const [hasBottomNav, setHasBottomNav] = useState(false);
   const [hasSalesBar, setHasSalesBar] = useState(false);
+  // On phones the floating launcher is hidden so it never covers buttons, links, or tables.
+  // Feedback stays reachable from the footer link, the mobile sales bar, the sign-in pages,
+  // and the app's mobile More menu.
+  const [isMobile, setIsMobile] = useState(false);
   useEffect(() => {
     const update = () => {
       const nav = document.querySelector<HTMLElement>("[data-app-bottom-nav]");
       setHasBottomNav(Boolean(nav) && nav!.getClientRects().length > 0);
       const bar = document.querySelector<HTMLElement>("[data-mobile-sales-bar]");
       setHasSalesBar(Boolean(bar) && bar!.getClientRects().length > 0);
+      setIsMobile(window.matchMedia("(max-width: 639px)").matches);
     };
     update();
+    window.addEventListener("blossom:sales-bar-changed", update);
     // The app shell renders its tab bar only after the access check resolves,
     // which can be later than this effect, so watch for it being added.
     const observer = new MutationObserver(update);
@@ -182,6 +188,7 @@ export function FeedbackBox() {
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", update);
+      window.removeEventListener("blossom:sales-bar-changed", update);
     };
   }, [pathname, open]);
   const appChrome = hasBottomNav || (signedIn && !pathname.startsWith("/onboarding/"));
@@ -256,6 +263,8 @@ export function FeedbackBox() {
     }
   }
 
+  const hideLauncher = isMobile;
+
   const launcherPosition = appChrome
     ? "bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-5"
     : hasSalesBar
@@ -264,7 +273,7 @@ export function FeedbackBox() {
 
   return (
     <>
-      {!open ? (
+      {!open && !hideLauncher ? (
         <button
           ref={launcherRef}
           type="button"
@@ -288,7 +297,7 @@ export function FeedbackBox() {
               : { touchAction: "none" }
           }
           className={
-            "print-hidden fixed z-40 inline-flex min-h-12 select-none items-center gap-1.5 rounded-full bg-pine py-0 pl-2.5 pr-4 text-sm font-semibold text-white shadow-lg hover:bg-pine-deep max-sm:h-12 max-sm:w-12 max-sm:justify-center max-sm:px-0 " +
+            "feedback-launcher print-hidden fixed z-40 inline-flex min-h-12 select-none items-center gap-1.5 rounded-full bg-pine py-0 pl-2.5 pr-4 text-sm font-semibold text-white shadow-lg hover:bg-pine-deep max-sm:h-12 max-sm:w-12 max-sm:justify-center max-sm:px-0 " +
             (dragging ? "cursor-grabbing opacity-90 " : "cursor-grab ") +
             (position ? "" : "right-3 sm:right-5 " + launcherPosition)
           }

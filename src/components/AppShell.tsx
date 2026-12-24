@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AccessProvider, canRunPayroll, useAccess } from "@/components/AccessProvider";
+import { FeedbackLink } from "@/components/FeedbackLink";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { api } from "@/lib/api";
 import { canRenderWithoutAccessCheck } from "@/lib/public-paths";
@@ -145,6 +146,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
                 <span className="rounded-full bg-[#e7f1ff] px-2.5 py-1 text-xs font-medium text-pine">Super Admin</span>
               </div>
             </div>
+            <FeedbackLink className="inline-flex min-h-11 shrink-0 items-center rounded-full px-2 text-sm text-pine-deep hover:underline sm:hidden" />
             <button
               type="button"
               className="min-h-11 shrink-0 rounded-full border border-line px-4 text-sm text-pine-deep"
@@ -268,6 +270,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
                   </Link>
                 );
               })}
+              <FeedbackLink className="col-span-2 flex min-h-12 items-center gap-2 rounded-2xl bg-paper px-3 text-left text-sm text-pine-deep" />
             </div>
           </div>
         ) : null}

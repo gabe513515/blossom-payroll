@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
+import { PrintChecklistButton } from "@/components/PrintChecklistButton";
 import { PublicFooter } from "@/components/PublicFooter";
 import { SwitchInTenMinutes } from "@/components/SwitchInTenMinutes";
 import { absoluteUrl, organizationJsonLd, pageMetadata } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
-const TITLE = "Switch to Blossom Payroll from Your Current Payroll Provider";
+const TITLE = "Switch to Blossom Payroll Without Missing a Payday";
 const DESCRIPTION =
   "Move your team to Blossom Payroll in three steps: export your roster CSV, import it into Directory, and enter year-to-date totals. Free switching help at 432-994-5563.";
 
@@ -20,7 +21,7 @@ export const metadata: Metadata = pageMetadata({
 const CHECKLIST = [
   "Export your employee roster as a CSV from your current payroll provider.",
   "Download year-to-date payroll reports for each employee if you are switching mid-year.",
-  "Confirm your pay schedule (weekly or biweekly) and your next payday.",
+  "Confirm your pay schedule (weekly, biweekly, semimonthly, or monthly) and your next payday.",
   "Run your last payroll with your current payroll provider before your first Blossom payroll.",
   "Import the CSV in Directory, check the preview, and invite staff to the Employee Portal.",
   "Enter prior year-to-date totals on each employee profile, then run your first payroll.",
@@ -95,18 +96,39 @@ export default function SwitchPage() {
 
         <SwitchInTenMinutes id="switch-page-steps" showPageLink={false} />
 
-        <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6" aria-labelledby="switch-checklist-title">
-          <h2 id="switch-checklist-title" className="font-display text-3xl text-pine-deep">
-            Switching checklist
-          </h2>
-          <ul className="mt-5 grid gap-3 md:grid-cols-2">
+        <section
+          id="switch-checklist"
+          className="mx-auto max-w-6xl px-4 pb-12 sm:px-6"
+          aria-labelledby="switch-checklist-title"
+        >
+          <div className="print-hidden flex flex-wrap items-end justify-between gap-3">
+            <h2 id="switch-checklist-title" className="font-display text-3xl text-pine-deep">
+              Switching checklist
+            </h2>
+            <PrintChecklistButton />
+          </div>
+          <p className="print-hidden mt-2 max-w-2xl text-sm leading-6 text-muted">
+            Print this list or save it as a PDF to hand to your bookkeeper or CPA.
+          </p>
+          <div className="switch-print-header hidden">
+            <p className="switch-print-brand">Blossom Payroll</p>
+            <h1>Switching checklist</h1>
+            <p>blossompayroll.com/switch · Questions? Call 432-994-5563</p>
+          </div>
+          <ol className="switch-print-list mt-5 grid gap-3 md:grid-cols-2">
             {CHECKLIST.map((item) => (
               <li key={item} className="flex gap-3 rounded-2xl border border-line bg-white p-4 text-sm leading-6 text-muted">
-                <span aria-hidden="true" className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-copper" />
+                <span aria-hidden="true" className="switch-print-box mt-1 inline-block h-4 w-4 shrink-0 rounded border border-line" />
                 <span>{item}</span>
               </li>
             ))}
-          </ul>
+          </ol>
+          <div className="switch-print-notes hidden">
+            <p>Notes for your bookkeeper or CPA</p>
+            <div className="switch-print-line" />
+            <div className="switch-print-line" />
+            <div className="switch-print-line" />
+          </div>
           <p className="mt-5 max-w-3xl text-sm leading-6 text-muted">
             Questions about your tax filings or year-end forms when you change providers? Check with your CPA, and call us at{" "}
             <a href="tel:4329945563" className="whitespace-nowrap font-medium text-pine-deep underline">

@@ -30,8 +30,11 @@ export function pageMetadata(input: {
 }): Metadata {
   const url = absoluteUrl(input.path);
   const index = input.index !== false;
+  // Page titles that already name Blossom Payroll skip the layout's " · Blossom Payroll"
+  // suffix, so search results never show the brand twice.
+  const title = /blossom payroll/i.test(input.title) ? { absolute: input.title } : input.title;
   return {
-    title: input.title,
+    title,
     description: input.description,
     alternates: { canonical: url },
     openGraph: {

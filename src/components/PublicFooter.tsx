@@ -10,7 +10,7 @@ const linkClass = "inline-flex min-h-9 items-center text-sm text-pine-deep hover
 
 export function PublicFooter() {
   return (
-    <footer className="border-t border-line bg-white">
+    <footer data-public-footer className="border-t border-line bg-white">
       <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
           <div>
@@ -117,7 +117,7 @@ export function PublicFooter() {
         </div>
 
         <p className="mt-8 border-t border-line pt-5 text-xs leading-5 text-muted">{FOOTER_DISCLAIMER}</p>
-        <p className="pb-28 pt-3 text-xs text-muted sm:pb-6">© 2026 Blossom Payroll · Owned by Gabriel Eduardo Rafael Espinoza</p>
+        <p className="pb-24 pt-3 text-xs text-muted sm:pb-6">© 2026 Blossom Payroll · Owned by Gabriel Eduardo Rafael Espinoza</p>
       </div>
     </footer>
   );
