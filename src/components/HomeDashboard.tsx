@@ -7,6 +7,7 @@ import { ClockPanel } from "@/components/ClockPanel";
 import { EmployerOnboardingChecklist } from "@/components/EmployerOnboardingChecklist";
 import { PayrollReminderBanner } from "@/components/PayrollReminderBanner";
 import { PosUpsellCard } from "@/components/PosUpsellCard";
+import { ReferralShareCard } from "@/components/ReferralShareCard";
 import { api, hoursLabel, money } from "@/lib/api";
 import { formatDayLabel, formatTime } from "@/lib/dates";
 import type { EmployerOnboardingChecklist as ChecklistData } from "@/lib/employer-onboarding";
@@ -218,6 +219,7 @@ export function HomeDashboard() {
           Send offer
         </Link>
       </section>
+      {access.role === "admin" ? <ReferralShareCard /> : null}
     </div>
   );
 }

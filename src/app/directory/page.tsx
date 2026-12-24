@@ -21,6 +21,7 @@ import {
   type OfferDraft,
   type OfferEmailResult,
 } from "@/components/OfferDesk";
+import { PlanCapacityBanner } from "@/components/PlanCapacityBanner";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
 type Draft = {
@@ -281,6 +282,7 @@ function DirectoryDesk() {
 
   return (
     <div>
+      <PlanCapacityBanner />
       <PageHeader
         eyebrow="Directory"
         title="Team directory"

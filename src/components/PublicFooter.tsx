@@ -23,6 +23,10 @@ export function PublicFooter() {
           {" · "}
           <Link href="/restaurant-retail-payroll-pos" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Restaurant &amp; Retail</Link>
           {" · "}
+          <Link href="/texas-small-business-payroll" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Texas Payroll</Link>
+          {" · "}
+          <Link href="/contractor-1099-payroll" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">1099 Contractors</Link>
+          {" · "}
           <Link href="/templates" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Templates</Link>
           {" · "}
           <FeedbackLink />

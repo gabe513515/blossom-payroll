@@ -8,6 +8,8 @@ const PUBLIC_EXACT = new Set([
   "/employee",
   "/midland-odessa-payroll",
   "/restaurant-retail-payroll-pos",
+  "/texas-small-business-payroll",
+  "/contractor-1099-payroll",
   "/trust",
   "/signin",
   "/signup",
