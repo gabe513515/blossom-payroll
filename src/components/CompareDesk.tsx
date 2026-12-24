@@ -19,7 +19,6 @@ function usd(amount: number): string {
 export function CompareDesk() {
   const [teamSize, setTeamSize] = useState(15);
   const [interval, setInterval] = useState<BillingInterval>("month");
-  const annual = interval === "year";
   const unit = intervalSuffix(interval).replace("/ ", "/");
   const plan = blossomPlanForHeadcount(teamSize);
   const blossomPrice = blossomCost(teamSize, interval);

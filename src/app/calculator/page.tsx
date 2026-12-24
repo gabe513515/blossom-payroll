@@ -6,6 +6,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { LeadForm } from "@/components/LeadForm";
 import { CapabilitiesDisclosure } from "@/components/CapabilitiesDisclosure";
 import { PublicFooter } from "@/components/PublicFooter";
+import { PaycheckPreviewCalculator } from "@/components/PaycheckPreviewCalculator";
 import { SavingsCalculator } from "@/components/SavingsCalculator";
 import { CALCULATOR_FAQS } from "@/lib/landing-content";
 import { calculatorJsonLd, pageMetadata } from "@/lib/seo";
@@ -64,6 +65,19 @@ export default function CalculatorPage() {
             Call us directly and get your first month free:{" "}
             <a href="tel:4329945563" className="whitespace-nowrap font-medium text-pine-deep underline">432-994-5563</a>.
           </p>
+        </section>
+
+        <section id="paycheck-preview" className="mx-auto max-w-6xl scroll-mt-6 px-4 pb-12 sm:px-6" aria-labelledby="paycheck-preview-title">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">No sign-up needed</p>
+          <h2 id="paycheck-preview-title" className="mt-2 font-display text-3xl text-pine-deep">
+            Live 2026 Texas paycheck and pay stub preview
+          </h2>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
+            Enter an hourly rate or salary and see gross pay, federal income tax, Social Security, Medicare, take-home pay, and the employer&apos;s tax cost for one paycheck. The preview uses the same 2026 calculations Blossom Payroll runs on real payroll, and updates as you type.
+          </p>
+          <div className="mt-5">
+            <PaycheckPreviewCalculator />
+          </div>
         </section>
 
         <section id="walkthrough" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
