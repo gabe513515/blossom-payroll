@@ -99,13 +99,10 @@ textarea {
   }
 }
 
-/* On phones, the floating Feedback button is hidden so it never covers page content.
-   Feedback stays reachable from the footer link, the mobile sales bar, the sign-in/sign-up
-   pages, and the app's mobile More menu. */
-@media (max-width: 639px) {
-  .feedback-launcher {
-    display: none !important;
-  }
+/* The floating blue "Feedback" button shows on desktop and phones and can be dragged
+   anywhere on screen (touch-action: none is set inline so finger drags don't scroll). */
+.feedback-launcher {
+  touch-action: none;
 }
 
 /* Printable one-page switching checklist on /switch. */

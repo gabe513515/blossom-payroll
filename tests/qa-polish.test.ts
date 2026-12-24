@@ -19,7 +19,7 @@ describe("QA polish pass", () => {
     );
     assert.ok(clamped.y + button.height <= viewport.height - navHeight, `button bottom ${clamped.y + button.height}`);
     // Without an inset the old behavior is unchanged.
-    assert.deepEqual(clampFeedbackPosition({ x: 300, y: 790 }, viewport, button), { x: 300, y: 756 });
+    assert.deepEqual(clampFeedbackPosition({ x: 300, y: 790 }, viewport, button), { x: 300, y: 752 });
   });
 
   it("lifts the feedback launcher above the app bottom nav and marks that nav", async () => {
@@ -28,8 +28,9 @@ describe("QA polish pass", () => {
     assert.match(shell, /<nav data-app-bottom-nav/);
     assert.match(box, /data-app-bottom-nav/);
     assert.match(box, /bottom-\[calc\(5\.25rem\+env\(safe-area-inset-bottom\)\)\] lg:bottom-5/);
-    // Compact icon-only launcher on phones keeps the accessible name.
-    assert.match(box, /max-sm:sr-only">Feedback</);
+    // The blue draggable launcher shows the word "Feedback" on desktop and phones.
+    assert.match(box, /<span>Feedback<\/span>/);
+    assert.doesNotMatch(box, /hideLauncher/);
   });
 
   it("keeps file upload inputs inside the card on phones", async () => {

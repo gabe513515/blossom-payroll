@@ -12,15 +12,15 @@ describe("draggable feedback button", () => {
   it("keeps the button inside the viewport on every edge", () => {
     const viewport = { width: 390, height: 844 };
     const button = { width: 140, height: 48 };
-    assert.deepEqual(clampFeedbackPosition({ x: -50, y: -20 }, viewport, button), { x: 8, y: 8 });
-    assert.deepEqual(clampFeedbackPosition({ x: 1000, y: 2000 }, viewport, button), { x: 242, y: 788 });
+    assert.deepEqual(clampFeedbackPosition({ x: -50, y: -20 }, viewport, button), { x: 12, y: 12 });
+    assert.deepEqual(clampFeedbackPosition({ x: 1000, y: 2000 }, viewport, button), { x: 238, y: 784 });
     assert.deepEqual(clampFeedbackPosition({ x: 100, y: 300 }, viewport, button), { x: 100, y: 300 });
   });
 
   it("re-clamps a saved spot after the window shrinks or rotates", () => {
     const button = { width: 140, height: 48 };
     const saved = { x: 1100, y: 700 };
-    assert.deepEqual(clampFeedbackPosition(saved, { width: 844, height: 390 }, button), { x: 696, y: 334 });
+    assert.deepEqual(clampFeedbackPosition(saved, { width: 844, height: 390 }, button), { x: 692, y: 330 });
   });
 
   it("treats small movements as a tap and larger ones as a drag", () => {
