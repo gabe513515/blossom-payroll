@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
+import { MidYearHandoff, MigrationRequestForm } from "@/components/MidYearHandoff";
 import { PrintChecklistButton } from "@/components/PrintChecklistButton";
 import { PublicFooter } from "@/components/PublicFooter";
 import { SwitchInTenMinutes } from "@/components/SwitchInTenMinutes";
@@ -96,6 +97,8 @@ export default function SwitchPage() {
 
         <SwitchInTenMinutes id="switch-page-steps" showPageLink={false} />
 
+        <MidYearHandoff />
+
         <section
           id="switch-checklist"
           className="mx-auto max-w-6xl px-4 pb-12 sm:px-6"
@@ -137,6 +140,7 @@ export default function SwitchPage() {
             if you want a hand with the move.
           </p>
         </section>
+        <MigrationRequestForm />
       </main>
 
       <PublicFooter />

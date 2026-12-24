@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Plus } from "lucide-react";
 import { api, hoursLabel, money } from "@/lib/api";
-import { shiftPayPeriod, addDays, businessToday, formatDayLabel, formatRange, formatTime, payPeriodFor } from "@/lib/dates";
+import { shiftPayPeriod, businessToday, formatDayLabel, formatRange, formatTime, payPeriodFor } from "@/lib/dates";
 import type { Employee, PayFrequency, Timesheet, TimesheetStatus } from "@/lib/types";
 import { useAccess } from "@/components/AccessProvider";
 import { ClockPanel } from "@/components/ClockPanel";

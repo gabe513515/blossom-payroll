@@ -169,6 +169,9 @@ export function LandingPage() {
               <Link href="/calculator" className="inline-flex min-h-11 items-center rounded-full bg-pine px-5 text-sm font-semibold text-white">
                 Open the payroll calculator
               </Link>
+              <Link href="/calculator#paycheck-preview" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-5 text-sm font-medium text-pine-deep">
+                Preview a 2026 Texas paycheck
+              </Link>
               <a href="#walkthrough" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-5 text-sm font-medium text-pine-deep">
                 Ask for a walkthrough
               </a>
