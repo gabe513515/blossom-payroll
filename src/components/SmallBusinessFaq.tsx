@@ -3,8 +3,7 @@ import { SMALL_BUSINESS_FAQS } from "@/lib/small-business-faq";
 export function SmallBusinessFaq({ id = "small-business-faq" }: { id?: string }) {
   return (
     <section id={id} className="mx-auto max-w-6xl px-4 pb-12 sm:px-6" aria-labelledby={id + "-title"}>
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Buyer questions</p>
-      <h2 id={id + "-title"} className="mt-1 font-display text-3xl text-pine-deep">
+      <h2 id={id + "-title"} className="font-display text-3xl text-pine-deep">
         Small business payroll FAQ
       </h2>
       <div className="mt-4 grid gap-3">

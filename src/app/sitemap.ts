@@ -8,6 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const siteUrl = SITE_URL.replace(/\/+$/, "");
   return [
     { url: siteUrl, lastModified: new Date(), changeFrequency: "weekly", priority: 1 },
+    { url: `${siteUrl}/switch`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.9 },
     { url: `${siteUrl}/why-us`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.9 },
     { url: `${siteUrl}/employee`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.8 },
     { url: `${siteUrl}/midland-odessa-payroll`, lastModified: new Date(), changeFrequency: "weekly", priority: 0.9 },

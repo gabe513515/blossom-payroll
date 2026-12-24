@@ -14,8 +14,7 @@ export function CapabilitiesDisclosure({ id = "what-works-today" }: { id?: strin
   return (
     <section id={id} className="mx-auto max-w-6xl px-4 pb-12 sm:px-6" aria-labelledby={id + "-title"}>
       <div className="rounded-3xl border border-line bg-white p-5 sm:p-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Honest feature status</p>
-        <h2 id={id + "-title"} className="mt-1 font-display text-2xl text-pine-deep sm:text-3xl">
+        <h2 id={id + "-title"} className="font-display text-2xl text-pine-deep sm:text-3xl">
           {CAPABILITIES_TITLE}
         </h2>
         <div className="mt-4 grid gap-4 md:grid-cols-2">

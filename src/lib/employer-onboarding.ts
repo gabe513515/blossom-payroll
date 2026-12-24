@@ -37,7 +37,7 @@ export function buildEmployerOnboardingChecklist(state: EmployerOnboardingState)
     {
       key: "confirm_schedule",
       title: "Confirm your pay schedule",
-      description: "Verify your weekly, biweekly, or semimonthly pay frequency and payday offset.",
+      description: "Verify your weekly or biweekly pay frequency and payday offset.",
       href: "/company",
       cta: "Review schedule",
       done: state.hasPaySchedule,

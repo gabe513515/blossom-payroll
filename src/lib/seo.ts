@@ -1,3 +1,4 @@
+import { SOCIAL_PROFILES } from "@/lib/social";
 import type { Metadata } from "next";
 import { CALCULATOR_FAQS } from "@/lib/landing-content";
 import { SMALL_BUSINESS_FAQS } from "@/lib/small-business-faq";
@@ -85,6 +86,7 @@ export function organizationJsonLd() {
     logo: `${SITE_URL}/blossom-logo.jpg`,
     email: "gabeespinoza66@gmail.com",
     telephone: "432-994-5563",
+    sameAs: SOCIAL_PROFILES.map((profile) => profile.href),
     founder: {
       "@type": "Person",
       name: "Gabriel Eduardo Rafael Espinoza",

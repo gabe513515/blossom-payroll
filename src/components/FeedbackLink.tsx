@@ -9,7 +9,7 @@ export function FeedbackLink({ className = "" }: { className?: string }) {
       onClick={() => window.dispatchEvent(new Event(OPEN_FEEDBACK_EVENT))}
       className={className || "inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep"}
     >
-      Reviews &amp; suggestions
+      Feedback &amp; suggestions
     </button>
   );
 }

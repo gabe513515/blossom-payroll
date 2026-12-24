@@ -138,16 +138,14 @@ export default function WhyUsPage() {
       <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6" aria-labelledby="why-us-reasons">
         <h2 id="why-us-reasons" className="font-display text-3xl text-pine-deep">Every reason to choose Blossom Payroll</h2>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
-          {REASONS.map((reason, index) => (
+          {REASONS.map((reason) => (
             <article key={reason.title} className="rounded-3xl border border-line bg-white p-5 sm:p-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Reason {index + 1}</p>
-              <h3 className="mt-1 font-display text-2xl text-pine-deep">{reason.title}</h3>
+              <h3 className="font-display text-2xl text-pine-deep">{reason.title}</h3>
               <p className="mt-3 text-sm leading-6 text-muted">{reason.body}</p>
             </article>
           ))}
           <article className="rounded-3xl border border-pine/20 bg-paper p-5 sm:p-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">See it for yourself</p>
-            <h3 className="mt-1 font-display text-2xl text-pine-deep">Run the numbers with your own team</h3>
+            <h3 className="font-display text-2xl text-pine-deep">Run the numbers with your own team</h3>
             <div className="mt-4 flex flex-wrap gap-3">
               <Link href="/calculator" className="inline-flex min-h-11 items-center rounded-full bg-pine px-5 text-sm font-medium text-white">
                 Open the payroll calculator
@@ -170,8 +168,7 @@ export default function WhyUsPage() {
 
       <section className="mx-auto max-w-6xl px-4 pb-10 sm:px-6" aria-labelledby="why-us-savings">
         <div className="min-w-0 rounded-3xl border border-line bg-white p-5 sm:p-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Side-by-side savings</p>
-          <h2 id="why-us-savings" className="mt-1 font-display text-2xl text-pine-deep sm:text-3xl">
+          <h2 id="why-us-savings" className="font-display text-2xl text-pine-deep sm:text-3xl">
             Flat pricing vs. per-employee providers
           </h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">

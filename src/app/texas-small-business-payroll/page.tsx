@@ -38,7 +38,7 @@ const TEXAS_HIGHLIGHTS = [
 
 const TEXAS_WORKFLOW = [
   "Approve geofenced time-clock hours, meal breaks, and FLSA 40-hour overtime in one screen.",
-  "Run weekly, biweekly, or semimonthly payroll and publish printable pay stubs to the dedicated Employee Portal.",
+  "Run weekly or biweekly payroll and publish printable pay stubs to the dedicated Employee Portal.",
   "Export your NACHA .ach file or printable voucher checks and use the EFTPS summary to submit deposits with your bank or CPA.",
 ];
 

@@ -6,8 +6,7 @@ export function OpsBonusCallout({ compact = false }: { compact?: boolean }) {
     <section className="mx-auto max-w-6xl px-4 pb-12 sm:px-6">
       <div className="overflow-hidden rounded-[2rem] border border-line bg-white">
         <div className="bg-pine-deep px-6 py-7 text-white sm:px-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#ffd0e0]">Included at no extra cost</p>
-          <h2 className="mt-2 font-display text-3xl leading-tight sm:text-4xl">{OPS_BONUS_TITLE}</h2>
+          <h2 className="font-display text-3xl leading-tight sm:text-4xl">{OPS_BONUS_TITLE}</h2>
           <p className="mt-3 max-w-3xl text-sm leading-7 text-white/85 sm:text-base">{OPS_BONUS_SUMMARY}</p>
         </div>
         <div className={`grid gap-3 p-5 ${compact ? "md:grid-cols-2" : "md:grid-cols-2 lg:grid-cols-3"}`}>

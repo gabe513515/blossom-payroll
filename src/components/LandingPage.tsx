@@ -14,6 +14,8 @@ import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
 import { CapabilitiesDisclosure } from "@/components/CapabilitiesDisclosure";
 import { OpsBonusCallout } from "@/components/OpsBonusCallout";
 import { PublicFooter } from "@/components/PublicFooter";
+import { PricingComparisonChart } from "@/components/PricingComparisonChart";
+import { SwitchInTenMinutes } from "@/components/SwitchInTenMinutes";
 import { LeadForm } from "@/components/LeadForm";
 import { TAGLINE } from "@/lib/savings-calculator";
 import { BIN_CHARTS_PROFIT_POINTS, BIN_CHARTS_SUMMARY, BIN_CHARTS_TITLE, planPosTotals } from "@/lib/pos-public";
@@ -58,29 +60,29 @@ export function LandingPage() {
             <span className="block font-display text-2xl leading-none text-pine-deep">Payroll</span>
           </span>
         </Link>
-        <nav aria-label="Site" className="flex flex-wrap gap-2 sm:flex sm:flex-wrap sm:items-center [&>*]:shrink-0">
-<Link href="/why-us" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+        <nav aria-label="Site" className="flex flex-wrap gap-2 sm:gap-x-6 items-center [&>*]:shrink-0">
+<Link href="/why-us" className="inline-flex min-h-11 items-center text-sm font-medium text-pine-deep hover:underline">
             Why Us
           </Link>
-                    <a href="#pricing" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+                    <a href="#pricing" className="inline-flex min-h-11 items-center text-sm font-medium text-pine-deep hover:underline">
             Plans &amp; pricing
           </a>
-          <Link href="/compare" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+          <Link href="/compare" className="inline-flex min-h-11 items-center text-sm font-medium text-pine-deep hover:underline">
             Compare
           </Link>
-          <Link href="/calculator" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+          <Link href="/calculator" className="inline-flex min-h-11 items-center text-sm font-medium text-pine-deep hover:underline">
             Payroll calculator
           </Link>
-          <Link href="/pos" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+          <Link href="/pos" className="inline-flex min-h-11 items-center text-sm font-medium text-pine-deep hover:underline">
             POS add-on
           </Link>
-          <Link href="/templates" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+          <Link href="/templates" className="inline-flex min-h-11 items-center text-sm font-medium text-pine-deep hover:underline">
             Free templates
           </Link>
-          <Link href="/employee" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+          <Link href="/employee" className="inline-flex min-h-11 items-center text-sm font-medium text-pine-deep hover:underline">
             Employee Portal
           </Link>
-          <Link href="/signin" className="inline-flex min-h-11 items-center justify-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
+          <Link href="/signin" className="inline-flex min-h-11 items-center text-sm font-medium text-pine-deep hover:underline">
             Sign in
           </Link>
           <Link href="/signup" className="inline-flex min-h-11 items-center justify-center rounded-full bg-pine px-4 text-sm font-medium text-white">
@@ -91,33 +93,31 @@ export function LandingPage() {
 
       <section className="mx-auto max-w-6xl px-4 pb-10 pt-2 sm:px-6">
         <div className="overflow-hidden rounded-[2rem] border border-line bg-pine-deep text-white">
-          <div className="grid items-center gap-8 p-6 sm:p-10 lg:grid-cols-[1.25fr_0.75fr]">
+          <div className="grid items-center gap-8 p-6 sm:p-10 lg:grid-cols-[1fr_1.05fr]">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#ffd0e0]">For small businesses</p>
-              <h1 className="mt-3 font-display text-4xl leading-tight sm:text-6xl">Payroll pricing you can see before you sign up.</h1>
-              <p className="mt-4 max-w-2xl text-base leading-7 text-white/85 sm:text-lg">
-                Flat monthly plans at $49, $99, and $199. Time clock, breaks, scheduling, shift swaps and drops, offer letters, and handbooks are included. Worksite location checks turn on once you add your worksite location. No setup fees and no long-term contract.
+              <p className="text-sm font-medium text-[#ffd0e0]">Blossom Payroll · Midland, Texas</p>
+              <h1 className="mt-3 max-w-2xl font-display text-4xl leading-[1.1] sm:text-5xl lg:text-[3.4rem]">{TAGLINE}</h1>
+              <p className="mt-5 max-w-2xl text-base leading-7 text-white/85 sm:text-lg">
+                Flat monthly plans at $49, $99, and $199 for small businesses. Time clock, scheduling, offer letters, and handbooks are included, with no setup fees and no long-term contract.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full bg-white px-6 text-sm font-semibold text-pine-deep">
                   Add Your Company
                 </Link>
-                <Link href="/why-us" className="inline-flex min-h-12 items-center rounded-full bg-[#ffd0e0] px-6 text-sm font-semibold text-pine-deep">
-                  Why Us
-                </Link>
                 <Link href="/calculator" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
                   See your savings
                 </Link>
-                <Link href="/pos" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
-                  POS add-on
-                </Link>
-                <Link href="/templates" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
-                  Free templates bonus
+                <Link href="/why-us" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-6 text-sm font-medium text-white">
+                  Why Us
                 </Link>
               </div>
+              <p className="mt-5 text-sm leading-6 text-white/85">
+                New companies that call us directly get their first month free:{" "}
+                <a href="tel:4329945563" className="whitespace-nowrap font-semibold text-white underline">432-994-5563</a>
+              </p>
             </div>
-            <div className="grid place-items-center">
-              <Image src="/blossom-logo.jpg" alt="Cherry blossom tree" width={300} height={300} className="h-48 w-48 rounded-[1.75rem] object-cover sm:h-64 sm:w-64" />
+            <div className="min-w-0">
+              <PricingComparisonChart />
             </div>
           </div>
         </div>
@@ -239,8 +239,7 @@ export function LandingPage() {
         </p>
         <div className="mt-5 overflow-hidden rounded-[2rem] border border-line bg-white">
           <div className="bg-pine-deep px-6 py-7 text-white sm:px-8">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#ffd0e0]">Optional food-service profit control</p>
-            <h3 className="mt-2 font-display text-3xl leading-tight sm:text-4xl">{BIN_CHARTS_TITLE}</h3>
+            <h3 className="font-display text-3xl leading-tight sm:text-4xl">{BIN_CHARTS_TITLE}</h3>
             <p className="mt-3 max-w-3xl text-sm leading-7 text-white/85 sm:text-base">{BIN_CHARTS_SUMMARY}</p>
           </div>
           <div className="grid gap-3 p-5 md:grid-cols-3">
@@ -296,6 +295,8 @@ export function LandingPage() {
       </section>
 
       <CapabilitiesDisclosure />
+
+      <SwitchInTenMinutes id="home-switch-in-10-minutes" />
 
       <SwitchingSteps id="home-how-switching-works" />
 

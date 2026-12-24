@@ -145,6 +145,7 @@ function DirectoryDesk() {
   const [importCsv, setImportCsv] = useState("");
   const [importPreview, setImportPreview] = useState<EmployeeCsvParseResult | null>(null);
   const [importing, setImporting] = useState(false);
+  const [importDragging, setImportDragging] = useState(false);
   const [importSummary, setImportSummary] = useState("");
   const [savingOffer, setSavingOffer] = useState(false);
   const [offerEmailTouched, setOfferEmailTouched] = useState(false);
@@ -600,41 +601,64 @@ function DirectoryDesk() {
       {importOpen ? (
         <Modal title="Bulk Import Employees (CSV)" onClose={() => setImportOpen(false)}>
           <div className="grid gap-4">
-            <p className="text-sm text-muted">
-              Upload or paste a CSV with columns{" "}
-              <code className="rounded bg-paper px-1.5 py-0.5 text-xs text-pine-deep">
-                first_name,last_name,email,role,department,pay_rate,worker_type
-              </code>
-              . Plan employee limits are checked automatically.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium text-pine-deep">
-                <Upload size={15} />
-                Choose CSV file
-                <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  className="hidden"
-                  onChange={async (event) => {
-                    const file = event.target.files?.[0];
-                    if (!file) return;
-                    const text = await file.text();
-                    setImportCsv(text);
-                    setImportPreview(parseEmployeeCsv(text, new Date().toISOString().slice(0, 10)));
+            <div
+              onDragOver={(event) => {
+                event.preventDefault();
+                setImportDragging(true);
+              }}
+              onDragLeave={() => setImportDragging(false)}
+              onDrop={async (event) => {
+                event.preventDefault();
+                setImportDragging(false);
+                const file = event.dataTransfer.files?.[0];
+                if (!file) return;
+                const text = await file.text();
+                setImportCsv(text);
+                setImportPreview(parseEmployeeCsv(text, new Date().toISOString().slice(0, 10)));
+              }}
+              className={
+                "rounded-2xl border border-dashed p-4 " +
+                (importDragging ? "border-pine bg-paper" : "border-line bg-white")
+              }
+            >
+              <p className="text-sm font-semibold text-pine-deep">
+                Switching from another provider? Drop your exported employee CSV here
+              </p>
+              <p className="mt-1 text-sm leading-6 text-muted">
+                Column names from your current payroll provider are matched automatically, including Employee Name or
+                Full Name, First Name and Last Name, Work Email, Job Title or Position, Pay Type, Hourly Rate, Annual
+                Salary, Hire Date or Start Date, Phone, Department, and Status. Annual salaries are converted to an
+                hourly rate (salary divided by 2,080 hours). Plan employee limits are checked automatically.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-medium text-pine-deep">
+                  <Upload size={15} />
+                  Choose CSV file
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    className="hidden"
+                    onChange={async (event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) return;
+                      const text = await file.text();
+                      setImportCsv(text);
+                      setImportPreview(parseEmployeeCsv(text, new Date().toISOString().slice(0, 10)));
+                    }}
+                  />
+                </label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    const sample = buildEmployeeCsvTemplate();
+                    setImportCsv(sample);
+                    setImportPreview(parseEmployeeCsv(sample, new Date().toISOString().slice(0, 10)));
                   }}
-                />
-              </label>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  const sample = buildEmployeeCsvTemplate();
-                  setImportCsv(sample);
-                  setImportPreview(parseEmployeeCsv(sample, new Date().toISOString().slice(0, 10)));
-                }}
-              >
-                Load sample CSV
-              </Button>
+                >
+                  Load sample CSV
+                </Button>
+              </div>
             </div>
             <textarea
               className={`${inputClass} min-h-36 font-mono text-xs`}
@@ -652,11 +676,24 @@ function DirectoryDesk() {
                   Ready to import: {importPreview.rows.length} valid row{importPreview.rows.length === 1 ? "" : "s"}
                   {importPreview.errors.length > 0 ? ` · ${importPreview.errors.length} issue${importPreview.errors.length === 1 ? "" : "s"}` : ""}
                 </p>
+                {importPreview.mappedColumns.length > 0 ? (
+                  <p className="mt-2 leading-5 text-muted">
+                    <span className="font-medium text-pine-deep">Columns matched:</span>{" "}
+                    {importPreview.mappedColumns.map((col) => `${col.source} to ${col.target}`).join(" · ")}
+                  </p>
+                ) : null}
+                {importPreview.ignoredColumns.length > 0 ? (
+                  <p className="mt-1 leading-5 text-muted">
+                    <span className="font-medium text-pine-deep">Columns not used:</span>{" "}
+                    {importPreview.ignoredColumns.join(", ")}
+                  </p>
+                ) : null}
                 {importPreview.rows.length > 0 ? (
                   <ul className="mt-2 grid gap-1 text-muted">
                     {importPreview.rows.slice(0, 5).map((row) => (
                       <li key={row.rowNumber}>
                         Row {row.rowNumber}: {row.firstName} {row.lastName} ({row.workerType.toUpperCase()}) · {row.role} · ${row.payRate.toFixed(2)}/hr
+                        {row.convertedFromSalary ? " (from annual salary)" : ""}
                       </li>
                     ))}
                     {importPreview.rows.length > 5 ? <li>…and {importPreview.rows.length - 5} more</li> : null}
