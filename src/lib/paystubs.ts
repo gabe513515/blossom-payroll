@@ -33,6 +33,7 @@ export type PrintableStub = {
   stateWithholding: number;
   socialSecurity: number;
   medicare: number;
+  additionalMedicare: number;
   withholding: number;
   retirementEmployee: number;
   retirementEmployer: number;
@@ -44,6 +45,7 @@ export type PrintableStub = {
     stateWithholding: number;
     socialSecurity: number;
     medicare: number;
+    additionalMedicare: number;
     withholding: number;
     retirementEmployee: number;
     otherDeductions: number;
@@ -88,6 +90,7 @@ export async function loadPrintableStub(companyId: number, runId: number, employ
       state_withholding: string | number;
       social_security: string | number;
       medicare: string | number;
+      additional_medicare: string | number | null;
       retirement_employee: string | number;
       retirement_employer: string | number;
       other_deductions: string | number;
@@ -97,7 +100,7 @@ export async function loadPrintableStub(companyId: number, runId: number, employ
               d.name as department_name, r.period_start::text as period_start, r.period_end::text as period_end,
               r.paid_at::text as paid_at, r.status, s.regular_hours, s.overtime_hours, s.pay_rate, s.regular_pay,
               s.overtime_pay, s.tips, s.gross_pay, s.withholding, s.federal_withholding, s.state_withholding,
-              s.social_security, s.medicare, s.retirement_employee, s.retirement_employer, s.other_deductions, s.net_pay
+              s.social_security, s.medicare, s.additional_medicare, s.retirement_employee, s.retirement_employer, s.other_deductions, s.net_pay
        from pay_stubs s
        join pay_runs r on r.id = s.pay_run_id
        join employees e on e.id = s.employee_id
@@ -114,12 +117,13 @@ export async function loadPrintableStub(companyId: number, runId: number, employ
     state_withholding: string | number;
     social_security: string | number;
     medicare: string | number;
+    additional_medicare: string | number | null;
     withholding: string | number;
     retirement_employee: string | number;
     other_deductions: string | number;
     net_pay: string | number;
   }>(
-    `select s.gross_pay, s.federal_withholding, s.state_withholding, s.social_security, s.medicare, s.withholding,
+    `select s.gross_pay, s.federal_withholding, s.state_withholding, s.social_security, s.medicare, s.additional_medicare, s.withholding,
             s.retirement_employee, s.other_deductions, s.net_pay
      from pay_stubs s
      join pay_runs r on r.id = s.pay_run_id
@@ -133,6 +137,7 @@ export async function loadPrintableStub(companyId: number, runId: number, employ
       stateWithholding: sum.stateWithholding + num(item.state_withholding),
       socialSecurity: sum.socialSecurity + num(item.social_security),
       medicare: sum.medicare + num(item.medicare),
+      additionalMedicare: sum.additionalMedicare + num(item.additional_medicare),
       withholding: sum.withholding + num(item.withholding),
       retirementEmployee: sum.retirementEmployee + num(item.retirement_employee),
       otherDeductions: sum.otherDeductions + num(item.other_deductions),
@@ -144,6 +149,7 @@ export async function loadPrintableStub(companyId: number, runId: number, employ
       stateWithholding: 0,
       socialSecurity: 0,
       medicare: 0,
+      additionalMedicare: 0,
       withholding: 0,
       retirementEmployee: 0,
       otherDeductions: 0,
@@ -174,6 +180,7 @@ export async function loadPrintableStub(companyId: number, runId: number, employ
     stateWithholding: num(row.state_withholding),
     socialSecurity: num(row.social_security),
     medicare: num(row.medicare),
+    additionalMedicare: num(row.additional_medicare),
     withholding: num(row.withholding),
     retirementEmployee: num(row.retirement_employee),
     retirementEmployer: num(row.retirement_employer),
