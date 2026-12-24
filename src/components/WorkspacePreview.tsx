@@ -42,9 +42,7 @@ export function WorkspacePreview() {
       <div className="rounded-[2rem] border border-line bg-white p-5 sm:p-8">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <span className="inline-flex items-center rounded-full border border-copper/35 bg-[#fff7fb] px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em] text-copper">
-              Sample workspace preview — illustrative data
-            </span>
+            <p className="text-sm font-medium text-copper">Sample workspace preview — illustrative data</p>
             <h2
               id="workspace-preview-heading"
               className="mt-3 font-display text-3xl leading-tight text-pine-deep sm:text-4xl"
@@ -324,7 +322,7 @@ export function WorkspacePreview() {
                 <div className="rounded-2xl border border-pine/30 bg-[#f4f8ff] p-4 text-sm">
                   <p className="font-semibold text-pine-deep">Includes Bin Charts &amp; Food Waste Control</p>
                   <p className="mt-1 text-xs leading-5 text-muted">
-                    Add Blossom POS to any payroll tier for a flat $100/mo ($1,000/yr) — works on iPads, Android
+                    Add Blossom POS to any payroll tier for a flat $100/mo ($1,000/yr). It works on iPads, Android
                     tablets, and touchscreen POS terminals with zero per-register fees.
                   </p>
                   <Link href="/pos" className="mt-2 inline-block text-xs font-semibold text-pine underline">

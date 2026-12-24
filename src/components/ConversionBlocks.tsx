@@ -37,8 +37,7 @@ const INDUSTRIES = [
 export function SwitchingSteps({ id = "how-switching-works" }: { id?: string }) {
   return (
     <section id={id} className="mx-auto max-w-6xl px-4 pb-12 sm:px-6" aria-labelledby={id + "-title"}>
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Simple from day one</p>
-      <h2 id={id + "-title"} className="mt-1 font-display text-3xl text-pine-deep">How switching works</h2>
+      <h2 id={id + "-title"} className="font-display text-3xl text-pine-deep">How switching works</h2>
       <ol className="mt-5 grid gap-4 md:grid-cols-3">
         {STEPS.map((step, index) => (
           <li key={step.title} className="rounded-3xl border border-line bg-white p-5">
@@ -63,8 +62,7 @@ export function SwitchingSteps({ id = "how-switching-works" }: { id?: string }) 
 export function IndustryGrid({ id = "built-for-your-business" }: { id?: string }) {
   return (
     <section id={id} className="mx-auto max-w-6xl px-4 pb-12 sm:px-6" aria-labelledby={id + "-title"}>
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Made for small teams</p>
-      <h2 id={id + "-title"} className="mt-1 font-display text-3xl text-pine-deep">Built for your kind of business</h2>
+      <h2 id={id + "-title"} className="font-display text-3xl text-pine-deep">Built for your kind of business</h2>
       <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {INDUSTRIES.map((industry) => (
           <article key={industry.title} className="rounded-3xl border border-line bg-white p-5">
@@ -83,12 +81,11 @@ export function SetupHelpBanner() {
       <div className="rounded-[2rem] bg-pine-deep p-6 text-white sm:p-8">
         <div className="grid gap-5 md:grid-cols-[1.4fr_auto] md:items-center">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#ffd0e0]">Free hands-on setup help</p>
-            <h2 id="setup-help-title" className="mt-2 font-display text-2xl leading-tight sm:text-3xl">
+            <h2 id="setup-help-title" className="font-display text-2xl leading-tight sm:text-3xl">
               Switching from another provider, or running payroll for the first time?
             </h2>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-white/85 sm:text-base">
-              Call Gabriel or Timothy directly for personal setup help. New companies that call us directly get their first month free.
+              Free hands-on setup help: call Gabriel or Timothy directly. New companies that call us directly get their first month free.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">

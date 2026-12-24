@@ -34,8 +34,7 @@ export function BusinessSizePricing({ id = "pick-your-size" }: { id?: string }) 
       <div className="min-w-0 rounded-3xl border border-line bg-white p-5 sm:p-6">
         <div className="grid gap-6 lg:grid-cols-[1fr_1fr] lg:items-center">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Instant pricing, no sales call</p>
-            <h2 id={id + "-title"} className="mt-1 font-display text-2xl text-pine-deep sm:text-3xl">
+            <h2 id={id + "-title"} className="font-display text-2xl text-pine-deep sm:text-3xl">
               Pick your business size
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted">

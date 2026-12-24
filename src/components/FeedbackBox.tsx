@@ -312,7 +312,7 @@ export function FeedbackBox() {
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll</p>
                 <h2 id="feedback-title" className="font-display text-2xl text-pine-deep">
-                  Reviews &amp; suggestions
+                  Feedback &amp; suggestions
                 </h2>
               </div>
               <button

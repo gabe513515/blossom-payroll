@@ -89,7 +89,7 @@ export default function MidlandOdessaPayrollPage() {
             Flat-rate payroll built for Midland &amp; Odessa small businesses
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-7 text-muted">
-            Run weekly, biweekly, or semimonthly payroll without per-employee fees. Starting at $49/mo for up to 15
+            Run weekly or biweekly payroll without per-employee fees. Starting at $49/mo for up to 15
             employees, with NACHA .ach bank files, printable checks, EFTPS deposit summaries, time tracking, and a
             dedicated Employee Portal included.
           </p>
