@@ -172,12 +172,30 @@ export function ContractorW9Form() {
             <input className={inputClass} inputMode="numeric" value={form.postalCode} onChange={(e) => setForm({ ...form, postalCode: e.target.value })} required />
           </label>
         </div>
+        <div className="rounded-2xl border border-line bg-paper p-4 text-sm leading-6 sm:col-span-2">
+          <p className="font-semibold text-pine-deep">Part II · Certification</p>
+          <p className="mt-1">Under penalties of perjury, I certify that:</p>
+          <ol className="mt-1 list-decimal space-y-1 pl-5">
+            <li>The number shown on this form is my correct taxpayer identification number (or I am waiting for a number to be issued to me); and</li>
+            <li>
+              I am not subject to backup withholding because: (a) I am exempt from backup withholding, or (b) I have not been notified by the Internal Revenue Service (IRS) that I am subject to backup withholding as a result of a failure to report all interest or dividends, or (c) the IRS has notified me that I am no longer subject to backup withholding; and
+            </li>
+            <li>I am a U.S. citizen or other U.S. person; and</li>
+            <li>The FATCA code(s) entered on this form (if any) indicating that I am exempt from FATCA reporting is correct.</li>
+          </ol>
+          <p className="mt-2 text-muted">
+            If the IRS has notified you that you are currently subject to backup withholding, do not check the box below. Instead, give your employer (the payer) a paper IRS Form W-9 with item 2 crossed out.
+          </p>
+        </div>
         <label className="flex items-start gap-2 text-sm sm:col-span-2">
-          <input type="checkbox" className="mt-1 h-5 w-5" checked={form.certified} onChange={(e) => setForm({ ...form, certified: e.target.checked })} />
+          <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={form.certified} onChange={(e) => setForm({ ...form, certified: e.target.checked })} />
           <span>
-            Under penalties of perjury, I certify that the tax ID number above is correct and that I am a U.S. person.
+            Under penalties of perjury, I certify that all four Part II statements above are true and correct.
           </span>
         </label>
+        <p className="text-xs leading-5 text-muted sm:col-span-2">
+          Electronic signature notice: signing this W-9 electronically is voluntary. By typing your name and submitting, you agree to sign electronically under the federal E-SIGN Act and the Texas Uniform Electronic Transactions Act. If you prefer, you may give your employer a signed paper IRS Form W-9 instead. You can print or save a copy of your signed W-9 details for your records.
+        </p>
         <label className="text-sm sm:col-span-2">
           E-signature (type your legal name)
           <input className={inputClass} value={form.signature} onChange={(e) => setForm({ ...form, signature: e.target.value })} required />

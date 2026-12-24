@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { blossomCost, COMPETITORS, estimateCompetitorCost } from "@/lib/compare-data";
+import { LargeBusinessCallout } from "@/components/LargeBusinessCallout";
 import { PLANS } from "@/lib/plans";
 
 const SIZES = [
@@ -88,6 +89,11 @@ export function BusinessSizePricing({ id = "pick-your-size" }: { id?: string }) 
             </div>
           </div>
         </div>
+        {plan.tier === PLANS[2].tier ? (
+          <div className="mt-6">
+            <LargeBusinessCallout id={id + "-large-business"} />
+          </div>
+        ) : null}
       </div>
     </section>
   );

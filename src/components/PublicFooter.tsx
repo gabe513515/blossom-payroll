@@ -112,12 +112,15 @@ export function PublicFooter() {
               <li>
                 <Link href="/terms" className={linkClass}>Terms</Link>
               </li>
+              <li>
+                <Link href="/accessibility" className={linkClass}>Accessibility</Link>
+              </li>
             </ul>
           </div>
         </div>
 
         <p className="mt-8 border-t border-line pt-5 text-xs leading-5 text-muted">{FOOTER_DISCLAIMER}</p>
-        <p className="pb-24 pt-3 text-xs text-muted sm:pb-6">© 2026 Blossom Payroll · Owned by Gabriel Eduardo Rafael Espinoza</p>
+        <p className="pb-24 pt-3 text-xs text-muted sm:pb-6">© 2026 Blossom Payroll · Owned by Gabriel Eduardo Rafael Espinoza &amp; Timothy Galloway</p>
       </div>
     </footer>
   );

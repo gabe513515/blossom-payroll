@@ -65,6 +65,7 @@ export default function OnboardingPage() {
   const [declineReason, setDeclineReason] = useState("");
   const [password, setPassword] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [achAuthorized, setAchAuthorized] = useState(false);
   const [accountFieldErrors, setAccountFieldErrors] = useState<Record<string, string>>({});
   const accountFieldNodes = useRef<Record<string, HTMLElement | null>>({});
   const accountBannerRef = useRef<HTMLDivElement | null>(null);
@@ -142,6 +143,8 @@ export default function OnboardingPage() {
     if (!state.i9Completed) return 5;
     return 6;
   }, [state]);
+
+  const bankEntered = Boolean(details.bankName.trim() || details.bankRouting.trim() || details.bankAccount.trim());
 
   async function submit(path: string, body: unknown) {
     setSaving(true);
@@ -356,7 +359,42 @@ export default function OnboardingPage() {
                   <option value="savings">Savings</option>
                 </select>
               </Field>
-              <Button disabled={saving} onClick={() => void submit("/details", details)}>
+              {bankEntered ? (
+                <div className="grid gap-2 rounded-2xl border border-line bg-paper p-4">
+                  <p className="text-sm font-semibold text-pine-deep">Direct deposit ACH authorization</p>
+                  <label className="flex items-start gap-3 text-sm leading-6">
+                    <input
+                      type="checkbox"
+                      className="mt-1 h-5 w-5 shrink-0"
+                      checked={achAuthorized}
+                      onChange={(event) => setAchAuthorized(event.target.checked)}
+                      aria-describedby="ach-authorization-note"
+                    />
+                    <span>
+                      I authorize {state.companyName || "my employer"}, as the ACH Originator, to send my pay by direct
+                      deposit (ACH credit) to the bank account above, and to make correcting entries if a deposit is sent
+                      in error.
+                    </span>
+                  </label>
+                  <p id="ach-authorization-note" className="text-xs leading-5 text-muted">
+                    This authorization stays in effect until you cancel it by telling your employer in writing or as your
+                    employer directs, allowing reasonable time to act on your request. Checking this box and saving is your
+                    electronic signature under the federal E-SIGN Act and the Texas Uniform Electronic Transactions Act. You
+                    may ask your employer for a paper copy of this authorization.
+                  </p>
+                </div>
+              ) : null}
+              <Button
+                disabled={saving}
+                onClick={() => {
+                  if (bankEntered && !achAuthorized) {
+                    setError("Check the direct deposit ACH authorization box to save your bank details, or clear the bank fields to skip direct deposit.");
+                    return;
+                  }
+                  setError("");
+                  void submit("/details", details);
+                }}
+              >
                 Save onboarding details
               </Button>
             </section>

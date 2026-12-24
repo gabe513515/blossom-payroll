@@ -282,6 +282,12 @@ export default function MyPayPage() {
             )}
             <p className="mt-3 text-xs leading-5 text-muted">
               This summary reflects your recorded Blossom Payroll pay stubs for quick reference. Official filed {taxFormLabel} copies are issued by your employer after year-end.
+              {isContractor ? null : (
+                <>
+                  {" "}
+                  Under IRS rules (26 CFR § 31.6051-1(j)), you can always ask your employer for a paper copy of your official Form W-2. Your employer may deliver your official Form W-2 only electronically if you have affirmatively agreed to electronic delivery, and you may withdraw that agreement.
+                </>
+              )}
             </p>
           </section>
 
