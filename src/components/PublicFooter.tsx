@@ -11,6 +11,8 @@ export function PublicFooter() {
         <p>
           <Link href="/why-us" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Why Us</Link>
           {" · "}
+          <Link href="/employee" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Employee Portal</Link>
+          {" · "}
           <Link href="/compare" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Compare</Link>
           {" · "}
           <Link href="/calculator" className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-pine-deep">Payroll calculator</Link>

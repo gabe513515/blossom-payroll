@@ -97,10 +97,15 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
     return <AccessContext.Provider value={access}>{children}</AccessContext.Provider>;
   }
   const onTemplates = pathname === "/templates" || pathname.startsWith("/templates/") || pathname === "/compare" || pathname === "/trust" || pathname === "/calculator";
-  if (access.companyId == null && !onTemplates) {
-    return <CompanySetup access={access} onReady={() => void load()} />;
+  if (access.companyId == null && !onTemplates && pathname !== "/employee") {
+    return <EmployeeAccountGate access={access} onReady={() => void load()} />;
   }
   if (!access.billingActive && !onTemplates) {
+    const owner = access.role === "admin" || access.firm;
+    if (!owner) {
+      // Employees and managers never see employer billing or company setup.
+      return <EmployeeBillingPaused access={access} />;
+    }
     if (pathname !== "/billing") {
       if (typeof window !== "undefined") window.location.replace("/billing");
       return <p className="px-4 py-8 text-sm text-muted">Payment is required before payroll opens…</p>;
@@ -148,6 +153,86 @@ function ConfirmEmailGate({ email }: { email: string }) {
             Sign out
           </button>
         </div>
+      </section>
+    </main>
+  );
+}
+
+function signOutTo(path: string) {
+  void fetch("/api/auth/logout", { method: "POST" }).then(() => {
+    window.location.href = path;
+  });
+}
+
+function EmployeeAccountGate({ access, onReady }: { access: Access; onReady: () => void }) {
+  const [employer, setEmployer] = useState(false);
+  useEffect(() => {
+    if (access.firm) return;
+    try {
+      const pending =
+        window.localStorage.getItem("blossom-pending-company") ?? window.sessionStorage.getItem("blossom-pending-company");
+      if (pending) setEmployer(true);
+    } catch {
+      /* ignore */
+    }
+  }, [access.firm]);
+  if (employer || access.firm) return <CompanySetup access={access} onReady={onReady} />;
+  return (
+    <main className="grid min-h-screen place-items-center bg-paper px-4 py-10">
+      <section className="w-full max-w-xl rounded-[2rem] border border-line bg-white p-6 sm:p-8">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Employee Portal</p>
+        <h1 className="mt-2 font-display text-3xl text-pine-deep sm:text-4xl">Your employee account is not linked yet</h1>
+        <p className="mt-3 text-sm leading-6 text-muted">
+          You are signed in as <strong>{access.email}</strong>, but this email is not connected to an employer on Blossom Payroll yet.
+          Employees never create a company. Ask your employer to add this exact email to your employee record or send you an invite, then sign in again.
+        </p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center rounded-full bg-pine px-5 text-sm font-medium text-white"
+            onClick={() => onReady()}
+          >
+            Check again
+          </button>
+          <a href="tel:4329945563" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-5 text-sm text-pine-deep">
+            Call 432-994-5563
+          </a>
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-5 text-sm text-pine-deep"
+            onClick={() => signOutTo("/employee")}
+          >
+            Sign out
+          </button>
+        </div>
+        <p className="mt-6 text-sm leading-6 text-muted">
+          Own a business and want to run payroll?{" "}
+          <button type="button" className="font-medium text-pine-deep underline" onClick={() => setEmployer(true)}>
+            I am an employer, create my company
+          </button>
+        </p>
+      </section>
+    </main>
+  );
+}
+
+function EmployeeBillingPaused({ access }: { access: Access }) {
+  return (
+    <main className="grid min-h-screen place-items-center bg-paper px-4 py-10">
+      <section className="w-full max-w-xl rounded-[2rem] border border-line bg-white p-6 sm:p-8">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Employee Portal</p>
+        <h1 className="mt-2 font-display text-3xl text-pine-deep sm:text-4xl">Your Employee Portal is paused</h1>
+        <p className="mt-3 text-sm leading-6 text-muted">
+          {access.companyName || "Your employer"} does not have an active Blossom Payroll subscription right now, so the Employee Portal is paused.
+          Please ask your employer. You do not need to create a company or pay anything.
+        </p>
+        <button
+          type="button"
+          className="mt-5 inline-flex min-h-11 items-center rounded-full border border-line bg-white px-5 text-sm text-pine-deep"
+          onClick={() => signOutTo("/employee")}
+        >
+          Sign out
+        </button>
       </section>
     </main>
   );

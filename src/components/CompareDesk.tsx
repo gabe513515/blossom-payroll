@@ -73,7 +73,7 @@ export function CompareDesk() {
           <table className="w-full min-w-[640px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-line text-xs uppercase tracking-wide text-muted">
-                <th className="py-3 pr-4">Provider</th>
+                <th className="py-3 pr-4">Pricing model compared</th>
                 <th className="py-3 pr-4">Pricing model</th>
                 <th className="py-3 pr-4">Estimated cost ({teamSize} staff)</th>
                 <th className="py-3 pr-4">Difference vs Blossom</th>
@@ -117,7 +117,7 @@ export function CompareDesk() {
         </div>
 
         <p className="mt-4 text-xs leading-5 text-muted">
-          Competitor figures above use typical published starting rates or standard small-business quote ranges for comparison. ADP and Paychex quote custom fees that often include extra per-run, W-2, or timekeeping charges. Blossom Payroll estimates tax withholding and creates CPA and NACHA/ACH exports, while your business or its CPA files and pays payroll taxes. Automated direct deposit and automated tax filing through Check are not live yet.
+          Comparison figures above are illustrative estimates based on common industry base-plus-per-employee fee models (for example, about $40 to $50 base plus $6 to $12 per employee per month), not quotes from or prices of any specific company. Some providers quote custom fees that can include extra per-run, W-2, or timekeeping charges. Blossom Payroll estimates tax withholding and creates CPA and NACHA/ACH exports, while your business or its CPA files and pays payroll taxes. Automated direct deposit and automated tax filing through Check are not live yet.
         </p>
       </section>
 

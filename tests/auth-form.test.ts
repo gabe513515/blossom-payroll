@@ -108,7 +108,7 @@ describe("auth form error visibility", () => {
     assert.doesNotMatch(signIn, /\{error \? <p className="mt-4 text-sm text-alert">\{error\}<\/p> : null\}/);
 
     const alertIndex = signIn.indexOf("<AuthErrorAlert");
-    const submitIndex = signIn.indexOf('signup ? (saving ? "Setting up…" : "Add Company & Create Login")');
+    const submitIndex = signIn.indexOf('signup ? (saving ? "Setting up…" : employeePortal || !companyName.trim() ? "Create Employee Login" : "Add Company & Create Login")');
     assert.ok(alertIndex > 0 && submitIndex > alertIndex, "SignInScreen should render the red alert above the submit button");
 
     const resetAlert = reset.indexOf("<AuthErrorAlert");

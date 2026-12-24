@@ -11,9 +11,9 @@ import { pageMetadata } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Compare Blossom Payroll vs ADP, Gusto, Paychex, QuickBooks & Square",
+  title: "Compare Blossom Payroll Flat Pricing vs Typical Per-Employee Payroll",
   description:
-    "See how Blossom Payroll's flat $49, $99, and $199 monthly plans compare side by side against ADP, Gusto, Paychex, QuickBooks Payroll, and Square Payroll. Why spend more when you can pay less with Blossom Payroll?",
+    "See how Blossom Payroll's flat $49, $99, and $199 monthly plans compare side by side with illustrative estimates of typical per-employee payroll pricing. Why spend more when you can pay less with Blossom Payroll?",
   path: "/compare",
 });
 
@@ -80,7 +80,7 @@ export default function ComparePage() {
             <h2 className="font-display text-2xl text-pine-deep">Where we stay upfront with you</h2>
             <ul className="mt-3 grid gap-2 text-sm leading-6 text-muted">
               <li>Blossom Payroll calculates federal, state, Social Security, and Medicare withholding estimates and produces CPA-ready reports, while your business or your CPA files and pays payroll taxes. Automated direct deposit and automated tax filing through Check are not live yet.</li>
-              <li>If you need a provider that automatically submits IRS 941/940 filings and debits tax payments for you today, a full-service tax-filing provider like ADP or Gusto may fit that specific requirement better.</li>
+              <li>If you need a provider that automatically submits IRS 941/940 filings and debits tax payments for you today, a traditional full-service tax-filing provider may fit that specific requirement better.</li>
               <li>Card payments inside Blossom POS require Stripe setup for your business.</li>
             </ul>
           </article>

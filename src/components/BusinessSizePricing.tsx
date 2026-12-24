@@ -77,7 +77,7 @@ export function BusinessSizePricing({ id = "pick-your-size" }: { id?: string }) 
               <span className="font-semibold">{usd(annualSavings)}/year</span>
             </p>
             <p className="mt-1 text-xs leading-5 text-muted">
-              Typical cost is the average of the published or typical per-person rates on our comparison page (about {usd(typical)}/mo for {choice.sample} employees). Your current bill may differ.
+              Typical cost is an illustrative estimate based on common industry base-plus-per-employee fee models, averaged from the examples on our comparison page (about {usd(typical)}/mo for {choice.sample} employees). Your current bill may differ.
             </p>
             <div className="mt-4 flex flex-wrap gap-3">
               <Link href={`/signup?plan=${plan.tier}`} className="inline-flex min-h-12 items-center rounded-full bg-pine px-6 text-sm font-semibold text-white hover:bg-pine-deep">

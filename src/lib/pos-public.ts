@@ -66,11 +66,6 @@ export const POS_FEATURES = [
     detail:
       "The restock sheet flags items at the reorder point or projected to run out within 3 days, suggests an order quantity, and records ordered and received stock.",
   },
-  {
-    title: "Optional Bin Charts & Food Waste Control",
-    detail:
-      "Food shops can opt in to hourly bin charts built from completed POS sales. Managers log prep and waste, then review food cost, including logged waste, against profit.",
-  },
 ] as const;
 
 export const POS_STEPS = [

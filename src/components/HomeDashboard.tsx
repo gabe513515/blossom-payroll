@@ -55,7 +55,7 @@ export function HomeDashboard() {
     return (
       <div>
         <section className="mb-5 rounded-[2rem] border border-line bg-white p-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">My home</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Employee Portal</p>
           <h1 className="mt-2 font-display text-4xl text-pine-deep">Welcome, {access.name}</h1>
           <p className="mt-2 text-sm text-muted">Your clock, hours, payday, and pay stubs stay on this page.</p>
         </section>

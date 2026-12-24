@@ -41,9 +41,9 @@ describe("Compare and Trust public pages", () => {
     assert.equal(blossomCost(80, "month"), 199);
     assert.equal(blossomCost(80, "year"), 1990);
 
-    const gusto = COMPETITORS.find((c) => c.id === "gusto")!;
-    assert.equal(estimateCompetitorCost(gusto, 15, "month"), 49 + 6 * 15);
-    assert.equal(estimateCompetitorCost(gusto, 15, "year"), (49 + 6 * 15) * 12);
+    const entryTier = COMPETITORS.find((c) => c.id === "entry-tier")!;
+    assert.equal(estimateCompetitorCost(entryTier, 15, "month"), 49 + 6 * 15);
+    assert.equal(estimateCompetitorCost(entryTier, 15, "year"), (49 + 6 * 15) * 12);
   });
 
   it("exposes /compare and /trust publicly and includes them in sitemap", () => {

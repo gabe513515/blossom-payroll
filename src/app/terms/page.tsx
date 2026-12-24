@@ -126,7 +126,7 @@ export default function TermsPage() {
             Card processing, identity verification (KYC), and payouts are provided directly by Stripe under Stripe&apos;s
             Connected Account Agreement. Blossom POS uses Direct Charges on the merchant&apos;s connected account, the
             Express Dashboard, Stripe-managed pricing, and Stripe-managed negative balance liability. Funds from card
-            sales go to the merchant&apos;s Stripe account. Blossom Payroll does not take Toast-style processing fees and
+            sales go to the merchant&apos;s Stripe account. Blossom Payroll does not add its own card processing fees and
             does not hold merchant card proceeds.
           </p>
           <p>Each merchant is solely responsible for:</p>

@@ -140,7 +140,7 @@ export function BillingDesk() {
     return (appliedPromo?.promoCode || promoCode).trim();
   }
 
-  /** FIRSTMONTH only works on monthly billing, so block it in the UI before calling the server. */
+  /** The first-month-free code only works on monthly billing, so block it in the UI before calling the server. */
   function monthlyOnlyPromoBlocked(intervalValue: BillingInterval) {
     return checkoutPromoCode().toUpperCase() === FIRST_MONTH_PROMO_CODE && intervalValue === "year";
   }

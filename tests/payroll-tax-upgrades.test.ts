@@ -104,7 +104,7 @@ describe("2026 IRS & SSA tax constants", () => {
 
 describe("Mid-year Prior YTD, 1099-NEC, Form 941, and Form 940", () => {
   it("applies prior YTD SS & FUTA caps, isolates 1099 contractors from W-2/941/940, and produces accurate worksheets", async () => {
-    const { companyId, departmentId, stamp } = await createPayrollCompany("adp-upgrades");
+    const { companyId, departmentId, stamp } = await createPayrollCompany("tax-upgrades");
 
     // 1. W-2 employee switching mid-year with $184,000 prior SS wages & $6,500 prior FUTA wages in 2026
     const w2Inserted = await sql<{ id: number }>(

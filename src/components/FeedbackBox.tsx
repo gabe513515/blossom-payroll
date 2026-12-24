@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GripVertical, MessageSquareHeart, Star, X } from "lucide-react";
+import { GripVertical, MessageCircleHeart, Star, X } from "lucide-react";
 import {
   FEEDBACK_EDGE_MARGIN,
   FEEDBACK_POSITION_KEY,
@@ -294,7 +294,7 @@ export function FeedbackBox() {
           }
         >
           <GripVertical size={16} aria-hidden="true" className="opacity-70 max-sm:hidden" />
-          <MessageSquareHeart size={18} aria-hidden="true" />
+          <MessageCircleHeart size={18} aria-hidden="true" />
           <span className="max-sm:sr-only">Feedback</span>
         </button>
       ) : null}
@@ -328,7 +328,7 @@ export function FeedbackBox() {
             {sent ? (
               <div className="py-4 text-center" role="status">
                 <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#e5f3eb] text-leaf">
-                  <MessageSquareHeart size={26} aria-hidden="true" />
+                  <MessageCircleHeart size={26} aria-hidden="true" />
                 </div>
                 <p className="mt-4 font-display text-2xl text-pine-deep">Thank you!</p>
                 <p className="mt-2 text-sm leading-6 text-muted">
