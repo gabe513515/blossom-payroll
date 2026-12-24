@@ -15,14 +15,15 @@ import {
   COMPETITORS,
   estimateCompetitorCost,
 } from "@/lib/compare-data";
-import { pageMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/JsonLd";
+import { absoluteUrl, pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = pageMetadata({
   title: "Why Us: Why Choose Blossom Payroll Over Typical Per-Employee Payroll",
   description:
-    "Why spend more when you can pay less with Blossom Payroll? Flat $49, $99, and $199 monthly plans with $0 per-employee fees, time clock and scheduling included, an optional $100/mo POS, and direct Midland, Texas founder support.",
+    "Flat $49, $99, or $199/mo payroll with zero per-employee fees. Compare Blossom Payroll with typical per-employee plans and see what is included.",
   path: "/why-us",
 });
 
@@ -57,7 +58,18 @@ const REASONS = [
 
 export default function WhyUsPage() {
   return (
-    <main className="min-h-screen overflow-x-hidden bg-paper">
+    <>
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          name: "Why Choose Blossom Payroll",
+          url: absoluteUrl("/why-us"),
+          description:
+            "Flat $49, $99, or $199/mo payroll with zero per-employee fees. Compare Blossom Payroll with typical per-employee plans and see what is included.",
+        }}
+      />
+      <main className="min-h-screen overflow-x-hidden bg-paper">
       <header className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <Link href="/" className="flex items-center gap-3">
           <Image src="/blossom-logo.jpg" alt="Cherry blossom tree logo for Blossom Payroll" width={56} height={56} className="h-14 w-14 rounded-2xl object-cover" priority />
@@ -268,5 +280,6 @@ export default function WhyUsPage() {
       <PublicFooter />
       <MobileStickySalesBar />
     </main>
+    </>
   );
 }

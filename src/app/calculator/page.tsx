@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = pageMetadata({
   title: "Payroll Cost Calculator for Small Businesses",
   description:
-    "See which Blossom Payroll plan fits your team and what it costs per month or per year, next to an example of per-employee payroll pricing. Why spend more when you can pay less with Blossom Payroll?",
+    "Calculate which flat-rate Blossom Payroll plan fits your team per month or year, next to illustrative estimates of per-employee payroll pricing.",
   path: "/calculator",
 });
 

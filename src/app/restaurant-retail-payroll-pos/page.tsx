@@ -5,9 +5,9 @@ import { JsonLd } from "@/components/JsonLd";
 import { PublicFooter } from "@/components/PublicFooter";
 import { absoluteUrl, pageMetadata, posSoftwareJsonLd } from "@/lib/seo";
 
-const TITLE = "Restaurant & Retail Payroll + POS in One Flat-Rate Workspace | Blossom Payroll";
+const TITLE = "Restaurant & Retail Payroll + POS";
 const DESCRIPTION =
-  "Combine flat-rate payroll ($49–$199/mo) with the $100/mo Blossom POS add-on for restaurants, cafes, and retail shops. Manage shifts, time clock, tips, inventory, and pay runs in one place.";
+  "Combine flat-rate payroll ($49–$199/mo) with the $100/mo Blossom POS add-on for restaurants and retail. Manage shifts, tips, inventory, and pay runs.";
 
 export const metadata: Metadata = pageMetadata({
   title: TITLE,

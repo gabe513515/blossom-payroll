@@ -6,20 +6,32 @@ import { CapabilitiesDisclosure } from "@/components/CapabilitiesDisclosure";
 import { CompareDesk } from "@/components/CompareDesk";
 import { LeadForm } from "@/components/LeadForm";
 import { PublicFooter } from "@/components/PublicFooter";
-import { pageMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/JsonLd";
+import { absoluteUrl, pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = pageMetadata({
   title: "Compare Blossom Payroll Flat Pricing vs Typical Per-Employee Payroll",
   description:
-    "See how Blossom Payroll's flat $49, $99, and $199 monthly plans compare side by side with illustrative estimates of typical per-employee payroll pricing. Why spend more when you can pay less with Blossom Payroll?",
+    "Compare Blossom Payroll's flat $49, $99, and $199 monthly plans side by side against illustrative estimates of typical per-employee payroll pricing.",
   path: "/compare",
 });
 
 export default function ComparePage() {
   return (
-    <main className="min-h-screen overflow-x-hidden bg-paper">
+    <>
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          name: "Compare Blossom Payroll Flat Pricing",
+          url: absoluteUrl("/compare"),
+          description:
+            "Compare Blossom Payroll's flat $49, $99, and $199 monthly plans side by side against illustrative estimates of typical per-employee payroll pricing.",
+        }}
+      />
+      <main className="min-h-screen overflow-x-hidden bg-paper">
       <header className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <Link href="/" className="flex items-center gap-3">
           <Image src="/blossom-logo.jpg" alt="Cherry blossom tree logo for Blossom Payroll" width={56} height={56} className="h-14 w-14 rounded-2xl object-cover" priority />
@@ -103,5 +115,6 @@ export default function ComparePage() {
       <PublicFooter />
       <MobileStickySalesBar />
     </main>
+    </>
   );
 }

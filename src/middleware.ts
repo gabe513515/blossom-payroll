@@ -6,6 +6,10 @@ import { publicRedirectFor } from "@/lib/public-redirects";
 
 const PUBLIC_EXACT = new Set([
   "/",
+  "/why-us",
+  "/employee",
+  "/midland-odessa-payroll",
+  "/restaurant-retail-payroll-pos",
   "/pos",
   "/templates",
   "/calculator",
@@ -43,6 +47,7 @@ const PUBLIC_PREFIXES = [
   "/api/careers",
   "/api/apply",
   "/api/payroll/auto-run",
+  "/api/reminders/payroll",
   "/api/billing/webhook",
   "/api/payroll/check/webhook",
   "/api/health",
@@ -82,7 +87,8 @@ function originAllowed(request: NextRequest): boolean {
     request.nextUrl.pathname === "/api/billing/webhook" ||
     request.nextUrl.pathname === "/api/payroll/check/webhook" ||
     request.nextUrl.pathname === "/api/health" ||
-    request.nextUrl.pathname === "/api/payroll/auto-run"
+    request.nextUrl.pathname === "/api/payroll/auto-run" ||
+    request.nextUrl.pathname === "/api/reminders/payroll"
   ) {
     return true;
   }

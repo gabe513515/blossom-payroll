@@ -6,7 +6,7 @@ export const POS_ADDON_ANNUAL = 1000;
 
 export const POS_PUBLIC_TITLE = "Blossom POS add-on";
 export const POS_PUBLIC_DESCRIPTION =
-  "Blossom POS is a $100/month or $1,000/year add-on for register sales, profit and loss, and daily restock. Optional Bin Charts & Food Waste Control builds hourly prep pars from completed POS sales so food shops can stop over-prepping and track waste against profit. Pair it with a $49, $99, or $199 payroll plan. Cash sales can be recorded in the register. Card payments require Stripe setup.";
+  "$100/mo Blossom POS add-on with Optional Bin Charts & Food Waste Control, restock, and P&L. Cash sales can be recorded; Card payments require Stripe setup.";
 
 export const BIN_CHARTS_TITLE = "Bin Charts & Food Waste Control";
 export const BIN_CHARTS_EYEBROW = "Optional for restaurants, cafes, bakeries, and food trucks";
