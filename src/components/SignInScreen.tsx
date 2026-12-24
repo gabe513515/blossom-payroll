@@ -39,10 +39,12 @@ function scrollIntoCenter(target: HTMLElement | null | undefined) {
 export function SignInScreen({
   initialMode = "signin",
   initialPortal = "employer",
+  initialPlan = null,
   redirectIfSignedIn = false,
 }: {
   initialMode?: "signin" | "signup";
   initialPortal?: "employer" | "employee";
+  initialPlan?: Plan["tier"] | null;
   redirectIfSignedIn?: boolean;
 }) {
   const [configured, setConfigured] = useState<boolean | null>(null);
@@ -88,7 +90,7 @@ export function SignInScreen({
   const [companyName, setCompanyName] = useState("");
   const [industry, setIndustry] = useState<IndustryId | "">("");
   const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
-  const [plan, setPlan] = useState<Plan | null>(null);
+  const [plan, setPlan] = useState<Plan | null>(() => (initialPlan ? planByTier(initialPlan) : null));
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -115,7 +117,7 @@ export function SignInScreen({
     const params = new URLSearchParams(window.location.search);
     const urlError = ERRORS[params.get("error") ?? ""] ?? "";
     setError(urlError);
-    const fromUrl = params.get("plan");
+    const fromUrl = (params.get("plan") ?? "").toLowerCase();
     let stored: string | null = null;
     try {
       stored = window.sessionStorage.getItem(PLAN_KEY);
@@ -123,7 +125,8 @@ export function SignInScreen({
     } catch {
       stored = null;
     }
-    setPlan(planByTier(fromUrl ?? "") ?? (stored ? planByTier(stored) : null));
+    const resolvedPlan = planByTier(fromUrl) ?? (initialPlan ? planByTier(initialPlan) : null) ?? (stored ? planByTier(stored) : null);
+    setPlan(resolvedPlan);
     fetch("/api/auth/status")
       .then((response) => response.json())
       .then((data: { googleConfigured?: boolean }) => setConfigured(Boolean(data.googleConfigured)))
@@ -131,7 +134,7 @@ export function SignInScreen({
     if (urlError) {
       window.requestAnimationFrame(() => scrollIntoCenter(bannerRef.current));
     }
-  }, []);
+  }, [initialPlan]);
 
   function clearFieldError(field: string) {
     setFieldErrors((current) => {
@@ -608,12 +611,18 @@ export function SignInScreen({
           </p>
           {signup && !employeePortal && !awaitingVerification ? (
             <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted">
+              {plan ? (
+                <p className="w-full text-xs font-semibold text-pine-deep" data-selected-plan={plan.tier}>
+                  Selected plan: {plan.name} · ${plan.monthlyPrice.toFixed(0)}/mo ({planEmployeeLimitLabel(plan)})
+                </p>
+              ) : null}
               {PLANS.map((item) => (
                 <Link
                   key={item.tier}
                   href={`/signup?plan=${item.tier}`}
                   onClick={() => setPlan(item)}
-                  className={`rounded-full border px-3 py-1 ${plan?.tier === item.tier ? "border-pine text-pine-deep" : "border-line"}`}
+                  aria-current={plan?.tier === item.tier ? "true" : undefined}
+                  className={`rounded-full border px-3 py-1 ${plan?.tier === item.tier ? "border-pine bg-[#f4f8ff] font-semibold text-pine-deep" : "border-line"}`}
                 >
                   {item.name} · ${item.monthlyPrice.toFixed(0)}/mo · {planEmployeeLimitLabel(item)}
                 </Link>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatPlanPrice, planEmployeeLimitLabel, PLANS } from "@/lib/plans";
 import { BusinessSizePricing } from "@/components/BusinessSizePricing";
+import { WorkspacePreview } from "@/components/WorkspacePreview";
 import { EverythingIncludedPillars } from "@/components/EverythingIncludedPillars";
 import { MobileStickySalesBar } from "@/components/MobileStickySalesBar";
 import { IndustryGrid, SetupHelpBanner, SwitchingSteps } from "@/components/ConversionBlocks";
@@ -121,6 +122,8 @@ export function LandingPage() {
           </div>
         </div>
       </section>
+
+      <WorkspacePreview />
 
       <BusinessSizePricing id="home-pick-your-size" />
 

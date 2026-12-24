@@ -1,5 +1,7 @@
 "use client";
 
+import { PlanCapacityBanner } from "@/components/PlanCapacityBanner";
+
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Landmark, Printer } from "lucide-react";
 import { api, hoursLabel, money } from "@/lib/api";
@@ -368,6 +370,7 @@ function PayrollRegister() {
           ) : null
         }
       />
+      <PlanCapacityBanner />
       <ErrorBanner message={error} />
       <ErrorBanner message={achError} />
 
