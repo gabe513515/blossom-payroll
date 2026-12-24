@@ -6,7 +6,7 @@ import { pageMetadata } from "@/lib/seo";
 export const metadata: Metadata = pageMetadata({
   title: "Terms of Service",
   description:
-    "Terms of Service for Blossom Payroll and the optional Blossom POS add-on, including employer license, payroll responsibilities, merchant of record duties, and monthly billing.",
+    "Terms of Service for Blossom Payroll and the optional Blossom POS add-on, covering employer licenses, payroll duties, and subscription billing.",
   path: "/terms",
 });
 

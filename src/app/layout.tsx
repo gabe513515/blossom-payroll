@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Fraunces, Outfit } from "next/font/google";
 import { AppShell } from "@/components/AppShell";
 import { FeedbackBox } from "@/components/FeedbackBox";
+import { OfflineBanner } from "@/components/OfflineBanner";
 import { OG_IMAGE, OG_IMAGE_URL } from "@/lib/seo";
 import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/site";
 import "./globals.css";
@@ -70,7 +71,16 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${outfit.variable} ${fraunces.variable} antialiased`}>
-        <AppShell>{children}</AppShell>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-pine-deep focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
+        <OfflineBanner />
+        <div id="main-content">
+          <AppShell>{children}</AppShell>
+        </div>
         <FeedbackBox />
       </body>
     </html>

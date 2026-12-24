@@ -3,13 +3,14 @@ import { TemplatesLibrary } from "@/components/TemplatesLibrary";
 import { TemplatesPublicPage } from "@/components/TemplatesPublicPage";
 import { signedIn } from "@/lib/public-session";
 import { pageMetadata } from "@/lib/seo";
-import { OPS_BONUS_SUMMARY, OPS_BONUS_TITLE } from "@/lib/ops-templates";
+import { OPS_BONUS_TITLE } from "@/lib/ops-templates";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = pageMetadata({
   title: OPS_BONUS_TITLE,
-  description: OPS_BONUS_SUMMARY,
+  description:
+    "Free printable and live operations templates included with every Blossom Payroll plan: hourly bin charts, maintenance logs, shift checklists, and more.",
   path: "/templates",
 });
 

@@ -5,9 +5,9 @@ import { JsonLd } from "@/components/JsonLd";
 import { PublicFooter } from "@/components/PublicFooter";
 import { absoluteUrl, pageMetadata, payrollSoftwareJsonLd } from "@/lib/seo";
 
-const TITLE = "Midland & Odessa Small-Business Payroll | Blossom Payroll";
+const TITLE = "Midland & Odessa Small-Business Payroll";
 const DESCRIPTION =
-  "Flat-rate payroll built in Midland and Odessa, Texas. Plans start at $49/mo with NACHA .ach bank files, printable checks, EFTPS tax deposit summaries, time clock, and an Employee Portal.";
+  "Flat-rate payroll built in Midland & Odessa, TX. Plans from $49/mo with NACHA .ach files, printable checks, EFTPS summaries, and an Employee Portal.";
 
 export const metadata: Metadata = pageMetadata({
   title: TITLE,

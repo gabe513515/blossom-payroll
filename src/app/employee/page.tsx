@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { PublicFooter } from "@/components/PublicFooter";
-import { pageMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/JsonLd";
+import { absoluteUrl, pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -11,12 +12,23 @@ export const metadata: Metadata = pageMetadata({
   description:
     "Employees: sign in to your Blossom Payroll Employee Portal to see pay stubs, year-end totals, hours, schedule, and PTO. You never need to create a company.",
   path: "/employee",
-  index: false,
+  index: true,
 });
 
 export default function EmployeePortalPage() {
   return (
-    <main className="min-h-screen overflow-x-hidden bg-paper">
+    <>
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "WebPage",
+          name: "Blossom Payroll Employee Portal",
+          url: absoluteUrl("/employee"),
+          description:
+            "Employees: sign in to your Blossom Payroll Employee Portal to see pay stubs, year-end totals, hours, schedule, and PTO. You never need to create a company.",
+        }}
+      />
+      <main className="min-h-screen overflow-x-hidden bg-paper">
       <header className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <Link href="/" className="flex items-center gap-3">
           <Image src="/blossom-logo.jpg" alt="Cherry blossom tree logo for Blossom Payroll" width={56} height={56} className="h-14 w-14 rounded-2xl object-cover" priority />
@@ -75,5 +87,6 @@ export default function EmployeePortalPage() {
 
       <PublicFooter />
     </main>
+    </>
   );
 }
