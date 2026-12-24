@@ -20,11 +20,12 @@ import type { ReceiptPaperWidth } from "@/lib/pos-receipt";
 import { useAccess } from "@/components/AccessProvider";
 import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
 import { PosBinCharts } from "@/components/PosBinCharts";
+import { KitchenDisplay, StaffPinClock, ZReportPanel, printKitchenTicket, orderTypeLabel } from "@/components/PosServicePanels";
 import { formatPriceForInterval, intervalSuffix, type BillingInterval } from "@/lib/billing-interval";
 import { Badge, Button, ErrorBanner, Field, Modal, PageHeader, inputClass } from "@/components/ui";
 import { enqueuePosOfflineSale, readPosOfflineQueue, writePosOfflineQueue, type QueuedPosSale } from "@/lib/pos-offline-queue";
 
-type Tab = "register" | "pnl" | "restock" | "bins" | "hardware";
+type Tab = "register" | "kitchen" | "zreport" | "pnl" | "restock" | "bins" | "hardware";
 
 type PosItem = {
   id: number;
@@ -46,6 +47,7 @@ type PosSale = {
   id: number;
   receiptNumber: string;
   paymentMethod: "card" | "cash";
+  orderType?: "counter" | "dine_in" | "takeout" | "drive_thru";
   status: string;
   subtotalCents: number;
   discountCents: number;
@@ -182,6 +184,7 @@ export function PosDesk() {
   const [readerRegCode, setReaderRegCode] = useState("");
   const [readerLabel, setReaderLabel] = useState("Countertop Reader");
   const [paperWidth, setPaperWidth] = useState<ReceiptPaperWidth>("80mm");
+  const [orderType, setOrderType] = useState<"counter" | "dine_in" | "takeout" | "drive_thru">("counter");
   const [autoOpenDrawer, setAutoOpenDrawer] = useState(false);
 
   const categories = useMemo(() => ["All", ...new Set(items.map((item) => item.category))], [items]);
@@ -436,6 +439,7 @@ export function PosDesk() {
       discountCents: discountMode === "amount" ? Math.round((Number(discountValue) || 0) * 100) : 0,
       tipCents,
       customerEmail,
+      orderType,
     };
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       const next = enqueuePosOfflineSale({ totalCents: math.totalCents, payload });
@@ -470,6 +474,45 @@ export function PosDesk() {
       setBusy("");
     }
   }
+
+  // Keyboard-wedge barcode scanners type the code quickly and finish with Enter.
+  // Listen on the whole register so staff do not have to click the Quick-Scan box first.
+  const scanItemsRef = useRef(items);
+  scanItemsRef.current = items;
+  const scanBufferRef = useRef<{ text: string; lastAt: number }>({ text: "", lastAt: 0 });
+  useEffect(() => {
+    if (tab !== "register") return;
+    function onKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target && target === barcodeInputRef.current) return;
+      const now = Date.now();
+      const buffer = scanBufferRef.current;
+      if (event.key === "Enter") {
+        const code = buffer.text;
+        buffer.text = "";
+        // Only treat fast bursts (scanner speed) as scans, so normal typing + Enter is untouched.
+        if (code.length < 3 || now - buffer.lastAt > 120) return;
+        event.preventDefault();
+        const matched = findItemByBarcodeSku(
+          scanItemsRef.current.map((item) => ({ ...item, archived: !item.active })),
+          code,
+        );
+        if (matched) {
+          addToCart(matched);
+          setScanNotice({ tone: "ok", text: `Scanned ${matched.name} (SKU ${matched.sku})` });
+        } else {
+          setScanNotice({ tone: "error", text: `No active item matches SKU "${code}".` });
+        }
+        return;
+      }
+      if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (now - buffer.lastAt > 120) buffer.text = "";
+      buffer.text += event.key;
+      buffer.lastAt = now;
+    }
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [tab]);
 
   function handleBarcodeScan(event: React.FormEvent) {
     event.preventDefault();
@@ -508,6 +551,7 @@ export function PosDesk() {
           discountCents: discountMode === "amount" ? Math.round((Number(discountValue) || 0) * 100) : 0,
           tipCents,
           customerEmail,
+          orderType,
         }),
       });
       setPendingTerminal({
@@ -675,6 +719,7 @@ export function PosDesk() {
           discountCents: discountMode === "amount" ? Math.round((Number(discountValue) || 0) * 100) : 0,
           tipCents,
           customerEmail,
+          orderType,
         }),
       });
       window.location.href = result.url;
@@ -796,10 +841,12 @@ export function PosDesk() {
         description="Ring sales, watch live margin, and order what will run out. Cash works immediately. Card charges go to this merchant’s Stripe account."
         actions={
           <div className="flex flex-wrap gap-2">
-            {(["register", "pnl", "restock", "bins", "hardware"] as Tab[]).map((item) => {
-              if ((item === "pnl" || item === "restock" || item === "bins") && !status.canManage) return null;
+            {(["register", "kitchen", "zreport", "pnl", "restock", "bins", "hardware"] as Tab[]).map((item) => {
+              if ((item === "pnl" || item === "restock" || item === "bins" || item === "zreport") && !status.canManage) return null;
               const labels = {
                 register: "Register",
+                kitchen: "Kitchen Display",
+                zreport: "Z-Report",
                 pnl: "Profit & Loss",
                 restock: "Daily Restock & Catalog",
                 bins: "Bin Charts",
@@ -837,6 +884,20 @@ export function PosDesk() {
       {tab === "register" ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           <section>
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-white p-3" role="group" aria-label="Order type">
+              <span className="text-sm font-medium text-pine-deep">Order type</span>
+              {(["counter", "dine_in", "takeout", "drive_thru"] as const).map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  aria-pressed={orderType === type}
+                  onClick={() => setOrderType(type)}
+                  className={`min-h-11 rounded-full px-4 text-sm ${orderType === type ? "bg-pine text-white" : "border border-line bg-white"}`}
+                >
+                  {orderTypeLabel(type)}
+                </button>
+              ))}
+            </div>
             <form onSubmit={handleBarcodeScan} className="mb-3 rounded-2xl border border-line bg-white p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -981,6 +1042,8 @@ export function PosDesk() {
         </div>
       ) : null}
 
+      {tab === "kitchen" ? <KitchenDisplay paperWidth={paperWidth} /> : null}
+      {tab === "zreport" && status.canManage ? <ZReportPanel /> : null}
       {tab === "pnl" && status.canManage ? (
         <div>
           <div className="mb-4 flex flex-wrap gap-2">
@@ -1173,6 +1236,9 @@ export function PosDesk() {
 
       {tab === "hardware" ? (
         <div className="grid gap-4 lg:grid-cols-2">
+          <div className="lg:col-span-2">
+            <StaffPinClock canManage={status.canManage} employees={cashiers.map((c) => ({ id: c.id, name: c.name }))} />
+          </div>
           <section className="rounded-3xl border border-line bg-white p-5">
             <h2 className="font-display text-2xl text-pine-deep">Stripe Terminal Countertop Reader</h2>
             <p className="mt-2 text-sm text-muted">
@@ -1344,6 +1410,21 @@ export function PosDesk() {
           <div className="mt-4 grid gap-2">
             <input aria-label="Customer email for receipt (optional)" className={inputClass} value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} placeholder="Customer email" />
             <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  printKitchenTicket(
+                    {
+                      receiptNumber: receipt.receiptNumber,
+                      orderType: receipt.orderType ?? "counter",
+                      items: receipt.items.map((item) => ({ name: item.itemName, qty: item.qty })),
+                    },
+                    paperWidth,
+                  )
+                }
+              >
+                Print Kitchen Ticket ({paperWidth})
+              </Button>
               <Button variant="secondary" onClick={() => void handlePrintThermal(receipt, false)}>
                 Print Thermal Receipt ({paperWidth})
               </Button>

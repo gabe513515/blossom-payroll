@@ -4,6 +4,9 @@ import { businessToday } from "@/lib/dates";
 import { sql } from "@/lib/db";
 import { getCompanyProfile, getEmployee } from "@/lib/queries";
 import { revokeSessionsForEmail } from "@/lib/session";
+import { terminationEmail, texasFinalPayDeadline } from "@/lib/termination";
+import { sendMail } from "@/lib/mail";
+import { asPayFrequency } from "@/lib/pay-schedule";
 import {
   asRecord,
   HttpError,
@@ -39,6 +42,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const type = body.terminationType == null || body.terminationType === "" ? "other" : terminationType(body.terminationType);
     const reason = optionalString(body.terminationReason, "Termination notes", 500);
     const includeInFinalPay = body.includeInFinalPay !== false && body.includeInFinalPay !== "false";
+    const sendNotice = body.sendTerminationEmail !== false && body.sendTerminationEmail !== "false";
 
     await sql(
       `update employees
@@ -78,9 +82,45 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       },
     });
 
+    const finalPay = texasFinalPayDeadline({
+      separation: type,
+      separationDate: terminatedAt,
+      payFrequency: asPayFrequency(company.pay_schedule),
+      paydayOffsetDays: Number(company.payday_offset_days ?? 5),
+    });
+
+    // Termination notice email is best-effort: a mail failure never undoes or blocks the termination.
+    let emailSent = false;
+    let emailDetail = sendNotice ? "" : "Termination notice email was turned off for this termination.";
+    const recipient = (existing.email ?? "").trim();
+    if (sendNotice && recipient) {
+      try {
+        const message = terminationEmail({
+          companyName: manager.companyName,
+          firstName: existing.firstName,
+          lastName: existing.lastName,
+          separationDate: terminatedAt,
+          separation: type,
+          reason,
+          finalPay,
+        });
+        const result = await sendMail({ to: recipient, ...message });
+        emailSent = result.status === "sent";
+        emailDetail = result.status === "sent" ? "Termination notice emailed." : result.detail;
+      } catch (error) {
+        emailSent = false;
+        emailDetail = error instanceof Error ? error.message : "Termination notice email failed.";
+      }
+    } else if (sendNotice) {
+      emailDetail = "No email address is on file for this employee.";
+    }
+
     return Response.json({
       employee: await getEmployee(manager.companyId, id),
       removedFutureShifts: removedShifts.length,
+      finalPay,
+      emailSent,
+      emailDetail,
     });
   } catch (error) {
     return jsonError(error);

@@ -226,6 +226,12 @@ export default function OnboardingPage() {
               <Button disabled={saving} onClick={() => void submit("/accept", { signature })}>
                 Accept offer
               </Button>
+              <p className="text-xs leading-5 text-muted">
+                By typing your full legal name and selecting Accept offer, you agree to sign this offer electronically. Your typed name, the date, and the time are recorded as your signature under the federal E-SIGN Act and the Texas Uniform Electronic Transactions Act.
+              </p>
+              <Button variant="secondary" onClick={() => window.print()}>
+                Print offer letter
+              </Button>
               <Field label="Optional decline reason">
                 <textarea className={`${inputClass} min-h-20 py-2`} value={declineReason} onChange={(event) => setDeclineReason(event.target.value)} />
               </Field>

@@ -109,6 +109,35 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     if (employeeStatus(body.status) === "inactive" || employeeStatus(body.status) === "terminated") {
       await revokeSessionsForEmail(emailAddress(body.email));
     }
+    // Setting status to Terminated from the edit form must apply the same offboarding steps as the Terminate action.
+    if (employeeStatus(body.status) === "terminated" && existing.status !== "terminated") {
+      const { businessToday } = await import("@/lib/dates");
+      const { getCompanyProfile } = await import("@/lib/queries");
+      const company = await getCompanyProfile(manager.companyId);
+      const terminatedAt = businessToday(company.timezone);
+      await sql(
+        `update employees
+         set terminated_at = coalesce(terminated_at, $1),
+             termination_type = case when termination_type = '' then 'other' else termination_type end,
+             include_in_final_pay = true,
+             updated_at = now()
+         where id = $2 and company_id = $3`,
+        [terminatedAt, id, manager.companyId],
+      );
+      await sql("delete from shifts where employee_id = $1 and shift_date > $2", [id, terminatedAt]);
+    }
+    if (employeeStatus(body.status) === "active" && existing.status === "terminated") {
+      const { businessToday } = await import("@/lib/dates");
+      const { getCompanyProfile } = await import("@/lib/queries");
+      const company = await getCompanyProfile(manager.companyId);
+      await sql(
+        `update employees
+         set rehired_at = $1, terminated_at = null, termination_type = '', termination_reason = '',
+             include_in_final_pay = false, updated_at = now()
+         where id = $2 and company_id = $3`,
+        [businessToday(company.timezone), id, manager.companyId],
+      );
+    }
     await writeAudit({
       companyId: manager.companyId,
       actorSub: manager.sub,

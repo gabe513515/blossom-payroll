@@ -4,13 +4,16 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, hoursLabel, money } from "@/lib/api";
-import { formatRange } from "@/lib/dates";
+import { businessToday, formatRange } from "@/lib/dates";
 import { TEXAS_FINAL_PAY_NOTICE } from "@/lib/legal-disclosures";
+import { texasFinalPayDeadline, type FinalPayDeadline } from "@/lib/termination";
+import { asPayFrequency } from "@/lib/pay-schedule";
+import type { TerminationType } from "@/lib/types";
 import { payFrequencyLabel } from "@/lib/pay-schedule";
 import type { Employee, OnboardingTask } from "@/lib/types";
 import { canManageHiring, useAccess } from "@/components/AccessProvider";
 import { VerificationPanel } from "@/components/VerificationPanel";
-import { Badge, Button, ErrorBanner, Field, inputClass, PageHeader } from "@/components/ui";
+import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
 function formatConsentDate(value: string): string {
   const trimmed = value.trim();
@@ -37,6 +40,7 @@ type RecordResponse = {
     retirementEmployer: number;
     netPay: number;
   }[];
+  finalPay?: FinalPayDeadline | null;
   w2: {
     year: number;
     employerName: string;
@@ -61,6 +65,62 @@ export default function EmployeeRecordPage() {
   const [accountType, setAccountType] = useState<"checking" | "savings">("checking");
   const [depositNote, setDepositNote] = useState("");
   const [rehireBusy, setRehireBusy] = useState(false);
+  const [termOpen, setTermOpen] = useState(false);
+  const [termDate, setTermDate] = useState(businessToday());
+  const [termType, setTermType] = useState<TerminationType>("voluntary");
+  const [termReason, setTermReason] = useState("");
+  const [termFinalPay, setTermFinalPay] = useState(true);
+  const [termSendEmail, setTermSendEmail] = useState(true);
+  const [termBusy, setTermBusy] = useState(false);
+  const [termNotice, setTermNotice] = useState("");
+  const [schedule, setSchedule] = useState<{ frequency: "weekly" | "biweekly" | "semimonthly" | "monthly"; offset: number }>({ frequency: "biweekly", offset: 5 });
+
+  useEffect(() => {
+    api<{ paySchedule?: string; paydayOffsetDays?: number }>("/api/company")
+      .then((company) => setSchedule({ frequency: asPayFrequency(company.paySchedule), offset: Number(company.paydayOffsetDays ?? 5) }))
+      .catch(() => undefined);
+  }, []);
+
+  async function reloadRecord() {
+    const refreshed = await api<RecordResponse>(`/api/employees/${params.id}/record`);
+    setData(refreshed);
+  }
+
+  async function submitTermination() {
+    if (!data) return;
+    setTermBusy(true);
+    try {
+      const result = await api<{ removedFutureShifts?: number; emailSent?: boolean; emailDetail?: string }>(
+        `/api/employees/${data.employee.id}/terminate`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            terminatedAt: termDate,
+            terminationType: termType,
+            terminationReason: termReason,
+            includeInFinalPay: termFinalPay,
+            sendTerminationEmail: termSendEmail,
+          }),
+        },
+      );
+      await reloadRecord();
+      setTermOpen(false);
+      setError("");
+      setTermNotice(
+        `${data.employee.firstName} ${data.employee.lastName} was terminated effective ${termDate}.` +
+          ((result.removedFutureShifts ?? 0) > 0 ? ` ${result.removedFutureShifts} future shift(s) removed.` : "") +
+          (!termSendEmail
+            ? " Termination notice email was not sent (turned off)."
+            : result.emailSent
+              ? " Termination notice email sent."
+              : ` Termination notice email was not delivered${result.emailDetail ? ` (${result.emailDetail})` : ""}.`),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not terminate this employee.");
+    } finally {
+      setTermBusy(false);
+    }
+  }
   const [empWorkerType, setEmpWorkerType] = useState<"w2" | "1099">("w2");
   const [priorYtdYear, setPriorYtdYear] = useState("");
   const [priorYtdGross, setPriorYtdGross] = useState("0");
@@ -159,6 +219,95 @@ export default function EmployeeRecordPage() {
                 ) : null}
               </div>
             </section>
+          ) : null}
+
+          {termNotice ? <p className="rounded-2xl border border-line bg-white px-4 py-3 text-sm text-pine-deep" role="status">{termNotice}</p> : null}
+          {data.finalPay ? (
+            <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-ink">
+              <strong>Final pay deadline{data.finalPay.estimated ? " (estimated)" : ""}:</strong>{" "}
+              {data.finalPay.deadline ?? "Record the separation type to calculate."}
+              <span className="block text-xs text-muted">{data.finalPay.rule}</span>
+            </p>
+          ) : null}
+          {payroll && data.employee.status !== "terminated" && data.employee.status !== "inactive" && access.employeeId !== data.employee.id ? (
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-card p-4">
+              <div>
+                <p className="font-medium text-ink">Employment status</p>
+                <p className="text-xs text-muted">End this person&apos;s employment, revoke access, and optionally email a termination notice.</p>
+              </div>
+              <button
+                type="button"
+                className="inline-flex min-h-11 items-center rounded-full border border-red-200 bg-white px-4 text-sm font-medium text-red-700"
+                onClick={() => {
+                  setTermDate(businessToday());
+                  setTermType("voluntary");
+                  setTermReason("");
+                  setTermFinalPay(true);
+                  setTermSendEmail(true);
+                  setTermOpen(true);
+                }}
+              >
+                Terminate Employee
+              </button>
+            </section>
+          ) : null}
+          {termOpen ? (
+            <Modal title={`Terminate ${data.employee.firstName} ${data.employee.lastName}`} onClose={() => setTermOpen(false)}>
+              <form
+                className="grid gap-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void submitTermination();
+                }}
+              >
+                <Field label="Separation type">
+                  <select className={inputClass} value={termType} onChange={(event) => setTermType(event.target.value as TerminationType)}>
+                    <option value="involuntary">Involuntary (terminated / laid off)</option>
+                    <option value="voluntary">Voluntary (resigned)</option>
+                    <option value="other">Other</option>
+                  </select>
+                </Field>
+                <Field label="Termination effective date">
+                  <input className={inputClass} type="date" required value={termDate} onChange={(event) => setTermDate(event.target.value)} />
+                </Field>
+                <Field label="Reason / notes">
+                  <textarea className={inputClass} rows={3} maxLength={500} value={termReason} onChange={(event) => setTermReason(event.target.value)} placeholder="Included in the termination notice email" />
+                </Field>
+                {(() => {
+                  const deadline = texasFinalPayDeadline({
+                    separation: termType === "voluntary" || termType === "involuntary" ? termType : "other",
+                    separationDate: termDate || businessToday(),
+                    payFrequency: schedule.frequency,
+                    paydayOffsetDays: schedule.offset,
+                  });
+                  return (
+                    <p className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-ink">
+                      <strong>Texas Payday Law final pay deadline{deadline.estimated ? " (estimated)" : ""}:</strong>{" "}
+                      {deadline.deadline ?? "Choose involuntary or voluntary."}
+                      <span className="block text-xs text-muted">{deadline.rule}</span>
+                    </p>
+                  );
+                })()}
+                <p className="text-sm leading-6 text-muted">
+                  Confirming immediately signs this person out, turns off portal changes (pay records stay view-only), blocks Time Clock punches and POS access, and removes future scheduled shifts after the termination date. Pay stubs, W-2 wage summaries, and audit records are kept for at least 4 years (IRS 26 CFR § 31.6001-1).
+                </p>
+                <label className="flex items-start gap-2.5 rounded-2xl bg-paper px-3 py-3 text-sm">
+                  <input type="checkbox" className="mt-1" checked={termFinalPay} onChange={(event) => setTermFinalPay(event.target.checked)} />
+                  <span>Include in next payroll run for final pay</span>
+                </label>
+                <label className="flex items-start gap-2.5 rounded-2xl bg-paper px-3 py-3 text-sm">
+                  <input type="checkbox" className="mt-1" checked={termSendEmail} onChange={(event) => setTermSendEmail(event.target.checked)} />
+                  <span>
+                    <span className="block font-medium text-ink">Email a termination notice to this employee</span>
+                    <span className="block text-xs text-muted">{data.employee.email ? `Sends to ${data.employee.email}` : "No email address is on file."}</span>
+                  </span>
+                </label>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button type="submit" disabled={termBusy}>{termBusy ? "Terminating…" : "Confirm termination"}</Button>
+                  <Button type="button" variant="secondary" onClick={() => setTermOpen(false)}>Cancel</Button>
+                </div>
+              </form>
+            </Modal>
           ) : null}
 
           <section className="rounded-3xl border border-line bg-card p-4">

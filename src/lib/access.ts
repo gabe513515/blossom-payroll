@@ -455,7 +455,28 @@ export async function requireCompanyAllowUnpaid(request: Request): Promise<Compa
   if (viewer.companyId == null) {
     return accessDenied(viewer.firm ? "Add a client company to open payroll." : "Create your company to open payroll.");
   }
+  const separated = await separatedEmployeeLock(request, viewer);
+  if (separated) return separated;
   return viewer as CompanyViewer;
+}
+
+/**
+ * Former employees (terminated or inactive) keep read-only access to their own pay records
+ * (GET/HEAD), but cannot change anything in the portal or use staff tools after separation.
+ */
+async function separatedEmployeeLock(request: Request, viewer: Viewer): Promise<Response | null> {
+  const method = request.method.toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") return null;
+  if (viewer.firm || viewer.employeeId == null) return null;
+  if (viewer.role !== "employee" && viewer.role !== "manager") return null;
+  const rows = await sql<{ status: string | null }>("select status from employees where id = $1", [viewer.employeeId]);
+  const status = rows[0]?.status ?? "active";
+  if (status === "terminated" || status === "inactive") {
+    return accessDenied(
+      "Your employment with this company has ended, so portal changes are turned off. Your pay records stay available to view. Contact your former employer for copies of final pay or tax forms.",
+    );
+  }
+  return null;
 }
 
 export async function requireCompany(request: Request): Promise<CompanyViewer | Response> {

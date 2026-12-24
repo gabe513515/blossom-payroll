@@ -8,6 +8,14 @@ export function canManagePos(role: AppRole): boolean {
 }
 
 export async function viewerIsPosCashier(viewer: CompanyViewer): Promise<boolean> {
+  if (viewer.employeeId && !viewer.firm && viewer.role !== "admin") {
+    const statusRows = await sql<{ status: string | null }>(
+      "select status from employees where id = $1 and company_id = $2",
+      [viewer.employeeId, viewer.companyId],
+    );
+    const status = statusRows[0]?.status ?? "active";
+    if (status === "terminated" || status === "inactive") return false;
+  }
   if (canManagePos(viewer.role)) return true;
   if (!viewer.employeeId) return false;
   const rows = await sql<{ pos_cashier: boolean | number | null }>(

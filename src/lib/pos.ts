@@ -47,8 +47,22 @@ export type PosSale = {
   customerEmail: string;
   notes: string;
   createdAt: string;
+  orderType: PosOrderType;
+  kitchenStatus: "queued" | "bumped";
+  kitchenBumpedAt: string | null;
+  cashierEmployeeId: number | null;
   items: PosSaleItem[];
 };
+
+export type PosOrderType = "counter" | "dine_in" | "takeout" | "drive_thru";
+
+export const POS_ORDER_TYPES: PosOrderType[] = ["counter", "dine_in", "takeout", "drive_thru"];
+
+export function asPosOrderType(value: unknown): PosOrderType {
+  if (value == null || value === "") return "counter";
+  if (typeof value === "string" && (POS_ORDER_TYPES as string[]).includes(value)) return value as PosOrderType;
+  throw new HttpError(400, "Order type must be counter, dine-in, takeout, or drive-thru.");
+}
 
 export type PosSaleItem = {
   id: number;
@@ -265,6 +279,8 @@ export async function createPosSale(input: {
   notes?: string;
   stripeCheckoutSessionId?: string | null;
   stripePaymentIntentId?: string | null;
+  orderType?: unknown;
+  cashierEmployeeId?: number | null;
 }): Promise<PosSale> {
   const company = await readPosCompany(input.companyId);
   const cart = await loadCartLines(input.companyId, input.lines);
@@ -281,12 +297,13 @@ export async function createPosSale(input: {
     throw new HttpError(400, error instanceof Error ? error.message : "Could not total this sale.");
   }
   const receipt = await nextReceiptNumber(input.companyId);
+  const orderType = asPosOrderType(input.orderType);
   const inserted = await sql<{ id: number }>(
     `insert into pos_sales
       (company_id, cashier_sub, receipt_number, payment_method, status, subtotal_cents, discount_cents, tax_cents,
        tip_cents, total_cents, cogs_cents, gross_profit_cents, stripe_payment_intent_id, stripe_checkout_session_id,
-       customer_email, notes)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+       customer_email, notes, order_type, cashier_employee_id)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
      returning id`,
     [
       input.companyId,
@@ -305,6 +322,8 @@ export async function createPosSale(input: {
       input.stripeCheckoutSessionId ?? null,
       (input.customerEmail ?? "").trim().toLowerCase(),
       (input.notes ?? "").trim(),
+      orderType,
+      input.cashierEmployeeId ?? null,
     ],
   );
   const saleId = inserted[0].id;
@@ -398,6 +417,10 @@ function mapSale(row: Record<string, unknown>, items: PosSaleItem[]): PosSale {
     stripePaymentIntentId: row.stripe_payment_intent_id ? String(row.stripe_payment_intent_id) : null,
     stripeCheckoutSessionId: row.stripe_checkout_session_id ? String(row.stripe_checkout_session_id) : null,
     customerEmail: String(row.customer_email ?? ""),
+    orderType: (POS_ORDER_TYPES as string[]).includes(String(row.order_type)) ? (String(row.order_type) as PosOrderType) : "counter",
+    kitchenStatus: row.kitchen_status === "bumped" ? "bumped" : "queued",
+    kitchenBumpedAt: row.kitchen_bumped_at ? String(row.kitchen_bumped_at) : null,
+    cashierEmployeeId: row.cashier_employee_id == null ? null : num(row.cashier_employee_id as number),
     notes: String(row.notes ?? ""),
     createdAt: String(row.created_at ?? ""),
     items,

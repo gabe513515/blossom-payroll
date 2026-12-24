@@ -1,7 +1,9 @@
 import { accessDenied, requireCompany, runsPayroll, viewerJson } from "@/lib/access";
 import { sql } from "@/lib/db";
 import { employeeRecord } from "@/lib/people";
-import { withBankDetails } from "@/lib/queries";
+import { getCompanyProfile, withBankDetails } from "@/lib/queries";
+import { texasFinalPayDeadline } from "@/lib/termination";
+import { asPayFrequency } from "@/lib/pay-schedule";
 import { HttpError, jsonError, requiredId } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +37,18 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       record.employee.achAuthorizedAt = showConsent ? bank.ach_authorized_at : null;
       record.employee.achAuthorizedVersion = showConsent ? (bank.ach_authorized_version ?? "") : "";
     }
-    return viewerJson(record);
+    let finalPay = null;
+    if (runsPayroll(viewer.role) && record.employee.status === "terminated" && record.employee.terminatedAt) {
+      const company = await getCompanyProfile(viewer.companyId);
+      const kind = record.employee.terminationType;
+      finalPay = texasFinalPayDeadline({
+        separation: kind === "voluntary" || kind === "involuntary" ? kind : "other",
+        separationDate: record.employee.terminatedAt,
+        payFrequency: asPayFrequency(company.pay_schedule),
+        paydayOffsetDays: Number(company.payday_offset_days ?? 5),
+      });
+    }
+    return viewerJson({ ...record, finalPay });
   } catch (error) {
     return jsonError(error);
   }

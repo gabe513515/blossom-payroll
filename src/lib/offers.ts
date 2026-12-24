@@ -6,7 +6,7 @@ import { blossomLogoUrl, BLOSSOM_LOGO_ALT } from "./email-template";
 import { canonicalEmployeePortalUrl, canonicalOnboardingUrl, sendMail, type MailResult } from "./mail";
 import { isValidAbaRouting } from "./nacha";
 import { startOnboarding } from "./people";
-import { asPayFrequency } from "./pay-schedule";
+import { asPayFrequency, payFrequencyLabel } from "./pay-schedule";
 import { getCompanyProfile, listDepartments } from "./queries";
 import { resolveAssignedRole } from "./roles";
 import { randomToken } from "./session";
@@ -306,7 +306,7 @@ type OfferLetterInput = {
 };
 
 function payScheduleLabel(frequency: PayFrequency): string {
-  return frequency === "weekly" ? "Weekly" : "Biweekly";
+  return payFrequencyLabel(frequency);
 }
 
 function formatOfferDate(iso: string): string {
@@ -340,6 +340,8 @@ export function offerLetterText(input: OfferLetterInput): string {
     `We are pleased to offer you the position of ${input.role} in ${input.departmentName}, starting ${formatOfferDate(input.startDate)}.`,
     `Pay: $${input.payRate.toFixed(2)} per hour, paid ${payScheduleLabel(input.payFrequency).toLowerCase()}.`,
     extra,
+    "",
+    "Employment is at will: this offer is not a contract for any specific length of employment, and either you or the company may end the employment relationship at any time, with or without cause or notice, except as otherwise required by law.",
     "",
     "Please review this offer, sign with your full legal name, create your Blossom Payroll login, and complete onboarding, including Form I-9 Section 1.",
   ]
@@ -451,6 +453,7 @@ export function offerLetterHtml(input: OfferLetterInput, url: string): string {
                   </tr>
                 </table>
                 ${custom}
+                <p style="margin:18px 0 0;font-size:13px;line-height:1.6;color:#3d5270;">Employment is at will: this offer is not a contract for any specific length of employment, and either you or the company may end the employment relationship at any time, with or without cause or notice, except as otherwise required by law.</p>
                 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px 0 8px;">
                   <tr>
                     <td style="background:#1a6fe0;border-radius:999px;">
