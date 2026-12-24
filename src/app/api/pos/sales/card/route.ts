@@ -53,6 +53,8 @@ export async function POST(request: Request) {
       tipCents: body.tipCents != null ? Math.round(requiredNumber(body.tipCents, "Tip")) : 0,
       customerEmail: optionalString(body.customerEmail, "Customer email", 120),
       notes: optionalString(body.notes, "Notes", 240),
+      orderType: body.orderType,
+      cashierEmployeeId: viewer.employeeId,
     });
 
     const origin = appOrigin(request);

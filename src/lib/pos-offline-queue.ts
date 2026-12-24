@@ -10,6 +10,7 @@ export type QueuedPosSale = {
     discountCents: number;
     tipCents: number;
     customerEmail: string;
+    orderType?: string;
   };
 };
 

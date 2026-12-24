@@ -37,6 +37,8 @@ export async function POST(request: Request) {
       notes: optionalString(body.notes, "Notes", 240),
       readerId: body.readerId !== undefined ? optionalString(body.readerId, "Reader ID", 120) || null : undefined,
       dispatchToReader: body.dispatchToReader !== undefined ? Boolean(body.dispatchToReader) : true,
+      orderType: body.orderType,
+      cashierEmployeeId: viewer.employeeId,
     });
     return viewerJson(result);
   });

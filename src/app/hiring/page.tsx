@@ -460,6 +460,14 @@ function HiringDesk() {
                     <Button variant="ghost" onClick={() => void resend(offer)}>
                       Resend offer
                     </Button>
+                    <a
+                      href={`/api/offers/${offer.id}/letter`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep"
+                    >
+                      View / print offer letter
+                    </a>
                     {offer.employeeId ? (
                       <Link href={`/directory/${offer.employeeId}`} className="inline-flex min-h-11 items-center rounded-full px-4 text-sm text-pine">
                         Open record

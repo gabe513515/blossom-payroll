@@ -170,7 +170,32 @@ export async function previewPayroll(companyId: number, start: string, end: stri
   const periodRows = timesheets.filter((row) => includedIds.has(row.employeeId));
   const unpaidRows = periodRows.filter((row) => !alreadyPaid.has(paidKey(row.employeeId, row.workDate)));
   const exceptions = payrollExceptions(unpaidRows);
-  const stubs = buildPayStubs(included, unpaidRows, weekTimesheets, alreadyPaid, end, {
+  // POS card tips recorded by a cashier who is linked to an employee record flow into that employee's pay.
+  // They are added to one unpaid approved timesheet in the period, so tips are paid and taxed with wages.
+  const payableRows = unpaidRows.map((row) => ({ ...row }));
+  try {
+    const tipRows = await sql<{ employee_id: number; created_at: string; tip_cents: number | string }>(
+      "select cashier_employee_id as employee_id, created_at::text as created_at, tip_cents from pos_sales where company_id = $1 and status = 'completed' and tip_cents > 0 and cashier_employee_id is not null",
+      [companyId],
+    );
+    const { businessDateOf } = await import("./dates");
+    const tipsByEmployee = new Map<number, number>();
+    for (const row of tipRows) {
+      const day = businessDateOf(String(row.created_at));
+      if (day < start || day > end) continue;
+      const id = Number(row.employee_id);
+      tipsByEmployee.set(id, (tipsByEmployee.get(id) ?? 0) + Number(row.tip_cents) / 100);
+    }
+    for (const [employeeId, tips] of tipsByEmployee) {
+      const target = payableRows.find(
+        (row) => row.employeeId === employeeId && row.status === "approved" && !alreadyPaid.has(paidKey(row.employeeId, row.workDate)),
+      );
+      if (target) target.tips = Math.round((Number(target.tips) + tips) * 100) / 100;
+    }
+  } catch {
+    // POS tables or columns may not exist for older databases; payroll still runs on timesheet tips.
+  }
+  const stubs = buildPayStubs(included, payableRows, weekTimesheets, alreadyPaid, end, {
     companyTaxState: company.tax_state,
     ytdSocialSecurityWages,
     ytdMedicareWages,

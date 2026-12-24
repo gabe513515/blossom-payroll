@@ -284,6 +284,8 @@ export async function createTerminalCharge(
     notes?: string;
     readerId?: string | null;
     dispatchToReader?: boolean;
+    orderType?: unknown;
+    cashierEmployeeId?: number | null;
   },
   stripeOverride?: Stripe | null,
 ): Promise<{
@@ -308,6 +310,8 @@ export async function createTerminalCharge(
     tipCents: input.tipCents ?? 0,
     customerEmail: input.customerEmail ?? "",
     notes: input.notes ?? "",
+    orderType: input.orderType,
+    cashierEmployeeId: input.cashierEmployeeId ?? null,
   });
 
   try {

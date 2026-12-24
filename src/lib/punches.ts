@@ -18,6 +18,8 @@ export type PunchInput = {
   accuracyMeters?: number | null;
   overrideReason?: string;
   overrideBy?: string;
+  /** True for staff PIN punches made at the company register, which is inside the worksite. */
+  registerClock?: boolean;
 };
 
 async function worksitesForPunch(companyId: number, employeeId: number): Promise<WorksitePoint[]> {
@@ -89,7 +91,7 @@ export async function recordPunch(input: PunchInput) {
   let inside: boolean | null = null;
   let worksiteId: number | null = null;
   let lowAccuracy = false;
-  if (needsLocation && config.geofenceRequired) {
+  if (needsLocation && config.geofenceRequired && !input.registerClock) {
     if (input.latitude == null || input.longitude == null) {
       throw new HttpError(400, "Location is required to clock in or clock out. Pay stubs, the handbook, schedule, and policies stay available if location is denied.");
     }

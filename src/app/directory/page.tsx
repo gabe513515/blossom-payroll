@@ -7,6 +7,7 @@ import { buildEmployeeCsvTemplate, parseEmployeeCsv, type EmployeeCsvParseResult
 import { api, money } from "@/lib/api";
 import { businessToday } from "@/lib/dates";
 import { TEXAS_FINAL_PAY_NOTICE } from "@/lib/legal-disclosures";
+import { texasFinalPayDeadline } from "@/lib/termination";
 import { asPayFrequency, payFrequencyLabel } from "@/lib/pay-schedule";
 import type { AccessLevel, Department, Employee, EmployeeStatus, JobRole, PayFrequency, TerminationType, WorkerType } from "@/lib/types";
 import { canManageHiring, canRunPayroll, useAccess } from "@/components/AccessProvider";
@@ -154,8 +155,15 @@ function DirectoryDesk() {
   const [termType, setTermType] = useState<TerminationType>("voluntary");
   const [termReason, setTermReason] = useState("");
   const [termFinalPay, setTermFinalPay] = useState(true);
+  const [termSendEmail, setTermSendEmail] = useState(true);
   const [termBusy, setTermBusy] = useState(false);
   const [statusNotice, setStatusNotice] = useState("");
+  const [paydayOffset, setPaydayOffset] = useState(5);
+  useEffect(() => {
+    api<{ paydayOffsetDays?: number }>("/api/company")
+      .then((company) => setPaydayOffset(Number(company.paydayOffsetDays ?? 5)))
+      .catch(() => undefined);
+  }, []);
 
   async function load() {
     try {
@@ -239,7 +247,7 @@ function DirectoryDesk() {
     if (!termTarget) return;
     setTermBusy(true);
     try {
-      const result = await api<{ employee: Employee; removedFutureShifts?: number }>(
+      const result = await api<{ employee: Employee; removedFutureShifts?: number; emailSent?: boolean; emailDetail?: string }>(
         `/api/employees/${termTarget.id}/terminate`,
         {
           method: "POST",
@@ -248,6 +256,7 @@ function DirectoryDesk() {
             terminationType: termType,
             terminationReason: termReason,
             includeInFinalPay: termFinalPay,
+            sendTerminationEmail: termSendEmail,
           }),
         },
       );
@@ -256,7 +265,12 @@ function DirectoryDesk() {
         `${termTarget.firstName} ${termTarget.lastName} was terminated effective ${termDate}.` +
           (removed > 0 ? ` ${removed} future shift${removed === 1 ? "" : "s"} removed.` : "") +
           (termFinalPay ? " Included in the next payroll run for final pay." : " Excluded from future payroll runs.") +
-          " Historical pay stubs and tax records are preserved.",
+          " Historical pay stubs and tax records are preserved." +
+          (!termSendEmail
+            ? " Termination notice email was not sent (turned off)."
+            : result.emailSent
+              ? " Termination notice email sent."
+              : ` Termination notice email was not delivered${result.emailDetail ? ` (${result.emailDetail})` : ""}.`),
       );
       setTermTarget(null);
       setTermReason("");
@@ -555,6 +569,7 @@ function DirectoryDesk() {
                     setTermType("voluntary");
                     setTermReason("");
                     setTermFinalPay(true);
+                    setTermSendEmail(true);
                   }}
                 >
                   Terminate
@@ -963,8 +978,23 @@ function DirectoryDesk() {
             <p className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-ink" role="note">
               <strong>Final paycheck timing:</strong> {TEXAS_FINAL_PAY_NOTICE}
             </p>
+            {(() => {
+              const deadline = texasFinalPayDeadline({
+                separation: termType === "voluntary" || termType === "involuntary" ? termType : "other",
+                separationDate: termDate || businessToday(),
+                payFrequency: paySchedule,
+                paydayOffsetDays: paydayOffset,
+              });
+              return (
+                <p className="rounded-2xl border border-line bg-white px-3 py-2 text-sm leading-6 text-ink" data-testid="final-pay-deadline">
+                  <strong>Final pay deadline{deadline.estimated ? " (estimated)" : ""}:</strong>{" "}
+                  {deadline.deadline ? deadline.deadline : "Choose involuntary or voluntary to calculate."}
+                  <span className="block text-xs text-muted">{deadline.rule}</span>
+                </p>
+              );
+            })()}
             <p className="text-sm leading-6 text-muted">
-              Terminated employees cannot clock in or be assigned to new shifts. Any future shifts after the termination date are removed. All historical pay stubs, W-2 wage summaries, and audit records stay preserved.
+              Confirming immediately ends this person&apos;s access: their active portal sessions are signed out, portal changes are turned off (their pay records stay view-only), Time Clock punches are blocked, POS register access is removed, and future scheduled shifts after the termination date are removed. All historical pay stubs, W-2 wage summaries, and audit records are kept for at least 4 years as required by IRS rules (26 CFR § 31.6001-1).
             </p>
             <Field label="Termination date">
               <input
@@ -1007,6 +1037,22 @@ function DirectoryDesk() {
                 <span className="block font-medium text-ink">Include in next payroll run for final pay</span>
                 <span className="block text-xs text-muted">
                   Check state final-paycheck timing rules. Once paid in the final run, this person is automatically excluded from future regular payroll runs.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2.5 rounded-2xl bg-paper px-3 py-3 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={termSendEmail}
+                onChange={(event) => setTermSendEmail(event.target.checked)}
+              />
+              <span>
+                <span className="block font-medium text-ink">Email a termination notice to this employee</span>
+                <span className="block text-xs text-muted">
+                  {termTarget.email
+                    ? `Sends to ${termTarget.email} with the separation date, type, reason, final-pay timing, and how to get pay stub and W-2 copies.`
+                    : "No email address is on file for this employee."}
                 </span>
               </span>
             </label>
