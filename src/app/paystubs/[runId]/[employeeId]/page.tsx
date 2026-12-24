@@ -24,6 +24,7 @@ type Stub = {
   stateWithholding: number;
   socialSecurity: number;
   medicare: number;
+  additionalMedicare?: number;
   withholding: number;
   retirementEmployee: number;
   otherDeductions: number;
@@ -34,7 +35,9 @@ type Stub = {
     stateWithholding: number;
     socialSecurity: number;
     medicare: number;
+    additionalMedicare?: number;
     withholding: number;
+    retirementEmployee?: number;
     otherDeductions: number;
     netPay: number;
   };
@@ -87,7 +90,18 @@ export default function PayStubPage() {
           <Row label="State" current={money(stub.stateWithholding)} ytd={money(stub.ytd.stateWithholding)} />
           <Row label="Social Security" current={money(stub.socialSecurity)} ytd={money(stub.ytd.socialSecurity)} />
           <Row label="Medicare" current={money(stub.medicare)} ytd={money(stub.ytd.medicare)} />
-          <Row label="401(k)" current={money(stub.retirementEmployee)} ytd="—" />
+          {(stub.additionalMedicare ?? 0) > 0 || (stub.ytd.additionalMedicare ?? 0) > 0 ? (
+            <Row
+              label="Additional Medicare (0.9%)"
+              current={money(stub.additionalMedicare ?? 0)}
+              ytd={money(stub.ytd.additionalMedicare ?? 0)}
+            />
+          ) : null}
+          <Row
+            label="401(k)"
+            current={money(stub.retirementEmployee)}
+            ytd={stub.ytd.retirementEmployee != null ? money(stub.ytd.retirementEmployee) : "—"}
+          />
           <Row label="Other deductions" current={money(stub.otherDeductions)} ytd={money(stub.ytd.otherDeductions)} />
           <Row label="Net pay" current={money(stub.netPay)} ytd={money(stub.ytd.netPay)} />
         </tbody>

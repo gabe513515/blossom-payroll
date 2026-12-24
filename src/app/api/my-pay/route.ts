@@ -61,7 +61,7 @@ export async function GET(request: Request) {
                 coalesce(sum(s.gross_pay), 0) as wages,
                 coalesce(sum(s.federal_withholding), 0) as federal_withholding,
                 coalesce(sum(s.social_security), 0) as social_security,
-                coalesce(sum(s.medicare), 0) as medicare,
+                coalesce(sum(s.medicare + coalesce(s.additional_medicare, 0)), 0) as medicare,
                 coalesce(sum(s.state_withholding), 0) as state_withholding,
                 coalesce(sum(s.withholding), 0) as withheld,
                 coalesce(sum(s.net_pay), 0) as net_pay
