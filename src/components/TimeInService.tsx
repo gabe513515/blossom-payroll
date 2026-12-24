@@ -10,7 +10,7 @@ export const SERVICE_START_LABEL = "December 2025";
 
 type YMD = { year: number; month: number; day: number };
 
-function todayInChicago(now: Date = new Date()): YMD {
+export function todayInChicago(now: Date = new Date()): YMD {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Chicago",
     year: "numeric",
@@ -50,8 +50,21 @@ export function TimeInService({ initialToday }: { initialToday: YMD }) {
   useEffect(() => {
     const update = () => setToday(todayInChicago());
     update();
-    const timer = window.setInterval(update, 60 * 60 * 1000);
-    return () => window.clearInterval(timer);
+    // Re-check every minute and whenever the tab becomes visible again, so a page left open
+    // rolls over to the new day right after midnight Central Time (and on phones that pause timers).
+    const timer = window.setInterval(update, 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") update();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", update);
+    window.addEventListener("pageshow", update);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", update);
+      window.removeEventListener("pageshow", update);
+    };
   }, []);
 
   const span = timeInService(SERVICE_START, today);

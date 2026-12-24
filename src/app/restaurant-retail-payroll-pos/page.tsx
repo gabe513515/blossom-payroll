@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
 import { PublicFooter } from "@/components/PublicFooter";
+import { WalkthroughLeadSection } from "@/components/WalkthroughLeadSection";
 import { absoluteUrl, pageMetadata, posSoftwareJsonLd } from "@/lib/seo";
 
 const TITLE = "Restaurant & Retail Payroll + POS";
@@ -137,7 +138,8 @@ export default function RestaurantRetailPayrollPosPage() {
             .
           </p>
         </section>
-      </main>
+              <WalkthroughLeadSection source="https://blossompayroll.com/restaurant-retail-payroll-pos" idPrefix="restaurant-lead" />
+</main>
 
       <PublicFooter />
     </div>

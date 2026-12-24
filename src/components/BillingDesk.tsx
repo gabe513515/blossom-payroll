@@ -138,6 +138,8 @@ export function BillingDesk() {
   const [hostedFallbackPlan, setHostedFallbackPlan] = useState<Plan["tier"] | "">("");
   const [interval, setInterval] = useState<BillingInterval>("month");
   const [includePos, setIncludePos] = useState(false);
+  const [requestedPlan, setRequestedPlan] = useState<Plan["tier"] | null>(null);
+  const requestedPlanScrolled = useRef(false);
   const embeddedCheckout = useRef<EmbeddedCheckoutHandle | null>(null);
   const errorRef = useRef<HTMLDivElement | null>(null);
   const promoErrorRef = useRef<HTMLParagraphElement | null>(null);
@@ -177,6 +179,17 @@ export function BillingDesk() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setInterval(parseBillingInterval(params.get("interval")));
+    // Carry over the plan picked on the pricing page or signup (?plan= or the saved choice),
+    // and the upgrade suggested by the plan-capacity banner, so the owner sees it highlighted here.
+    const fromUrl = (params.get("plan") ?? "").toLowerCase();
+    let saved = "";
+    try {
+      saved = (window.sessionStorage.getItem("blossom-selected-plan") ?? "").toLowerCase();
+    } catch {
+      saved = "";
+    }
+    const wanted = fromUrl || saved;
+    if (wanted === "starter" || wanted === "growth" || wanted === "scale") setRequestedPlan(wanted);
     if (params.get("bundle") === "pos") {
       setIncludePos(true);
     }
@@ -206,6 +219,12 @@ export function BillingDesk() {
   useEffect(() => {
     if (error) errorRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [error]);
+
+  useEffect(() => {
+    if (!billing || !requestedPlan || requestedPlanScrolled.current) return;
+    requestedPlanScrolled.current = true;
+    document.getElementById(`billing-plan-${requestedPlan}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [billing, requestedPlan]);
 
   useEffect(() => {
     if (promoError) promoErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -659,11 +678,24 @@ export function BillingDesk() {
       <div className="grid gap-3 md:grid-cols-3">
         {(billing?.plans ?? []).map((plan) => {
           const current = billing?.subscription.planTier === plan.tier && billing.subscription.status === "active";
+          const requested = !current && requestedPlan === plan.tier;
           const custom = billing?.customMonthlyPrice != null;
           const monthlyShown = custom ? billing.customMonthlyPrice : plan.monthlyPrice;
           const shownPrice = priceForInterval(monthlyShown ?? plan.monthlyPrice, interval);
           return (
-            <article key={plan.tier} className="rounded-3xl border border-line bg-white p-5">
+            <article
+              key={plan.tier}
+              id={`billing-plan-${plan.tier}`}
+              data-requested-plan={requested ? "true" : undefined}
+              className={`scroll-mt-28 rounded-3xl border bg-white p-5 ${
+                requested ? "border-2 border-pine ring-2 ring-pine/20" : "border-line"
+              }`}
+            >
+              {requested ? (
+                <p className="mb-2 inline-flex rounded-full bg-[#f4f8ff] px-3 py-1 text-xs font-semibold text-pine-deep">
+                  {billing?.subscription.paidAccess ? "Suggested upgrade" : "Your selected plan"}
+                </p>
+              ) : null}
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">{plan.name}</p>
               <p className="mt-2 font-display text-4xl text-pine-deep">
                 {money(shownPrice ?? plan.monthlyPrice)}

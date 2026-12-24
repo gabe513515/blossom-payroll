@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
 import { PublicFooter } from "@/components/PublicFooter";
+import { WalkthroughLeadSection } from "@/components/WalkthroughLeadSection";
 import { absoluteUrl, pageMetadata, payrollSoftwareJsonLd } from "@/lib/seo";
 
 const TITLE = "Midland & Odessa Small-Business Payroll";
@@ -137,7 +138,8 @@ export default function MidlandOdessaPayrollPage() {
             .
           </p>
         </section>
-      </main>
+              <WalkthroughLeadSection source="https://blossompayroll.com/midland-odessa-payroll" idPrefix="midland-lead" />
+</main>
 
       <PublicFooter />
     </div>
