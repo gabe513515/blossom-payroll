@@ -30,6 +30,7 @@ const PUBLIC_EXACT = new Set([
   "/reset-password",
   "/privacy",
   "/terms",
+  "/whats-new",
   "/pricing",
   "/login",
   "/robots.txt",

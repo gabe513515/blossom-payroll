@@ -101,3 +101,29 @@ export function detectDocumentType(bytes: Buffer, declared: string): { mime: str
   }
   return null;
 }
+
+const UPLOAD_EXTENSIONS: Record<string, string> = {
+  pdf: "pdf",
+  docx: "docx",
+  png: "png",
+  jpg: "jpg",
+  jpeg: "jpg",
+};
+
+/**
+ * Validates an uploaded document by file extension and by magic bytes.
+ * Returns the detected type only when the extension and contents agree.
+ */
+export function checkUploadedDocument(bytes: Buffer, filename: string, declaredType = ""): { mime: string; ext: string } | null {
+  const ext = (filename.split(".").pop() ?? "").toLowerCase();
+  const expected = filename.includes(".") ? UPLOAD_EXTENSIONS[ext] : undefined;
+  if (!expected) return null;
+  const detected = detectDocumentType(bytes, `${declaredType} ${filename}`);
+  if (!detected || detected.ext !== expected) return null;
+  if (detected.ext === "docx") {
+    // A DOCX is a zip archive that contains the Word document part.
+    const text = bytes.toString("latin1");
+    if (!text.includes("[Content_Types].xml") || !text.includes("word/")) return null;
+  }
+  return detected;
+}

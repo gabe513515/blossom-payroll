@@ -105,6 +105,7 @@ export function PublicFooter() {
               </li>
               <li>
                 <Link href="/status" className={linkClass}>System status</Link>
+                  <Link href="/whats-new" className={linkClass}>What&apos;s new</Link>
               </li>
               <li>
                 <Link href="/privacy" className={linkClass}>Privacy</Link>

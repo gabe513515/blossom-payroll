@@ -8,6 +8,7 @@ import { AccessProvider, canRunPayroll, useAccess } from "@/components/AccessPro
 import { FeedbackLink } from "@/components/FeedbackLink";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { SuperAdminHeaderSwitcher, SuperAdminViewBar } from "@/components/SuperAdminViewBar";
+import { WhatsNewNotice } from "@/components/WhatsNewNotice";
 import { api } from "@/lib/api";
 import { canRenderWithoutAccessCheck } from "@/lib/public-paths";
 import {
@@ -164,7 +165,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           </div>
           <SuperAdminHeaderSwitcher />
         </header>
-        <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8 lg:py-8"><WhatsNewNotice />{children}</main>
       </div>
     );
   }
@@ -226,6 +227,9 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
                   ? `${access.name} · manager`
                   : `${access.name} · personal access`}
           </p>
+          <Link href="/whats-new" className="mt-2 block text-xs text-white/70 underline hover:text-white">
+            What&apos;s new
+          </Link>
           <button
             type="button"
             className="mt-3 min-h-11 rounded-full border border-white/20 px-4 text-sm text-white"
@@ -268,7 +272,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             Sign out
           </button>
         </header>
-        <main className="flex-1 px-4 py-5 pb-28 sm:px-6 lg:px-8 lg:py-8 lg:pb-8">{children}</main>
+        <main className="flex-1 px-4 py-5 pb-28 sm:px-6 lg:px-8 lg:py-8 lg:pb-8"><WhatsNewNotice />{children}</main>
         {moreOpen ? (
           <div className="fixed inset-x-3 bottom-20 z-40 rounded-3xl border border-line bg-card p-3 shadow-xl lg:hidden">
             <div className="grid grid-cols-2 gap-2">
@@ -287,6 +291,13 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
                 );
               })}
               <FeedbackLink className="col-span-2 flex min-h-12 items-center gap-2 rounded-2xl bg-paper px-3 text-left text-sm text-pine-deep" />
+              <Link
+                href="/whats-new"
+                onClick={() => setMoreOpen(false)}
+                className="col-span-2 flex min-h-12 items-center gap-2 rounded-2xl bg-paper px-3 text-sm text-pine-deep"
+              >
+                What&apos;s new
+              </Link>
             </div>
           </div>
         ) : null}
