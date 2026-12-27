@@ -1,7 +1,7 @@
 "use client";
 
-import { Building2, Globe, Shield, UserCheck } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Building2, Check, ChevronDown, Globe, Shield, UserCheck } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useAccess } from "@/components/AccessProvider";
 import { api } from "@/lib/api";
 
@@ -19,6 +19,13 @@ type ViewModePayload = {
   employees: Array<{ id: number; name: string; role: string; status: string }>;
 };
 
+const VIEW_OPTIONS: Array<{ mode: AdminViewMode; label: string; icon: typeof Shield }> = [
+  { mode: "admin", label: "Super Admin", icon: Shield },
+  { mode: "manager", label: "Manager Portal", icon: Building2 },
+  { mode: "employee", label: "Employee Portal", icon: UserCheck },
+  { mode: "public", label: "Public Site", icon: Globe },
+];
+
 async function applyAdminView(body: {
   mode: AdminViewMode;
   companyId?: number | null;
@@ -30,73 +37,32 @@ async function applyAdminView(body: {
   });
 }
 
-export function SuperAdminHeaderSwitcher() {
-  const [busyMode, setBusyMode] = useState<AdminViewMode | null>(null);
-  const [error, setError] = useState("");
-
-  async function switchTo(mode: AdminViewMode) {
-    setBusyMode(mode);
-    setError("");
-    try {
-      const result = await applyAdminView({ mode });
-      window.location.href = result.redirectTo;
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not switch view.");
-      setBusyMode(null);
-    }
-  }
-
-  return (
-    <div className="w-full border-t border-line/70 bg-paper/70">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 py-2 sm:px-6">
-        <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">Switch view</span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            disabled={busyMode !== null}
-            onClick={() => void switchTo("manager")}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-xs font-medium text-pine-deep transition hover:border-pine hover:bg-[#e7f1ff] disabled:opacity-60"
-          >
-            <Building2 size={14} />
-            {busyMode === "manager" ? "Opening..." : "Manager Portal"}
-          </button>
-          <button
-            type="button"
-            disabled={busyMode !== null}
-            onClick={() => void switchTo("employee")}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-xs font-medium text-pine-deep transition hover:border-pine hover:bg-[#e7f1ff] disabled:opacity-60"
-          >
-            <UserCheck size={14} />
-            {busyMode === "employee" ? "Opening..." : "Employee Portal"}
-          </button>
-          <button
-            type="button"
-            disabled={busyMode !== null}
-            onClick={() => void switchTo("public")}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-xs font-medium text-pine-deep transition hover:border-pine hover:bg-[#e7f1ff] disabled:opacity-60"
-          >
-            <Globe size={14} />
-            {busyMode === "public" ? "Opening..." : "Public Site"}
-          </button>
-        </div>
-        {error ? <span className="text-xs text-red-700">{error}</span> : null}
-      </div>
-    </div>
-  );
+function modeShort(mode: AdminViewMode) {
+  if (mode === "manager") return "Manager";
+  if (mode === "employee") return "Employee";
+  if (mode === "public") return "Public Site";
+  return "";
 }
 
-export function SuperAdminViewBar() {
+function SuperAdminDropdown({
+  tone,
+  align = "right",
+}: {
+  tone: "light" | "dark" | "navy";
+  align?: "left" | "right";
+}) {
   const access = useAccess();
-  const mode = access.adminViewMode ?? "admin";
+  const mode: AdminViewMode = access.superAdmin ? (access.adminViewMode ?? "admin") : "admin";
+  const [open, setOpen] = useState(false);
   const [info, setInfo] = useState<ViewModePayload | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const rootRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
 
   useEffect(() => {
-    if (!access.superAdmin || mode === "admin") return;
-    if (mode === "public") {
-      setInfo(null);
-      return;
-    }
+    if (!access.superAdmin) return;
     let cancelled = false;
     api<ViewModePayload>("/api/admin/view-mode")
       .then((data) => {
@@ -110,11 +76,38 @@ export function SuperAdminViewBar() {
     };
   }, [access.superAdmin, mode, access.companyId, access.employeeId]);
 
-  if (!access.superAdmin || mode === "admin") return null;
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node | null;
+      if (target && rootRef.current && !rootRef.current.contains(target)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("touchstart", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("touchstart", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  if (!access.superAdmin) return null;
 
   async function switchMode(nextMode: AdminViewMode) {
     if (busy) return;
+    if (nextMode === mode) {
+      setOpen(false);
+      return;
+    }
     setBusy(true);
+    setError("");
     try {
       const result = await applyAdminView({
         mode: nextMode,
@@ -123,7 +116,8 @@ export function SuperAdminViewBar() {
           : {}),
       });
       window.location.href = result.redirectTo;
-    } catch {
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not switch view.");
       setBusy(false);
     }
   }
@@ -131,14 +125,16 @@ export function SuperAdminViewBar() {
   async function changeCompany(nextCompanyId: number) {
     if (busy || !Number.isFinite(nextCompanyId)) return;
     setBusy(true);
+    setError("");
     try {
       await applyAdminView({
-        mode,
+        mode: mode === "admin" ? "manager" : mode,
         companyId: nextCompanyId,
         employeeId: null,
       });
       window.location.reload();
-    } catch {
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not switch company.");
       setBusy(false);
     }
   }
@@ -146,6 +142,7 @@ export function SuperAdminViewBar() {
   async function changeEmployee(nextEmployeeId: number) {
     if (busy || !Number.isFinite(nextEmployeeId)) return;
     setBusy(true);
+    setError("");
     try {
       await applyAdminView({
         mode: "employee",
@@ -153,49 +150,83 @@ export function SuperAdminViewBar() {
         employeeId: nextEmployeeId,
       });
       window.location.reload();
-    } catch {
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not switch employee.");
       setBusy(false);
     }
   }
 
-  const modeLabel =
-    mode === "manager"
-      ? "Manager Portal"
-      : mode === "employee"
-        ? "Employee Portal"
-        : "Public Site";
+  const short = modeShort(mode);
+  const buttonTone =
+    tone === "navy"
+      ? "border-white/30 bg-white/10 text-white hover:bg-white/20"
+      : "border-line bg-white text-pine-deep hover:border-pine hover:bg-[#e7f1ff]";
 
-  const pillClass = (active: boolean) =>
-    `inline-flex min-h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition disabled:opacity-60 ${
-      active
-        ? "bg-white text-pine-deep"
-        : "border border-white/25 text-white/90 hover:bg-white/15"
-    }`;
+  const companies = info?.companies ?? [];
+  const showCompany = companies.length > 0 && (mode === "manager" || mode === "employee");
+  const showEmployee = mode === "employee" && (info?.employees.length ?? 0) > 0;
 
   return (
-    <div
-      data-super-admin-view-bar
-      className="sticky top-0 z-50 w-full max-w-full overflow-x-clip border-b border-white/15 bg-pine-deep text-white"
-    >
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-6">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium tracking-wide text-white">
-            <Shield size={12} />
-            Super Admin preview: {modeLabel}
-          </span>
+    <div ref={rootRef} data-super-admin-view-bar className="relative shrink-0">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        aria-label={short ? `Super Admin, viewing ${short}` : "Super Admin"}
+        disabled={busy}
+        onClick={() => setOpen((value) => !value)}
+        className={`inline-flex h-9 max-w-[9.5rem] items-center gap-1 rounded-full border px-2.5 text-xs font-semibold shadow-sm transition disabled:opacity-60 sm:max-w-none ${buttonTone}`}
+      >
+        <Shield size={14} aria-hidden="true" className="shrink-0" />
+        <span className="truncate sm:hidden">Super Admin</span>
+        <span className="hidden truncate sm:inline">Super Admin{short ? ` · ${short}` : ""}</span>
+        <ChevronDown size={14} aria-hidden="true" className={`shrink-0 transition ${open ? "rotate-180" : ""}`} />
+      </button>
 
-          {(mode === "manager" || mode === "employee") && info && info.companies.length > 0 ? (
-            <label className="flex min-w-0 max-w-full items-center gap-1.5 text-xs text-white/80">
-              <span className="sr-only">Company</span>
+      {open ? (
+        <div
+          id={menuId}
+          role="menu"
+          aria-label="Super Admin views"
+          className={`absolute z-[70] mt-2 w-[min(18rem,calc(100vw-1.5rem))] rounded-2xl border border-line bg-white p-2 text-ink shadow-xl ${align === "right" ? "right-0" : "left-0"}`}
+        >
+          <p className="px-2 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Switch view</p>
+          <div className="grid gap-0.5">
+            {VIEW_OPTIONS.map((option) => {
+              const active = option.mode === mode;
+              const Icon = option.icon;
+              return (
+                <button
+                  key={option.mode}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={active}
+                  disabled={busy}
+                  onClick={() => void switchMode(option.mode)}
+                  className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-2.5 text-left text-sm ${active ? "bg-[#e7f1ff] font-semibold text-pine-deep" : "text-ink hover:bg-paper"} disabled:opacity-60`}
+                >
+                  <Icon size={16} aria-hidden="true" className="shrink-0 text-pine" />
+                  <span className="min-w-0 flex-1">{option.label}</span>
+                  {active ? <Check size={16} aria-hidden="true" className="shrink-0 text-pine" /> : null}
+                </button>
+              );
+            })}
+          </div>
+
+          {showCompany ? (
+            <label className="mt-2 block border-t border-line px-2 pt-2 text-xs font-medium text-muted">
+              Preview company
               <select
                 aria-label="Preview company"
                 disabled={busy}
-                value={info.resolvedCompanyId ?? ""}
+                value={info?.resolvedCompanyId ?? ""}
                 onChange={(event) => void changeCompany(Number(event.target.value))}
-                className="min-h-8 max-w-[180px] truncate rounded-full border border-white/25 bg-white/10 px-2.5 text-xs text-white focus:outline-none sm:max-w-[220px]"
+                className="mt-1 min-h-11 w-full rounded-xl border border-line bg-paper px-2.5 text-sm text-ink"
               >
-                {info.companies.map((company) => (
-                  <option key={company.id} value={company.id} className="text-ink">
+                {companies.map((company) => (
+                  <option key={company.id} value={company.id}>
                     {company.name}
                   </option>
                 ))}
@@ -203,65 +234,63 @@ export function SuperAdminViewBar() {
             </label>
           ) : null}
 
-          {mode === "employee" && info && info.employees.length > 0 ? (
-            <label className="flex min-w-0 max-w-full items-center gap-1.5 text-xs text-white/80">
-              <span className="sr-only">Employee</span>
+          {showEmployee ? (
+            <label className="mt-2 block px-2 pb-1 text-xs font-medium text-muted">
+              Preview employee
               <select
                 aria-label="Preview employee"
                 disabled={busy}
-                value={info.resolvedEmployeeId ?? ""}
+                value={info?.resolvedEmployeeId ?? ""}
                 onChange={(event) => void changeEmployee(Number(event.target.value))}
-                className="min-h-8 max-w-[180px] truncate rounded-full border border-white/25 bg-white/10 px-2.5 text-xs text-white focus:outline-none sm:max-w-[220px]"
+                className="mt-1 min-h-11 w-full rounded-xl border border-line bg-paper px-2.5 text-sm text-ink"
               >
-                {info.employees.map((employee) => (
-                  <option key={employee.id} value={employee.id} className="text-ink">
+                {info?.employees.map((employee) => (
+                  <option key={employee.id} value={employee.id}>
                     {employee.name} ({employee.role})
                   </option>
                 ))}
               </select>
             </label>
           ) : null}
-        </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void switchMode("admin")}
-            className={pillClass(false)}
-          >
-            <Shield size={12} />
-            Super Admin
-          </button>
-          <button
-            type="button"
-            disabled={busy || mode === "manager"}
-            onClick={() => void switchMode("manager")}
-            className={pillClass(mode === "manager")}
-          >
-            <Building2 size={12} />
-            Manager
-          </button>
-          <button
-            type="button"
-            disabled={busy || mode === "employee"}
-            onClick={() => void switchMode("employee")}
-            className={pillClass(mode === "employee")}
-          >
-            <UserCheck size={12} />
-            Employee
-          </button>
-          <button
-            type="button"
-            disabled={busy || mode === "public"}
-            onClick={() => void switchMode("public")}
-            className={pillClass(mode === "public")}
-          >
-            <Globe size={12} />
-            Public Site
-          </button>
+          {error ? <p className="px-2 py-1 text-xs text-red-700">{error}</p> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function SuperAdminHeaderSwitcher() {
+  return <SuperAdminDropdown tone="light" align="right" />;
+}
+
+export function SuperAdminViewBar({
+  placement = "bar",
+}: {
+  placement?: "bar" | "inline" | "sidebar" | "floating";
+}) {
+  if (placement === "sidebar") {
+    return (
+      <div className="hidden px-3 pb-3 md:block lg:px-4">
+        <SuperAdminDropdown tone="navy" align="left" />
+      </div>
+    );
+  }
+  if (placement === "inline") {
+    return <SuperAdminDropdown tone="navy" align="right" />;
+  }
+  if (placement === "floating") {
+    return (
+      <div className="pointer-events-none fixed right-3 top-3 z-[60]">
+        <div className="pointer-events-auto">
+          <SuperAdminDropdown tone="light" align="right" />
         </div>
       </div>
+    );
+  }
+  return (
+    <div className="flex justify-end px-3 py-1.5">
+      <SuperAdminDropdown tone="light" align="right" />
     </div>
   );
 }

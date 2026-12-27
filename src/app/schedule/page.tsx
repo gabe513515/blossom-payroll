@@ -247,7 +247,49 @@ export default function SchedulePage() {
     : access.companyName || "Team schedule";
 
   return (
-    <div className={tab === "team" ? "mx-auto max-w-[1400px]" : "mx-auto max-w-3xl"}>
+    <div className={`flex flex-col ${tab === "team" ? "mx-auto max-w-[1400px]" : "mx-auto max-w-3xl"}`}>
+      <div className="mb-3 md:hidden">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-copper">Scheduling</p>
+            <h1 className="mt-0.5 font-display text-[1.65rem] leading-tight text-pine-deep">
+              {tab === "team" ? (manager ? "Timesheet Manager" : "Team schedule") : "My schedule"}
+            </h1>
+          </div>
+          {manager && coverage ? (
+            <div
+              className={`shrink-0 rounded-2xl border px-2.5 py-1.5 text-right shadow-sm ${
+                coverage.status === "Under"
+                  ? "border-[#c9daf8] bg-[#eef4ff]"
+                  : coverage.status === "Over"
+                    ? "border-[#c9daf8] bg-white"
+                    : "border-[#b7e0cc] bg-[#eef8f3]"
+              }`}
+            >
+              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">Coverage</p>
+              <p className="font-display text-xl leading-none text-pine-deep">
+                {coverage.percent}%
+                <span className="ml-1 align-middle text-[11px] font-sans font-semibold text-muted">{coverage.status}</span>
+              </p>
+              <p className="mt-0.5 text-[10px] leading-tight text-muted">
+                {hoursLabel(coverage.scheduledHours)} / {hoursLabel(coverage.requiredHours)}
+              </p>
+            </div>
+          ) : null}
+        </div>
+        {manager ? (
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <p className="min-w-0 text-xs leading-5 text-muted">Tap an empty day to add a shift.</p>
+            <Button onClick={() => setDraft(emptyDraft(activeEmployees[0]?.id ?? 1, today))}>
+              <Plus size={16} />
+              Add shift
+            </Button>
+          </div>
+        ) : (
+          <p className="mt-1 text-xs leading-5 text-muted">See the week and open a shift for details.</p>
+        )}
+      </div>
+      <div className="hidden md:block">
       <PageHeader
         eyebrow="Scheduling"
         title={tab === "team" ? (manager ? "Timesheet Manager" : "Team schedule") : "My schedule"}
@@ -265,10 +307,11 @@ export default function SchedulePage() {
           ) : null
         }
       />
+      </div>
       <ErrorBanner message={error} />
 
       {manager && coverage ? (
-        <div className="sticky top-3 z-30 mb-4 flex justify-end">
+        <div className="sticky top-3 z-30 mb-4 hidden justify-end md:flex">
           <div
             className={`min-w-[168px] rounded-3xl border px-4 py-2 text-right shadow-sm ${
               coverage.status === "Under"
@@ -292,7 +335,24 @@ export default function SchedulePage() {
         </div>
       ) : null}
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-3 grid grid-cols-2 gap-1 rounded-full border border-line bg-card p-1 md:hidden">
+        <button
+          type="button"
+          onClick={() => setTab("mine")}
+          className={`min-h-10 rounded-full px-3 text-sm ${tab === "mine" ? "bg-pine text-white" : "text-ink"}`}
+        >
+          My schedule
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("team")}
+          className={`min-h-10 rounded-full px-3 text-sm ${tab === "team" ? "bg-pine text-white" : "text-ink"}`}
+        >
+          {manager ? "Timesheet Manager" : "Team schedule"}
+        </button>
+      </div>
+
+      <div className="mb-4 hidden flex-wrap gap-2 md:flex">
         <button
           type="button"
           onClick={() => setTab("mine")}
@@ -309,7 +369,7 @@ export default function SchedulePage() {
         </button>
       </div>
 
-      <div className="mb-4 flex items-center justify-between gap-3 rounded-3xl border border-line bg-card px-3 py-3">
+      <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-line bg-card px-2 py-2 md:mb-4 md:gap-3 md:rounded-3xl md:px-3 md:py-3">
         <Button variant="secondary" onClick={() => setWeek(addDays(week, -7))} aria-label="Previous week">
           <ChevronLeft size={16} />
         </Button>
@@ -341,9 +401,9 @@ export default function SchedulePage() {
         </div>
       ) : null}
 
-      <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-card p-4">
+      <section className="mb-3 flex flex-nowrap items-center justify-between gap-2 rounded-2xl border border-line bg-card px-3 py-2 md:mb-4 md:flex-wrap md:gap-3 md:rounded-3xl md:p-4">
         <div>
-          <p className="font-medium text-ink">
+          <p className="truncate font-medium text-ink">
             {tab === "mine" && myEmployee ? (
               <EmployeeNameButton employeeId={myEmployee.id}>{headerName}</EmployeeNameButton>
             ) : (
@@ -358,7 +418,7 @@ export default function SchedulePage() {
               : "Everyone scheduled this week"}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex shrink-0 flex-nowrap gap-1.5">
           <Button variant="secondary" onClick={() => void load()}>
             <RefreshCw size={16} />
             Refresh
@@ -568,7 +628,7 @@ export default function SchedulePage() {
       ) : null}
 
       {tab === "team" && manager && managerView === "matrix" && desk?.templates[0] ? (
-        <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-card p-4">
+        <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-card p-4 max-md:order-2">
           <div>
             <p className="font-medium text-pine-deep">Rotation templates</p>
             <p className="text-sm text-muted">Apply {desk.templates[0].name} to the visible Front of House team for this week.</p>
@@ -596,6 +656,7 @@ export default function SchedulePage() {
       ) : null}
 
       {tab === "team" && source && (!manager || managerView === "matrix") ? (
+        <div className="max-md:order-1">
         <TeamScheduleMatrix
           days={source.days}
           employees={source.employees.filter((employee) => {
@@ -627,6 +688,7 @@ export default function SchedulePage() {
           }}
           onAddShift={(employeeId, date) => setDraft(emptyDraft(employeeId, date))}
         />
+        </div>
       ) : null}
 
       <section className={`grid gap-3 ${tab === "team" ? "hidden" : ""}`}>

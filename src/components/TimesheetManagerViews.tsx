@@ -84,13 +84,13 @@ const VIEWS: Array<{ id: View; label: string }> = [
 
 export function TimesheetManagerViewTabs({ view, onChange }: { view: View; onChange: (view: View) => void }) {
   return (
-    <div className="mb-4 flex flex-wrap gap-2">
+    <div className="mb-3 -mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:mb-4 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
       {VIEWS.map((item) => (
         <button
           key={item.id}
           type="button"
           onClick={() => onChange(item.id)}
-          className={`min-h-11 rounded-full px-4 text-sm ${view === item.id ? "bg-pine text-white" : "border border-line bg-card text-ink"}`}
+          className={`min-h-10 shrink-0 whitespace-nowrap rounded-full px-3 text-sm md:min-h-11 md:px-4 ${view === item.id ? "bg-pine text-white" : "border border-line bg-card text-ink"}`}
         >
           {item.label}
         </button>
