@@ -173,3 +173,15 @@ textarea {
     height: 26px;
   }
 }
+
+/* Keep the compact Super Admin dropdown from covering public-site header links. */
+@media (min-width: 768px) {
+  [data-super-admin-public] header {
+    padding-right: 17rem;
+  }
+  [data-super-admin-public] header nav {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 0.25rem;
+  }
+}

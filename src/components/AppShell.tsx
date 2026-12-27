@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AccessProvider, canRunPayroll, useAccess } from "@/components/AccessProvider";
 import { OPEN_FEEDBACK_EVENT } from "@/components/FeedbackBox";
 import { FeedbackLink } from "@/components/FeedbackLink";
@@ -31,6 +31,8 @@ import {
   Home,
   Landmark,
   Mail,
+  Menu,
+  X,
   ShieldAlert,
   ShoppingBag,
   UserPlus,
@@ -58,6 +60,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 function ShellFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const access = useAccess();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerCloseRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    drawerCloseRef.current?.focus();
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [menuOpen]);
   const payroll = canRunPayroll(access);
   const manager = access.role === "manager";
   const payHref = "/my-pay";
@@ -130,25 +157,26 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen">
         <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
+          <div className="mx-auto flex max-w-7xl items-center gap-2 px-3 py-2 md:gap-3 md:px-6 md:py-3">
             <Image
               src="/blossom-logo.jpg"
               alt="Cherry blossom tree"
               width={48}
               height={48}
-              className="h-12 w-12 rounded-2xl object-cover"
+              className="h-9 w-9 shrink-0 rounded-xl object-cover md:h-12 md:w-12 md:rounded-2xl"
             />
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] uppercase tracking-[0.16em] text-pine">Blossom Payroll</p>
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="font-display text-2xl text-pine-deep">Payroll</p>
-                <span className="rounded-full bg-[#e7f1ff] px-2.5 py-1 text-xs font-medium text-pine">Super Admin</span>
+              <p className="truncate text-[11px] uppercase tracking-[0.16em] text-pine">Blossom Payroll</p>
+              <div className="flex min-w-0 items-center gap-2">
+                <p className="truncate font-display text-xl text-pine-deep md:text-2xl">Payroll</p>
+                <span className="hidden rounded-full bg-[#e7f1ff] px-2.5 py-1 text-xs font-medium text-pine md:inline">Super Admin</span>
               </div>
             </div>
-            <FeedbackLink className="inline-flex min-h-11 shrink-0 items-center rounded-full px-2 text-sm text-pine-deep hover:underline sm:hidden" />
+            <SuperAdminHeaderSwitcher />
+            <FeedbackLink className="hidden min-h-11 shrink-0 items-center rounded-full px-2 text-sm text-pine-deep hover:underline" />
             <button
               type="button"
-              className="min-h-11 shrink-0 rounded-full border border-line px-4 text-sm text-pine-deep"
+              className="min-h-11 shrink-0 rounded-full border border-line px-3 text-sm text-pine-deep md:px-4"
               onClick={() => {
                 void fetch("/api/auth/logout", { method: "POST" }).then(() => {
                   window.location.href = "/signin";
@@ -158,7 +186,6 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
               Sign out
             </button>
           </div>
-          <SuperAdminHeaderSwitcher />
         </header>
         <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8 lg:py-8"><WhatsNewNotice /><MfaEnrollmentBanner />{children}</main>
       </div>
@@ -166,18 +193,15 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   }
   if (access.superAdmin && adminViewMode === "public") {
     return (
-      <div className="min-h-screen">
-        <SuperAdminViewBar />
+      <div className="min-h-screen" data-super-admin-public>
+        <SuperAdminViewBar placement="floating" />
         {children}
       </div>
     );
   }
 
   return (
-    <>
-      {access.superAdmin && (adminViewMode === "manager" || adminViewMode === "employee") ? (
-        <SuperAdminViewBar />
-      ) : null}
+    <div className="flex h-dvh min-h-0 flex-col overflow-hidden">
       {access.proxy ? (
         <div className="border-b border-line bg-[#eef4ff] px-4 py-3 text-sm text-ink">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
@@ -202,9 +226,75 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       ) : null}
-      <div className="app-shell flex h-dvh overflow-hidden">
-      <aside data-app-side-nav className="flex h-full w-[188px] shrink-0 flex-col overflow-hidden border-r border-line bg-pine-deep text-white lg:w-[260px]">
-        <Link href="/" className="flex items-center gap-3 px-3 py-4 lg:px-5 lg:py-6">
+      <div className="app-shell flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden md:flex-row">
+      <header
+        data-mobile-top-bar
+        className="flex h-[52px] shrink-0 items-center gap-2 border-b border-white/10 bg-pine-deep px-2 text-white md:hidden"
+      >
+        <button
+          ref={menuButtonRef}
+          type="button"
+          aria-label="Open menu"
+          aria-expanded={menuOpen}
+          aria-controls="app-mobile-drawer"
+          className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-white hover:bg-white/10"
+          onClick={() => setMenuOpen(true)}
+        >
+          <Menu size={22} aria-hidden="true" />
+          <span>Menu</span>
+        </button>
+        <Link href="/" className="flex min-w-0 flex-1 items-center gap-2">
+          <Image
+            src="/blossom-logo.jpg"
+            alt=""
+            width={32}
+            height={32}
+            className="hidden h-8 w-8 shrink-0 rounded-lg object-cover min-[420px]:block"
+          />
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold leading-tight">
+              {access.companyName || access.name || "Blossom Payroll"}
+            </span>
+            <span className="block truncate text-[10px] uppercase tracking-[0.12em] text-[#d6e6ff]">Blossom Payroll</span>
+          </span>
+        </Link>
+        {access.superAdmin && (adminViewMode === "manager" || adminViewMode === "employee") ? (
+          <SuperAdminViewBar placement="inline" />
+        ) : null}
+      </header>
+
+      {menuOpen ? (
+        <button
+          type="button"
+          aria-label="Close menu"
+          className="fixed inset-0 z-40 bg-[#0f2744]/55 md:hidden"
+          onClick={() => setMenuOpen(false)}
+        />
+      ) : null}
+
+      <aside
+        id="app-mobile-drawer"
+        data-app-side-nav
+        className={`fixed inset-y-0 left-0 z-50 flex w-72 max-w-[82vw] flex-col overflow-hidden border-r border-line bg-pine-deep text-white shadow-2xl transition-transform duration-200 ease-out md:static md:z-auto md:h-full md:w-[188px] md:max-w-none md:shrink-0 md:translate-x-0 md:shadow-none lg:w-[260px] ${
+          menuOpen ? "translate-x-0" : "max-md:invisible max-md:-translate-x-full"
+        }`}
+      >
+        <button
+          ref={drawerCloseRef}
+          type="button"
+          aria-label="Close menu"
+          className="absolute right-2 top-2 inline-flex h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/10 md:hidden"
+          onClick={() => {
+            setMenuOpen(false);
+            menuButtonRef.current?.focus();
+          }}
+        >
+          <X size={22} aria-hidden="true" />
+        </button>
+        {access.superAdmin && (adminViewMode === "manager" || adminViewMode === "employee") ? (
+          <SuperAdminViewBar placement="sidebar" />
+        ) : null}
+        <Link href="/" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 px-3 py-4 pr-14 md:pr-3 lg:px-5 lg:py-6">
           <Image
             src="/blossom-logo.jpg"
             alt="Cherry blossom tree"
@@ -228,6 +318,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.label}
                 href={item.href}
+                onClick={() => setMenuOpen(false)}
                 className={`flex min-h-11 items-center gap-2 rounded-2xl px-2 py-2 text-left text-sm lg:gap-3 lg:px-3 ${
                   active ? "bg-white text-pine-deep" : "text-white/80 hover:bg-white/10"
                 }`}
@@ -248,7 +339,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
                   ? `${access.name} · manager`
                   : `${access.name} · personal access`}
           </p>
-          <Link href="/whats-new" className="mt-2 block text-xs text-white/70 underline hover:text-white">
+          <Link href="/whats-new" onClick={() => setMenuOpen(false)} className="mt-2 block text-xs text-white/70 underline hover:text-white">
             What&apos;s new
           </Link>
           <button
@@ -277,11 +368,11 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <main className="min-w-0 flex-1 overflow-y-auto px-3 py-3 pb-20 lg:px-8 lg:py-8 lg:pb-8"><WhatsNewNotice /><MfaEnrollmentBanner />{children}</main>
+        <main className="min-w-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-3 py-3 pb-20 sm:px-4 lg:px-8 lg:py-8 lg:pb-8"><WhatsNewNotice /><MfaEnrollmentBanner />{children}</main>
         <InstallPrompt />
       </div>
     </div>
-    </>
+    </div>
   );
 }
 

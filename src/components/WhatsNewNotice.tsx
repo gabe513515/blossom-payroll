@@ -33,8 +33,8 @@ export function WhatsNewNotice() {
   }
 
   return (
-    <div role="status" className="mb-4 flex items-center gap-3 rounded-2xl border border-line bg-[#e7f1ff] px-4 py-2 text-sm text-pine-deep">
-      <p className="min-w-0 flex-1">
+    <div role="status" className="mb-2 flex items-center gap-2 rounded-2xl border border-line bg-[#e7f1ff] px-3 py-1 text-xs text-pine-deep md:mb-4 md:gap-3 md:px-4 md:py-2 md:text-sm">
+      <p className="min-w-0 flex-1 truncate md:whitespace-normal">
         <span className="font-medium">New:</span> {latest.title} —{" "}
         <Link href="/whats-new" onClick={dismiss} className="font-medium underline">
           see what&apos;s new

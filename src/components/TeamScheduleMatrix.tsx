@@ -53,13 +53,14 @@ export function TeamScheduleMatrix({
   const required = coverageRules.reduce((sum, rule) => sum + rule.min, 0);
 
   return (
-    <div className="overflow-x-auto rounded-3xl border border-line bg-card">
+    <div className="-mx-3 overflow-x-auto px-3 [scrollbar-width:thin] md:mx-0 md:px-0">
+      <div className="overflow-x-auto rounded-3xl border border-line bg-card">
       <table className="min-w-[980px] w-full border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-line bg-paper">
-            <th className="sticky left-0 z-10 min-w-[220px] bg-paper px-3 py-3 font-medium text-pine-deep">Employee</th>
+            <th className="sticky left-0 z-10 min-w-[132px] md:min-w-[220px] bg-paper px-3 py-3 font-medium text-pine-deep">Employee</th>
             {days.map((date) => (
-              <th key={date} className={`min-w-[120px] px-2 py-3 text-center font-medium ${date === today ? "bg-[#e7f1ff]" : ""}`}>
+              <th key={date} className={`min-w-[108px] md:min-w-[120px] px-2 py-3 text-center font-medium ${date === today ? "bg-[#e7f1ff]" : ""}`}>
                 <span className="block text-xs uppercase tracking-wide text-muted">{weekday(date)}</span>
                 <span className="block text-pine-deep">{dayNumber(date)}</span>
                 {holidayLabel(date) ? <span className="mt-1 block text-[11px] font-medium text-[#8a5a12]">{holidayLabel(date)}</span> : null}
@@ -134,6 +135,7 @@ export function TeamScheduleMatrix({
           </tr>
         </tfoot>
       </table>
+      </div>
     </div>
   );
 }
