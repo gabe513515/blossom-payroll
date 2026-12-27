@@ -12,7 +12,7 @@ import {
   FUTA_WAGE_BASE,
 } from "./tax";
 import { HttpError } from "./validate";
-import { estimateTexasSuta, normalizeSutaRate, type SutaEmployeeInput } from "./suta";
+import { estimateSuta, normalizeSutaRate, type SutaEmployeeInput } from "./suta";
 
 function num(value: string | number | null | undefined): number {
   if (value == null || value === "") return 0;
@@ -143,11 +143,16 @@ export async function federalDepositSummary(companyId: number, runId: number): P
   additionalMedicare = roundMoney(additionalMedicare);
   stateWithholding = roundMoney(stateWithholding);
   futaAccrual = roundMoney(futaAccrual);
-  const rateRows = await sql<{ suta_rate: string | number | null }>(
-    "select suta_rate from companies where id = $1",
+  const rateRows = await sql<{ suta_rate: string | number | null; tax_state: string; suta_state: string }>(
+    "select suta_rate, tax_state, suta_state from companies where id = $1",
     [companyId],
   ).catch(() => []);
-  const suta = estimateTexasSuta(sutaInputs, normalizeSutaRate(rateRows[0]?.suta_rate ?? 2.7));
+  const sutaState = (rateRows[0]?.suta_state || rateRows[0]?.tax_state || "TX").toUpperCase();
+  const suta = estimateSuta(
+    sutaInputs,
+    rateRows[0]?.suta_rate == null ? null : normalizeSutaRate(rateRows[0]?.suta_rate),
+    sutaState,
+  );
 
   // Employer matches the employee's 6.2% Social Security and 1.45% Medicare (not Additional Medicare).
   const employerSocialSecurity = employeeSocialSecurity;

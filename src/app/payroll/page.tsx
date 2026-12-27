@@ -715,11 +715,25 @@ function PayrollRegister() {
                 Form 941 Q{taxQuarter} (CSV)
               </a>
               <a
+                href={`/api/year-end/form-941?year=${taxYear || end.slice(0, 4)}&quarter=${taxQuarter}&format=pdf`}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-4 text-sm font-medium"
+              >
+                <Download size={15} />
+                Form 941 Q{taxQuarter} (PDF)
+              </a>
+              <a
                 href={`/api/year-end/form-940?year=${taxYear || end.slice(0, 4)}&format=csv`}
                 className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-4 text-sm font-medium"
               >
                 <Download size={15} />
                 Form 940 FUTA (CSV)
+              </a>
+              <a
+                href={`/api/year-end/form-940?year=${taxYear || end.slice(0, 4)}&format=pdf`}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-4 text-sm font-medium"
+              >
+                <Download size={15} />
+                Form 940 (PDF)
               </a>
               <a
                 href={`/api/payroll/export?year=${taxYear || end.slice(0, 4)}`}

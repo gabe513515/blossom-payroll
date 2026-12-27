@@ -13,6 +13,9 @@ import {
 } from "@/lib/admin-view";
 import { sql } from "@/lib/db";
 import { requireSuperAdmin } from "@/lib/super-admin";
+import { requireStepUp } from "@/lib/step-up";
+import { writeAudit } from "@/lib/audit";
+import { writeSecurityEvent } from "@/lib/security-events";
 import { HttpError, jsonError } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -68,6 +71,7 @@ export async function POST(request: Request) {
   try {
     const admin = await requireSuperAdmin(request);
     if (admin instanceof Response) return admin;
+    await requireStepUp(request);
 
     const raw = await request.json().catch(() => null);
     const body: Record<string, unknown> = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
@@ -75,6 +79,15 @@ export async function POST(request: Request) {
     if (!isAdminViewMode(mode)) {
       throw new HttpError(400, "Mode must be admin, manager, employee, or public.");
     }
+    await writeAudit({
+      actorSub: admin.sub,
+      actorEmail: admin.email,
+      action: "proxy_session",
+      entityType: "admin_view",
+      entityId: mode,
+      newValues: { mode, companyId: body.companyId ?? null, employeeId: body.employeeId ?? null },
+    });
+    await writeSecurityEvent({ kind: "proxy_session", actorEmail: admin.email, request, detail: { mode } });
 
     if (mode === "admin") {
       const response = viewerJson({

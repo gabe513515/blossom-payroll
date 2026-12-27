@@ -34,7 +34,7 @@ export async function runPayrollForCompany(input: {
   }
 
   const existing = await sql<{ id: number }>(
-    "select id from pay_runs where company_id = $1 and period_start = $2 and period_end = $3 and pay_frequency = $4",
+    "select id from pay_runs where company_id = $1 and period_start = $2 and period_end = $3 and pay_frequency = $4 and status <> 'voided'",
     [input.companyId, input.start, input.end, frequency],
   );
   if (existing[0]) throw new HttpError(409, "Payroll has already been run for this period.");

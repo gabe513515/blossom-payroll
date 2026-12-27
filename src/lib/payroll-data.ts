@@ -13,7 +13,10 @@ import {
   type CompanyDeduction,
 } from "./payroll";
 import { readAutoPayrollStatus } from "./auto-payroll";
-import { estimateTexasSuta, normalizeSutaRate } from "./suta";
+import { estimateSuta, normalizeSutaRate } from "./suta";
+import { listGarnishments } from "./garnishments";
+import { listSupplemental } from "./payroll-extras";
+import { laborProfileFor } from "./state-labor";
 import { getCompanyProfile, listEmployees, listTimesheets } from "./queries";
 import { getTimekeepingConfig } from "./timekeeping";
 import type { PayFrequency, PayStub } from "./types";
@@ -87,7 +90,7 @@ export async function listPaidDates(companyId: number): Promise<Set<string>> {
     `select s.employee_id, r.period_start::text as period_start, r.period_end::text as period_end
      from pay_stubs s
      join pay_runs r on r.id = s.pay_run_id
-     where r.company_id = $1`,
+     where r.company_id = $1 and r.status <> 'voided'`,
     [companyId],
   );
   const paid = new Set<string>();
@@ -117,6 +120,7 @@ export async function previewPayroll(companyId: number, start: string, end: stri
        from pay_stubs s
        join pay_runs r on r.id = s.pay_run_id
        where r.company_id = $1
+         and r.status <> 'voided'
          and r.period_end >= $2
          and r.period_end < $3
        group by s.employee_id`,
@@ -129,6 +133,7 @@ export async function previewPayroll(companyId: number, start: string, end: stri
        from pay_stubs s
        join pay_runs r on r.id = s.pay_run_id
        where r.company_id = $1
+         and r.status <> 'voided'
          and r.period_end >= $2
          and r.period_end < $3
        group by s.employee_id`,
@@ -195,16 +200,39 @@ export async function previewPayroll(companyId: number, start: string, end: stri
   } catch {
     // POS tables or columns may not exist for older databases; payroll still runs on timesheet tips.
   }
+  const profile = laborProfileFor(company.tax_state ?? "");
+  const garnishments = new Map<number, Awaited<ReturnType<typeof listGarnishments>>>();
+  const extras = new Map<number, { bonus: number; commission: number; reimbursement: number; flat22: boolean }>();
+  try {
+    for (const employee of included) {
+      garnishments.set(employee.id, await listGarnishments(companyId, employee.id));
+    }
+    for (const row of await listSupplemental(companyId)) {
+      const current = extras.get(row.employee_id) ?? { bonus: 0, commission: 0, reimbursement: 0, flat22: false };
+      const amount = Number(row.amount);
+      if (row.kind === "bonus") current.bonus += amount;
+      if (row.kind === "commission") current.commission += amount;
+      if (row.kind === "reimbursement") current.reimbursement += amount;
+      if (row.supplemental_flat_22 === true || row.supplemental_flat_22 === 1) current.flat22 = true;
+      extras.set(row.employee_id, current);
+    }
+  } catch {
+    // New tables may be absent on older local databases until migrations run.
+  }
   const stubs = buildPayStubs(included, payableRows, weekTimesheets, alreadyPaid, end, {
     companyTaxState: company.tax_state,
     ytdSocialSecurityWages,
     ytdMedicareWages,
     overtime: {
       weeklyHours: timekeeping.overtimeWeeklyHours,
-      dailyHours: timekeeping.overtimeDailyHours,
+      dailyHours: timekeeping.overtimeDailyHours ?? profile.dailyOtHours,
+      dailyDoubleHours: profile.dailyDtHours,
+      seventhDayOt: profile.seventhDayOt,
       multiplier: timekeeping.overtimeMultiplier,
     },
     deductions,
+    garnishments,
+    extras,
   });
   return { employees: included, exceptions, stubs, alreadyPaid, timesheets: unpaidRows };
 }
@@ -267,7 +295,10 @@ async function payrollWarnings(
 async function sutaEstimateForPeriod(companyId: number, start: string, stubs: PayStub[]) {
   const year = start.slice(0, 4);
   const [companyRows, employees, priorRows] = await Promise.all([
-    sql<{ suta_rate: string | number | null }>("select suta_rate from companies where id = $1", [companyId]).catch(() => []),
+    sql<{ suta_rate: string | number | null; tax_state: string; suta_state: string }>(
+      "select suta_rate, tax_state, suta_state from companies where id = $1",
+      [companyId],
+    ).catch(() => []),
     listEmployees(companyId),
     sql<{ employee_id: number; gross: string | number }>(
       "select s.employee_id, coalesce(sum(s.gross_pay), 0) as gross from pay_stubs s join pay_runs r on r.id = s.pay_run_id where r.company_id = $1 and r.period_end >= $2 and r.period_end < $3 group by s.employee_id",
@@ -283,14 +314,16 @@ async function sutaEstimateForPeriod(companyId: number, start: string, stubs: Pa
   for (const row of priorRows) {
     before.set(row.employee_id, (before.get(row.employee_id) ?? 0) + Math.max(0, num(row.gross)));
   }
-  return estimateTexasSuta(
+  const state = (companyRows[0]?.suta_state || companyRows[0]?.tax_state || "TX").toUpperCase();
+  return estimateSuta(
     stubs.map((stub) => ({
       employeeId: stub.employeeId,
       workerType: stub.workerType,
       grossPay: stub.grossPay,
       ytdGrossBefore: before.get(stub.employeeId) ?? 0,
     })),
-    normalizeSutaRate(companyRows[0]?.suta_rate ?? 2.7),
+    companyRows[0]?.suta_rate == null ? null : normalizeSutaRate(companyRows[0]?.suta_rate),
+    state,
   );
 }
 

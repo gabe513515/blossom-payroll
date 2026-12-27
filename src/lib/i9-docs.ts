@@ -1,3 +1,4 @@
+import { decryptDocumentPayload, encryptDocumentPayload } from "./crypto-secret";
 import { sql } from "./db";
 import { detectDocumentType } from "./storage";
 import { HttpError } from "./validate";
@@ -39,7 +40,7 @@ export async function saveI9OfficialPdf(input: {
          i9_official_pdf_uploaded_at = now(),
          updated_at = now()
      where company_id = $5 and employee_id = $6`,
-    [valid.filename, valid.mime, input.bytes.toString("base64"), input.bytes.length, input.companyId, input.employeeId],
+    [valid.filename, valid.mime, encryptDocumentPayload(input.bytes.toString("base64")), input.bytes.length, input.companyId, input.employeeId],
   );
   return { filename: valid.filename, mime: valid.mime, uploaded: true };
 }
@@ -62,7 +63,7 @@ export async function loadI9OfficialPdf(companyId: number, employeeId: number): 
   return {
     filename: row.i9_official_pdf_filename || "form-i9.pdf",
     mime: row.i9_official_pdf_mime || "application/pdf",
-    bytes: Buffer.from(row.i9_official_pdf_data, "base64"),
+    bytes: Buffer.from(decryptDocumentPayload(row.i9_official_pdf_data), "base64"),
     uploadedAt: row.i9_official_pdf_uploaded_at,
   };
 }

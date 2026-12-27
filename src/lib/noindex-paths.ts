@@ -9,6 +9,8 @@ const PRIVATE_APP_PREFIXES = [
   "/directory",
   "/corrective-actions",
   "/payroll",
+  "/garnishments",
+  "/compliance",
   "/billing",
   "/schedule",
   "/timesheet-analytics",

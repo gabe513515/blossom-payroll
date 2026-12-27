@@ -1,6 +1,8 @@
 import { requireManager } from "@/lib/access";
 import { recordPayrollApproval, requirePayrollCertification } from "@/lib/compliance";
 import { runPayrollForCompany } from "@/lib/payroll-run";
+import { requireStepUp } from "@/lib/step-up";
+import { writeSecurityEvent } from "@/lib/security-events";
 import { asPayFrequency } from "@/lib/pay-schedule";
 import { getCompanyProfile } from "@/lib/queries";
 import { asRecord, jsonError, payFrequency, requiredDate } from "@/lib/validate";
@@ -11,6 +13,7 @@ export async function POST(request: Request) {
   try {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
+    await requireStepUp(request);
     const body = asRecord(await request.json());
     const start = requiredDate(body.start, "Period start");
     const end = requiredDate(body.end, "Period end");
@@ -35,6 +38,7 @@ export async function POST(request: Request) {
       grossTotal: result.grossTotal,
       netTotal: result.netTotal,
     });
+    await writeSecurityEvent({ kind: "payroll_run", actorEmail: manager.email, request, detail: result });
     return Response.json({ ok: true, ...result });
   } catch (error) {
     return jsonError(error);

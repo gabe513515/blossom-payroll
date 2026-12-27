@@ -497,7 +497,7 @@ export async function terminateCompany(
   await cancelStripeSubscription(company.stripe_subscription_id);
   await sql(
     `update companies
-     set deleted_at = now(), retention_until = now() + interval '90 days', deletion_reason = $2
+     set deleted_at = now(), retention_until = now() + interval '4 years', deletion_reason = $2
      where id = $1`,
     [companyId, reason],
   );

@@ -4,7 +4,7 @@
 // Embedded Payroll production is connected and a company finishes Check onboarding.
 
 export const LIVE_TODAY_ITEMS = [
-  "2026 federal income tax, Social Security, and Medicare withholding calculations, plus flat per-state estimates for state withholding that employers and CPAs should review",
+  "2026 federal income tax, Social Security, and Medicare withholding calculations, plus 50-state progressive state withholding, local tax, SUTA, SDI, and paid-leave estimates that employers and CPAs should review",
   "Printable pay stubs, payroll CSV exports, and year-to-date totals",
   "Year-end wage and tax summaries, W-2 readiness checklists, and 1099-NEC contractor summaries",
   "Form 941 and Form 940 summary worksheets for your business or CPA",

@@ -144,6 +144,13 @@ export async function POST(request: Request) {
         priorYtdStateWithholding,
       ],
     );
+    const { enqueueNewHireReport } = await import("@/lib/new-hire");
+    await enqueueNewHireReport({
+      companyId: manager.companyId,
+      employeeId: inserted[0].id,
+      hireDate: requiredDate(body.hireDate, "Hire date"),
+      state: company.tax_state ?? "",
+    }).catch(() => undefined);
     await discardUnconfirmedPasswordAccounts(email);
     await recordDirectoryGrant(manager.companyId, email, grantedRole, manager.sub);
     const employee = await getEmployee(manager.companyId, inserted[0].id);

@@ -1,6 +1,7 @@
 import { requireCompany, runsPayroll, viewerJson } from "@/lib/access";
 import { writeAudit } from "@/lib/audit";
 import { sql } from "@/lib/db";
+import { decryptDocumentPayload } from "@/lib/crypto-secret";
 import { loadDocumentBytes } from "@/lib/storage";
 import { asRecord, HttpError, jsonError, optionalString, requiredId, requiredString } from "@/lib/validate";
 
@@ -38,7 +39,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       [viewer.companyId, id, versionParam ? Number(versionParam) : null],
     );
     if (!rows[0]) throw new HttpError(404, "Document was not found.");
-    const bytes = await loadDocumentBytes(rows[0].storage_kind, rows[0].storage_key, rows[0].content_base64);
+    const payload = rows[0].storage_kind === "postgres" ? decryptDocumentPayload(rows[0].content_base64) : rows[0].content_base64;
+    const bytes = await loadDocumentBytes(rows[0].storage_kind, rows[0].storage_key, payload);
     // PDFs and images can be opened in the browser when ?inline=1 is set; DOCX always downloads.
     const inline =
       url.searchParams.get("inline") === "1" &&

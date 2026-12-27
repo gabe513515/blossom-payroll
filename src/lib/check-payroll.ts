@@ -341,7 +341,8 @@ async function loadCompanyCheckRow(companyId: number): Promise<CompanyCheckRow> 
     )
   )[0];
   if (!row) throw new HttpError(404, "Company was not found.");
-  return row;
+  const { decryptSecret } = await import("./crypto-secret");
+  return { ...row, ein: decryptSecret(row.ein ?? "") };
 }
 
 function stepStatuses(steps: CheckOnboardStep[] | undefined): string[] {

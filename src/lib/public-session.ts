@@ -38,7 +38,7 @@ export async function signedIn(): Promise<boolean> {
   )
     return true;
   const headerList = await headers();
-  if (headerList.get("x-cursor-identity") || headerList.get("x-cursor-identity-v2")) return true;
+  if (process.env.NODE_ENV !== "production" && (headerList.get("x-cursor-identity") || headerList.get("x-cursor-identity-v2"))) return true;
   return Boolean(await sessionFromCookies());
 }
 

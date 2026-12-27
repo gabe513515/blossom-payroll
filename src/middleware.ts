@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { contentSecurityPolicy, newCspNonce } from "@/lib/csp";
+import { CSRF_EXEMPT_PATHS, sameOriginAllowed } from "@/lib/csrf";
 import { isPosHostname, posSubdomainRewritePath } from "@/lib/pos-host";
 import { isKnownAppPath } from "@/lib/public-paths";
 import { publicRedirectFor } from "@/lib/public-redirects";
@@ -30,6 +32,9 @@ const PUBLIC_EXACT = new Set([
   "/reset-password",
   "/privacy",
   "/terms",
+  "/dpa",
+  "/ach-authorization",
+  "/safeguards",
   "/whats-new",
   "/pricing",
   "/login",
@@ -47,6 +52,9 @@ const PUBLIC_PREFIXES = [
   "/reset-password",
   "/privacy",
   "/terms",
+  "/dpa",
+  "/ach-authorization",
+  "/safeguards",
   "/onboarding",
   "/careers",
   "/apply",
@@ -75,11 +83,9 @@ function isPublic(pathname: string): boolean {
 }
 
 function signedIn(request: NextRequest): boolean {
-  return (
-    request.cookies.has("blossom_session") ||
-    request.headers.has("x-cursor-identity") ||
-    request.headers.has("x-cursor-identity-v2")
-  );
+  if (request.cookies.has("blossom_session")) return true;
+  if (process.env.NODE_ENV === "production") return false;
+  return request.headers.has("x-cursor-identity") || request.headers.has("x-cursor-identity-v2");
 }
 
 function signInRedirect(request: NextRequest) {
@@ -93,27 +99,14 @@ function originAllowed(request: NextRequest): boolean {
   const method = request.method.toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return true;
   if (!request.nextUrl.pathname.startsWith("/api/")) return true;
+  if (CSRF_EXEMPT_PATHS.has(request.nextUrl.pathname)) return true;
   if (
-    request.nextUrl.pathname === "/api/billing/webhook" ||
-    request.nextUrl.pathname === "/api/payroll/check/webhook" ||
-    request.nextUrl.pathname === "/api/health" ||
-    request.nextUrl.pathname === "/api/payroll/auto-run" ||
     request.nextUrl.pathname === "/api/reminders/payroll" ||
     request.nextUrl.pathname === "/api/reminders/recovery"
   ) {
     return true;
   }
-  const origin = request.headers.get("origin");
-  const referer = request.headers.get("referer");
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.host;
-  const candidate = origin || referer;
-  if (!candidate) return process.env.NODE_ENV !== "production";
-  try {
-    const candidateHost = new URL(candidate).host;
-    return candidateHost === host || candidateHost === request.nextUrl.host;
-  } catch {
-    return false;
-  }
+  return sameOriginAllowed(request);
 }
 
 function posRewrite(request: NextRequest): NextResponse | null {
@@ -126,15 +119,24 @@ function posRewrite(request: NextRequest): NextResponse | null {
   return NextResponse.rewrite(url);
 }
 
-export function middleware(request: NextRequest) {
-  const response = routeRequest(request);
-  if (shouldNoIndexPath(request.nextUrl.pathname)) {
-    response.headers.set("X-Robots-Tag", NOINDEX_ROBOTS_TAG);
-  }
+function applySecurityHeaders(response: NextResponse, nonce: string): NextResponse {
+  response.headers.set("Content-Security-Policy", contentSecurityPolicy(nonce));
+  response.headers.set("x-nonce", nonce);
   return response;
 }
 
-function routeRequest(request: NextRequest) {
+export function middleware(request: NextRequest) {
+  const nonce = newCspNonce();
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  const response = routeRequest(request, requestHeaders);
+  if (shouldNoIndexPath(request.nextUrl.pathname)) {
+    response.headers.set("X-Robots-Tag", NOINDEX_ROBOTS_TAG);
+  }
+  return applySecurityHeaders(response, nonce);
+}
+
+function routeRequest(request: NextRequest, requestHeaders: Headers) {
   if (!originAllowed(request)) {
     return NextResponse.json({ error: "This request origin is not allowed." }, { status: 403 });
   }
@@ -161,14 +163,15 @@ function routeRequest(request: NextRequest) {
   }
 
   const rewrite = posRewrite(request);
+  const next = () => rewrite ?? NextResponse.next({ request: { headers: requestHeaders } });
 
-  if (isPublic(pathname)) return rewrite ?? NextResponse.next();
-  if (!pathname.startsWith("/api/") && !isKnownAppPath(pathname)) return rewrite ?? NextResponse.next();
+  if (isPublic(pathname)) return next();
+  if (!pathname.startsWith("/api/") && !isKnownAppPath(pathname)) return next();
   if ((process.env.CURSOR_APP_ID?.trim() ?? "") === "") {
-    if (pathname.startsWith("/api/") || signedIn(request) || pathname === "/admin") return rewrite ?? NextResponse.next();
-    return rewrite ?? NextResponse.next();
+    if (pathname.startsWith("/api/") || signedIn(request) || pathname === "/admin") return next();
+    return next();
   }
-  if (signedIn(request)) return rewrite ?? NextResponse.next();
+  if (signedIn(request)) return next();
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: { "cache-control": "private, no-store" } });
   }

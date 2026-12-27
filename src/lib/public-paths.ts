@@ -23,11 +23,14 @@ const PUBLIC_EXACT = new Set([
   "/reset-password",
   "/privacy",
   "/terms",
+  "/dpa",
+  "/ach-authorization",
+  "/safeguards",
   "/accessibility",
   "/whats-new",
 ]);
 
-const PUBLIC_PREFIXES = ["/templates/", "/onboarding/", "/careers/", "/apply/"];
+const PUBLIC_PREFIXES = ["/templates/", "/onboarding/", "/careers/", "/apply/", "/dpa", "/ach-authorization", "/safeguards"];
 
 const KNOWN_EXACT = new Set([
   ...PUBLIC_EXACT,
@@ -48,6 +51,8 @@ const KNOWN_EXACT = new Set([
   "/notifications",
   "/my-pay",
   "/payroll",
+  "/garnishments",
+  "/compliance",
   "/policies",
   "/promotions",
   "/pto",

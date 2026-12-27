@@ -50,8 +50,28 @@ async function deleteCompanyRecords(companyId: number): Promise<void> {
   await sql("delete from companies where id = $1", [companyId]);
 }
 
+export const IRS_RETENTION_YEARS = 4;
+export const FLSA_RETENTION_YEARS = 3;
+
+export function retentionLockUntil(from: Date = new Date()): Date {
+  const locked = new Date(from);
+  locked.setUTCFullYear(locked.getUTCFullYear() + IRS_RETENTION_YEARS);
+  return locked;
+}
+
+async function payrollRecordsStillLocked(companyId: number, now: Date): Promise<boolean> {
+  const cutoff = new Date(now);
+  cutoff.setUTCFullYear(cutoff.getUTCFullYear() - IRS_RETENTION_YEARS);
+  const rows = await sql<{ id: number }>(
+    `select id from pay_runs where company_id = $1 and period_end >= $2 limit 1`,
+    [companyId, cutoff.toISOString().slice(0, 10)],
+  ).catch(() => []);
+  return rows.length > 0;
+}
+
 /**
- * Permanently deletes companies whose 90-day post-termination retention window has ended.
+ * Permanently deletes companies whose post-termination retention window has ended.
+ * IRS payroll records stay locked for 4 years and FLSA records for 3 years.
  * Live companies (deleted_at is null) are never touched. Pass confirm=true to run the purge.
  */
 export async function purgeExpiredCompanies(options: { confirm: boolean; now?: Date } ): Promise<RetentionPurgeResult> {
@@ -76,7 +96,9 @@ export async function purgeExpiredCompanies(options: { confirm: boolean; now?: D
          order by id`,
       );
   const companyIds: number[] = [];
+  const clock = options.now ?? new Date();
   for (const row of rows) {
+    if (await payrollRecordsStillLocked(row.id, clock)) continue;
     await deleteCompanyRecords(row.id);
     companyIds.push(row.id);
   }

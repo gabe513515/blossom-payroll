@@ -1,4 +1,5 @@
 import { requireManager } from "@/lib/access";
+import { decryptSecret, encryptSecret } from "@/lib/crypto-secret";
 import { sql } from "@/lib/db";
 import { isValidAbaRouting, normalizeEin } from "@/lib/nacha";
 import { asRecord, HttpError, jsonError, optionalString } from "@/lib/validate";
@@ -17,7 +18,7 @@ async function loadSettings(companyId: number) {
   if (!row) throw new HttpError(404, "Company was not found.");
   return {
     companyName: row.name,
-    ein: row.ein ?? "",
+    ein: decryptSecret(row.ein ?? ""),
     bankRouting: row.ach_bank_routing ?? "",
     bankName: row.ach_bank_name ?? "",
   };
@@ -47,7 +48,7 @@ export async function PUT(request: Request) {
     }
     await sql(
       "update companies set ein = $1, ach_bank_routing = $2, ach_bank_name = $3 where id = $4",
-      [ein, bankRouting, bankName, manager.companyId],
+      [ein ? encryptSecret(ein) : "", bankRouting, bankName, manager.companyId],
     );
     return Response.json(await loadSettings(manager.companyId), { headers: { "cache-control": "private, no-store" } });
   } catch (error) {

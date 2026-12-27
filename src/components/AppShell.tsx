@@ -11,6 +11,7 @@ import { MessageCircleHeart } from "lucide-react";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { SuperAdminHeaderSwitcher, SuperAdminViewBar } from "@/components/SuperAdminViewBar";
 import { WhatsNewNotice } from "@/components/WhatsNewNotice";
+import { MfaEnrollmentBanner } from "@/components/MfaEnrollmentBanner";
 import { api } from "@/lib/api";
 import { canRenderWithoutAccessCheck } from "@/lib/public-paths";
 import {
@@ -69,6 +70,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         { href: "/timesheet-analytics", label: "Timesheet Analytics", shortLabel: "Analytics", icon: BarChart3 },
         { href: "/pto", label: "PTO", icon: CalendarOff },
         { href: "/payroll", label: "Payroll", icon: Banknote },
+        { href: "/garnishments", label: "Garnishments", icon: Landmark },
         { href: "/pos", label: "POS & Inventory", icon: ShoppingBag },
         { href: "/templates", label: "Templates", icon: ClipboardList },
         { href: "/benefits#retirement", label: "401(k)", icon: Landmark },
@@ -155,7 +157,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           </div>
           <SuperAdminHeaderSwitcher />
         </header>
-        <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8 lg:py-8"><WhatsNewNotice />{children}</main>
+        <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8 lg:py-8"><WhatsNewNotice /><MfaEnrollmentBanner />{children}</main>
       </div>
     );
   }
@@ -272,7 +274,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <main className="min-w-0 flex-1 overflow-y-auto px-3 py-3 pb-20 lg:px-8 lg:py-8 lg:pb-8"><WhatsNewNotice />{children}</main>
+        <main className="min-w-0 flex-1 overflow-y-auto px-3 py-3 pb-20 lg:px-8 lg:py-8 lg:pb-8"><WhatsNewNotice /><MfaEnrollmentBanner />{children}</main>
         <InstallPrompt />
       </div>
     </div>

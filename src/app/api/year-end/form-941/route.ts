@@ -17,6 +17,12 @@ export async function GET(request: Request) {
       throw new HttpError(400, "Quarter must be 1, 2, 3, or 4.");
     }
     const year = Number(yearParam);
+    if (url.searchParams.get("format") === "pdf") {
+      const { form941Pdf } = await import("@/lib/tax-forms-pdf");
+      const { pdfResponse } = await import("@/lib/pdf");
+      const worksheet = await calculateForm941(manager.companyId, year, quarterNum);
+      return pdfResponse(`form-941-${year}-Q${quarterNum}.pdf`, form941Pdf(worksheet, manager.companyName));
+    }
     if (url.searchParams.get("format") === "csv") {
       const csv = await form941Csv(manager.companyId, year, quarterNum);
       return new Response(csv, {

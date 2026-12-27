@@ -146,8 +146,8 @@ export async function createSessionCookie(request: Request, user: Omit<SessionUs
   const sid = randomToken();
   const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
   await sql(
-    `insert into auth_sessions (id, sub, email, expires_at) values ($1, $2, $3, $4)`,
-    [sid, user.sub, user.email, new Date(exp * 1000).toISOString()],
+    `insert into auth_sessions (id, sub, email, expires_at, last_seen_at) values ($1, $2, $3, $4, $5)`,
+    [sid, user.sub, user.email, new Date(exp * 1000).toISOString(), new Date().toISOString()],
   );
   const session: SessionUser = { ...user, sid, exp };
   return cookieHeader(request, SESSION_COOKIE, seal(session), SESSION_TTL_SECONDS);
@@ -167,12 +167,21 @@ export async function readSession(request: Request): Promise<SessionUser | null>
   const session = unseal<SessionUser>(readCookie(request, SESSION_COOKIE));
   if (!session?.sub || !session.email || session.exp * 1000 <= Date.now()) return null;
   if (session.sid) {
-    const rows = await sql<{ id: string; revoked_at: string | null; expires_at: string }>(
-      "select id, revoked_at::text as revoked_at, expires_at::text as expires_at from auth_sessions where id = $1 and sub = $2",
+    const rows = await sql<{ id: string; revoked_at: string | null; expires_at: string; last_seen_at: string | null; idle_timeout_minutes: number | string | null }>(
+      "select id, revoked_at::text as revoked_at, expires_at::text as expires_at, last_seen_at::text as last_seen_at, idle_timeout_minutes from auth_sessions where id = $1 and sub = $2",
       [session.sid, session.sub],
     );
     const row = rows[0];
     if (!row || row.revoked_at || new Date(row.expires_at).getTime() <= Date.now()) return null;
+    const idleMinutes = Number(row.idle_timeout_minutes ?? 0);
+    if (idleMinutes > 0 && row.last_seen_at) {
+      const idleMs = Date.now() - new Date(row.last_seen_at).getTime();
+      if (idleMs > idleMinutes * 60 * 1000) {
+        await sql("update auth_sessions set revoked_at = now() where id = $1", [session.sid]);
+        return null;
+      }
+    }
+    await sql("update auth_sessions set last_seen_at = $1 where id = $2", [new Date().toISOString(), session.sid]).catch(() => undefined);
   }
   return { ...session, emailVerified: session.emailVerified !== false };
 }
