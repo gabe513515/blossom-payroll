@@ -1,5 +1,6 @@
 import { hidePay, requireApprover, runsPayroll, viewerJson } from "@/lib/access";
 import { writeAudit } from "@/lib/audit";
+import { appendPunchEditAudit, requireEditReason } from "@/lib/compliance";
 import { sql } from "@/lib/db";
 import { getTimesheet } from "@/lib/queries";
 import {
@@ -23,6 +24,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const id = requiredId((await context.params).id, "Timesheet");
     const existing = await getTimesheet(manager.companyId, id);
     if (!existing) throw new HttpError(404, "Timesheet was not found.");
+    const locked = await sql<{ authorization_status: string }>(
+      "select coalesce(authorization_status, 'pending') as authorization_status from timesheets where id = $1",
+      [id],
+    );
+    if (locked[0]?.authorization_status === "locked") {
+      throw new HttpError(400, "This timesheet is locked. Unauthorize it before editing.");
+    }
     const body = asRecord(await request.json());
     if (
       manager.employeeId != null &&
@@ -33,18 +41,19 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     }
     const payroll = manager.role === "admin" || manager.role === "specialist";
     const missedFix = Boolean(existing.missedPunch) || !existing.clockOut;
-    const canEditPunches = payroll || missedFix;
+    const canEditPunches = payroll || missedFix || manager.role === "manager";
     const clockIn = !canEditPunches || body.clockIn == null ? existing.clockIn : requiredTime(body.clockIn, "Clock in");
     const clockOut = !canEditPunches || body.clockOut == null ? existing.clockOut : requiredTime(body.clockOut, "Clock out");
     assertTimeOrder(clockIn, clockOut);
     const overnight = clockOut < clockIn;
     const breakMinutes =
       !payroll || body.breakMinutes == null ? existing.breakMinutes : requiredNumber(body.breakMinutes, "Break");
-    const correctionReason =
-      body.correctionReason == null ? existing.correctionReason ?? "" : optionalString(body.correctionReason, "Correction reason", 300);
-    if ((clockIn !== existing.clockIn || clockOut !== existing.clockOut || breakMinutes !== existing.breakMinutes) && !correctionReason) {
-      throw new HttpError(400, "Enter a correction reason when changing punches.");
-    }
+    const punchesChanged = clockIn !== existing.clockIn || clockOut !== existing.clockOut || breakMinutes !== existing.breakMinutes;
+    const correctionReason = punchesChanged
+      ? requireEditReason(body.editReason ?? body.correctionReason)
+      : body.correctionReason == null && body.editReason == null
+        ? existing.correctionReason ?? ""
+        : optionalString(body.editReason ?? body.correctionReason, "Edit Reason", 300);
     if (!Number.isInteger(breakMinutes) || breakMinutes < 0 || breakMinutes > 240) {
       throw new HttpError(400, "Break must be a whole number of minutes from 0 to 240.");
     }
@@ -75,20 +84,86 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         JSON.stringify({ clockIn, clockOut, breakMinutes, status, managerNote, tips }),
       ],
     );
-    await writeAudit({
-      companyId: manager.companyId,
-      actorSub: manager.sub,
-      actorEmail: manager.email,
-      action: "correct",
-      entityType: "timesheet",
-      entityId: id,
-      oldValues: existing,
-      newValues: { clockIn, clockOut, breakMinutes, status },
-    });
+    if (punchesChanged) {
+      await appendPunchEditAudit({
+        viewer: manager,
+        employeeId: existing.employeeId,
+        timesheetId: id,
+        action: "edit",
+        originalValue: {
+          clockIn: existing.clockIn,
+          clockOut: existing.clockOut,
+          breakMinutes: existing.breakMinutes,
+        },
+        newValue: { clockIn, clockOut, breakMinutes, status },
+        editReason: correctionReason,
+      });
+    } else {
+      await writeAudit({
+        companyId: manager.companyId,
+        actorSub: manager.sub,
+        actorEmail: manager.email,
+        action: "correct",
+        entityType: "timesheet",
+        entityId: id,
+        oldValues: existing,
+        newValues: {
+          clockIn,
+          clockOut,
+          breakMinutes,
+          status,
+          ...(manager.proxy
+            ? { viaProxy: true, actingAs: manager.proxy.targetName, actingAsEmployeeId: manager.proxy.targetEmployeeId }
+            : {}),
+        },
+      });
+    }
     const timesheet = await getTimesheet(manager.companyId, id);
     const visible =
       timesheet && manager.role === "manager" ? { ...hidePay(timesheet), tips: 0 } : timesheet && !runsPayroll(manager.role) ? hidePay(timesheet) : timesheet;
     return viewerJson({ timesheet: visible });
+  } catch (error) {
+    return jsonError(error);
+  }
+}
+
+export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    const manager = await requireApprover(request);
+    if (manager instanceof Response) return manager;
+    const id = requiredId((await context.params).id, "Timesheet");
+    const existing = await getTimesheet(manager.companyId, id);
+    if (!existing) throw new HttpError(404, "Timesheet was not found.");
+    const locked = await sql<{ authorization_status: string }>(
+      "select coalesce(authorization_status, 'pending') as authorization_status from timesheets where id = $1",
+      [id],
+    );
+    if (locked[0]?.authorization_status === "locked") {
+      throw new HttpError(400, "This timesheet is locked. Unauthorize it before deleting.");
+    }
+    const body = asRecord(await request.json().catch(() => ({})));
+    const editReason = requireEditReason(body.editReason ?? body.correctionReason);
+    await appendPunchEditAudit({
+      viewer: manager,
+      employeeId: existing.employeeId,
+      timesheetId: id,
+      action: "delete",
+      originalValue: {
+        workDate: existing.workDate,
+        clockIn: existing.clockIn,
+        clockOut: existing.clockOut,
+        breakMinutes: existing.breakMinutes,
+      },
+      newValue: {},
+      editReason,
+    });
+    await sql("delete from timesheet_corrections where timesheet_id = $1 and company_id = $2", [id, manager.companyId]);
+    await sql(
+      `delete from timesheets
+       where id = $1 and employee_id in (select id from employees where company_id = $2)`,
+      [id, manager.companyId],
+    );
+    return viewerJson({ ok: true });
   } catch (error) {
     return jsonError(error);
   }

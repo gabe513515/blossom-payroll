@@ -15,7 +15,7 @@ export function Button({
   children: React.ReactNode;
   onClick?: () => void;
   type?: "button" | "submit";
-  variant?: "primary" | "secondary" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "clockIn" | "clockOut";
   disabled?: boolean;
   className?: string;
   "aria-label"?: string;
@@ -25,14 +25,19 @@ export function Button({
     secondary: "bg-white text-ink border border-line hover:bg-paper",
     ghost: "bg-transparent text-pine hover:bg-white/70",
     danger: "bg-alert text-white hover:bg-[#7e2f28]",
+    clockIn: "bg-[#16A34A] font-bold text-white hover:bg-[#15803D] active:bg-[#166534] disabled:bg-[#16A34A] disabled:text-white",
+    clockOut: "bg-[#991B1B] font-bold text-white hover:bg-[#7F1D1D] active:bg-[#7F1D1D] disabled:bg-[#991B1B] disabled:text-white",
   }[variant];
+  const punch = variant === "clockIn" || variant === "clockOut";
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
       aria-label={ariaLabel}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium transition disabled:opacity-50 ${styles} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium transition ${
+        punch ? "disabled:cursor-not-allowed disabled:opacity-90" : "disabled:opacity-50"
+      } ${styles} ${className}`}
     >
       {children}
     </button>
@@ -159,11 +164,11 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-3 flex flex-col gap-3 sm:mb-5 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">{eyebrow}</p>
-        <h1 className="mt-1 font-display text-3xl text-pine-deep sm:text-4xl">{title}</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">{description}</p>
+        <h1 className="mt-1 font-display text-2xl text-pine-deep sm:text-4xl">{title}</h1>
+        <p className="mt-1 max-w-2xl text-sm leading-6 text-muted sm:mt-2">{description}</p>
       </div>
       {actions ? <div className="flex min-w-0 max-w-full flex-wrap gap-2">{actions}</div> : null}
     </div>

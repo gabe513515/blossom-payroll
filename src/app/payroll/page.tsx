@@ -11,9 +11,11 @@ import { businessToday, formatDayLabel, formatRange, lastClosedPayPeriod, shiftP
 import { payFrequencyLabel } from "@/lib/pay-schedule";
 import type { PayFrequency, PayStub, PayrollException } from "@/lib/types";
 import { ManagerOnly, useAccess } from "@/components/AccessProvider";
+import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { CheckPayrollPanel } from "@/components/CheckPayrollPanel";
 import { PayScheduleSelect } from "@/components/PayScheduleSelect";
-import { Badge, Button, ErrorBanner, inputClass, Modal, PageHeader } from "@/components/ui";
+import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
+import { EMPLOYER_RESPONSIBILITY_NOTICE, PAYROLL_CERTIFICATION_TEXT } from "@/lib/compliance-copy";
 
 type PayrollResponse = {
   start: string;
@@ -82,6 +84,7 @@ export default function PayrollPage() {
 }
 
 function PayrollRegister() {
+  const access = useAccess();
   const [frequency, setFrequency] = useState<PayFrequency>("biweekly");
   const [paySchedule, setPaySchedule] = useState<PayFrequency>("biweekly");
   const [start, setStart] = useState("");
@@ -112,6 +115,8 @@ function PayrollRegister() {
   const [worksheetBusy, setWorksheetBusy] = useState(false);
   const [achSettingsOpen, setAchSettingsOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [certified, setCertified] = useState(false);
+  const [signOffName, setSignOffName] = useState("");
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [duplicateNote, setDuplicateNote] = useState("");
@@ -159,7 +164,10 @@ function PayrollRegister() {
   async function runPayroll() {
     setBusy(true);
     try {
-      await api("/api/payroll/run", { method: "POST", body: JSON.stringify({ start, end, frequency }) });
+      await api("/api/payroll/run", {
+        method: "POST",
+        body: JSON.stringify({ start, end, frequency, certified, signOffName }),
+      });
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not run payroll.");
@@ -831,7 +839,9 @@ function PayrollRegister() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium">{row.employeeName}</p>
+                      <p className="font-medium">
+                        <EmployeeNameButton employeeId={row.employeeId}>{row.employeeName}</EmployeeNameButton>
+                      </p>
                       {row.workerType === "1099" ? <Badge tone="neutral">1099</Badge> : null}
                     </div>
                     <p className="text-xs text-muted">
@@ -914,8 +924,21 @@ function PayrollRegister() {
             <Row label="Employer taxes and match" value={money(data.totals.employerTaxTotal ?? 0)} />
             <Row label="Total cash needed" value={money(data.totals.cashNeeded ?? data.totals.netTotal)} />
           </dl>
+          <label className="mt-4 flex items-start gap-3 text-sm leading-6">
+            <input className="mt-1" type="checkbox" checked={certified} onChange={(event) => setCertified(event.target.checked)} />
+            <span>
+              <strong>Employer Payroll Certification & Approval.</strong> {PAYROLL_CERTIFICATION_TEXT}
+            </span>
+          </label>
+          <div className="mt-3">
+            <Field label={`Type ${access.name} to sign off`}>
+              <input className={inputClass} value={signOffName} onChange={(event) => setSignOffName(event.target.value)} />
+            </Field>
+          </div>
+          <p className="mt-3 text-xs font-semibold uppercase tracking-[0.14em] text-copper">Employer Responsibility Notice</p>
+          <p className="mt-1 text-xs leading-5 text-muted">{EMPLOYER_RESPONSIBILITY_NOTICE}</p>
           {data.warnings && data.warnings.length > 0 ? (
-            <ul className="mt-3 grid gap-2 text-sm">
+            <ul className="mt-3 grid max-h-28 gap-2 overflow-y-auto text-sm">
               {data.warnings.map((warning) => (
                 <li key={`${warning.employeeId}-${warning.detail}`}>
                   <a href={warning.href} className="text-pine">
@@ -929,7 +952,7 @@ function PayrollRegister() {
           )}
           <div className="mt-4 flex gap-2">
             <Button
-              disabled={busy}
+              disabled={busy || !certified || signOffName.trim() === ""}
               onClick={() => {
                 setReviewOpen(false);
                 void runPayroll();

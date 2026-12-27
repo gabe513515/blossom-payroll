@@ -7,6 +7,7 @@ import { shiftPayPeriod, businessToday, formatDayLabel, formatRange, formatTime,
 import type { Employee, PayFrequency, Timesheet, TimesheetStatus } from "@/lib/types";
 import { useAccess } from "@/components/AccessProvider";
 import { ClockPanel } from "@/components/ClockPanel";
+import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
 const FILTERS: Array<"all" | TimesheetStatus> = ["all", "pending", "approved", "flagged"];
@@ -111,7 +112,8 @@ export default function TimesheetsPage() {
           managerNote: patch.managerNote ?? editing.managerNote,
           tips: patch.tips ?? editing.tips,
           status: patch.status ?? editing.status,
-          correctionReason: patch.correctionReason ?? editing.correctionReason ?? "Timesheet updated",
+          correctionReason: patch.correctionReason ?? editing.correctionReason ?? "",
+          editReason: patch.correctionReason ?? editing.correctionReason ?? "",
         }),
       });
       setEditing(null);
@@ -212,7 +214,9 @@ export default function TimesheetsPage() {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="font-medium">{row.employeeName}</p>
+                <p className="font-medium">
+                  <EmployeeNameButton employeeId={row.employeeId}>{row.employeeName}</EmployeeNameButton>
+                </p>
                 <p className="text-xs text-muted">
                   {row.departmentName} · {row.role} · {formatDayLabel(row.workDate)}
                 </p>
@@ -354,7 +358,7 @@ function TimesheetEditor({
             {row.clockIn}–{row.clockOut} · {row.breakMinutes} min break. Pay stays with the company admin.
           </p>
         )}
-        <Field label="Correction reason">
+        <Field label="Edit Reason">
           <input className={inputClass} value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} />
         </Field>
         <Field label="Manager note">
@@ -419,6 +423,7 @@ type NewTimesheet = {
   tips: number;
   status: TimesheetStatus;
   managerNote: string;
+  editReason: string;
 };
 
 function AddHoursModal({
@@ -443,6 +448,7 @@ function AddHoursModal({
   const [breakMinutes, setBreakMinutes] = useState("30");
   const [tips, setTips] = useState("0");
   const [managerNote, setManagerNote] = useState("");
+  const [editReason, setEditReason] = useState("");
   const [approve, setApprove] = useState(true);
 
   return (
@@ -463,6 +469,7 @@ function AddHoursModal({
               tips: Number(tips),
               status: approve ? "approved" : "pending",
               managerNote,
+              editReason,
             });
           }}
         >
@@ -500,6 +507,9 @@ function AddHoursModal({
               value={managerNote}
               onChange={(event) => setManagerNote(event.target.value)}
             />
+          </Field>
+          <Field label="Edit Reason">
+            <input className={inputClass} required value={editReason} onChange={(event) => setEditReason(event.target.value)} />
           </Field>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={approve} onChange={(event) => setApprove(event.target.checked)} />

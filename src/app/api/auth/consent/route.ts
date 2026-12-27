@@ -21,7 +21,12 @@ export async function POST(request: Request) {
     const body = asRecord(await request.json());
     requireTermsAccepted(body.termsAccepted);
     const accountId = viewer.sub.startsWith("password:") ? Number(viewer.sub.slice("password:".length)) : null;
-    await recordTermsConsent({ accountId, email: viewer.email });
+    await recordTermsConsent({
+      accountId,
+      email: viewer.email,
+      userId: viewer.sub,
+      userAgent: request.headers.get("user-agent") ?? "",
+    });
     return viewerJson({ ok: true, termsVersion: TERMS_VERSION });
   } catch (error) {
     return jsonError(error);

@@ -1,4 +1,5 @@
 import { requireCompany, viewerJson } from "@/lib/access";
+import { recordClockTimesheetReview, requireClockInReview } from "@/lib/clock-timesheet-review";
 import { businessToday } from "@/lib/dates";
 import { sql } from "@/lib/db";
 import { currentPunchState, recordPunch, type PunchType } from "@/lib/punches";
@@ -38,6 +39,7 @@ export async function GET(request: Request) {
       mealCopy: mealCopy(config),
       today,
       punches: punches.map((row) => ({ type: row.punch_type, at: row.punched_at })),
+      lastPunchAt: state.lastPunchAt,
       gpsNoticeAcknowledged: Boolean(notice?.gps_notice_acknowledged_at),
     });
   } catch (error) {
@@ -53,6 +55,16 @@ export async function POST(request: Request) {
     const body = asRecord(await request.json());
     const punchType = typeof body.punchType === "string" ? body.punchType : "";
     if (!TYPES.has(punchType)) throw new HttpError(400, "Punch type is invalid.");
+    const employee = (
+      await sql<{ status: string }>("select status from employees where id = $1 and company_id = $2", [
+        viewer.employeeId,
+        viewer.companyId,
+      ])
+    )[0];
+    const review =
+      punchType === "clock_in" && employee?.status !== "terminated" && employee?.status !== "inactive"
+        ? requireClockInReview(body)
+        : null;
     const result = await recordPunch({
       companyId: viewer.companyId,
       employeeId: viewer.employeeId,
@@ -63,7 +75,14 @@ export async function POST(request: Request) {
       longitude: body.longitude == null || body.longitude === "" ? null : Number(body.longitude),
       accuracyMeters: body.accuracyMeters == null || body.accuracyMeters === "" ? null : Number(body.accuracyMeters),
     });
-    return viewerJson(result, 201);
+    const timesheetReview = review
+      ? await recordClockTimesheetReview({
+          viewer,
+          status: review.status,
+          denialReason: review.denialReason,
+        })
+      : null;
+    return viewerJson({ ...result, timesheetReview }, 201);
   } catch (error) {
     return jsonError(error);
   }

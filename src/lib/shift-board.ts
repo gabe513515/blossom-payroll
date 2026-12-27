@@ -1,3 +1,4 @@
+import { createScheduleChangeAlert, scheduleChangeDetail } from "./employee-alerts";
 import { sql } from "./db";
 import { getShift } from "./queries";
 import { HttpError } from "./validate";
@@ -153,11 +154,59 @@ export async function pickupDrop(companyId: number, employeeId: number, requestI
     [employeeId, companyId],
   );
   if (!employee[0] || employee[0].status !== "active") throw new HttpError(400, "Only active employees can pick up a shift.");
+  const picked = await getShift(companyId, request.shift_id);
+  if (picked) {
+    const { checkScheduleCompliance } = await import("./schedule-compliance");
+    const violations = await checkScheduleCompliance({
+      companyId,
+      employeeId,
+      date: picked.date,
+      startTime: picked.startTime,
+      endTime: picked.endTime,
+      ignoreShiftId: picked.id,
+    });
+    if (violations.length > 0) {
+      await sql(
+        `insert into shift_claim_reviews (company_id, request_id, employee_id, kind, status, violations)
+         values ($1, $2, $3, 'pickup', 'pending', $4)`,
+        [companyId, requestId, employeeId, JSON.stringify(violations.map((item) => item.message))],
+      );
+      await sql("update shift_requests set status = 'pending', to_employee_id = $1, updated_at = now() where id = $2", [
+        employeeId,
+        requestId,
+      ]);
+      return listShiftBoard(companyId);
+    }
+  }
   await sql("update shifts set employee_id = $1, updated_at = now() where id = $2", [employeeId, request.shift_id]);
   await sql(
     "update shift_requests set status = 'picked_up', to_employee_id = $1, updated_at = now() where id = $2",
     [employeeId, requestId],
   );
+  if (picked) {
+    await createScheduleChangeAlert({
+      companyId,
+      employeeId: request.from_employee_id,
+      fromName: "System",
+      detail: scheduleChangeDetail({
+        action: "removed",
+        date: picked.date,
+        startTime: picked.startTime,
+        endTime: picked.endTime,
+      }),
+    });
+    await createScheduleChangeAlert({
+      companyId,
+      employeeId,
+      fromName: "System",
+      detail: scheduleChangeDetail({
+        action: "added",
+        date: picked.date,
+        startTime: picked.startTime,
+        endTime: picked.endTime,
+      }),
+    });
+  }
   return listShiftBoard(companyId);
 }
 
@@ -225,7 +274,32 @@ async function applySwap(
   request: { id: number; shift_id: number; from_employee_id: number; to_employee_id: number | null; target_shift_id: number | null },
 ) {
   if (request.to_employee_id == null) throw new HttpError(400, "Swap is missing a teammate.");
+  const original = await getShift(companyId, request.shift_id);
   await sql("update shifts set employee_id = $1, updated_at = now() where id = $2", [request.to_employee_id, request.shift_id]);
+  if (original) {
+    await createScheduleChangeAlert({
+      companyId,
+      employeeId: request.from_employee_id,
+      fromName: "System",
+      detail: scheduleChangeDetail({
+        action: "reassigned",
+        date: original.date,
+        startTime: original.startTime,
+        endTime: original.endTime,
+      }),
+    });
+    await createScheduleChangeAlert({
+      companyId,
+      employeeId: request.to_employee_id,
+      fromName: "System",
+      detail: scheduleChangeDetail({
+        action: "added",
+        date: original.date,
+        startTime: original.startTime,
+        endTime: original.endTime,
+      }),
+    });
+  }
   if (request.target_shift_id) {
     await sql("update shifts set employee_id = $1, updated_at = now() where id = $2", [
       request.from_employee_id,

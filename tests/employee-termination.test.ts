@@ -231,6 +231,7 @@ describe("Employee termination, final pay, enforcement, and rehire", () => {
         clockOut: "17:00",
         breakMinutes: 0,
         status: "approved",
+        editReason: "Attempted hours after termination",
       }, ctx.ownerCookie),
     );
     assert.equal(lateTsRes.status, 400);
