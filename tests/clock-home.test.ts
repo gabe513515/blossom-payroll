@@ -153,8 +153,12 @@ describe("clock page redesign", () => {
     assert.match(desk, /variant="clockIn"/);
     assert.match(desk, /variant="clockOut"/);
     const button = await read("src/components/ui.tsx");
-    assert.match(button, /clockIn: "bg-\[#1f8a5b\]/);
-    assert.match(button, /clockOut: "bg-\[#d32f2f\]/);
+    assert.match(button, /clockIn: "bg-\[#16A34A\]/);
+    assert.match(button, /clockOut: "bg-\[#991B1B\]/);
+    assert.match(button, /disabled:opacity-90/);
+    const theme = await read("src/app/globals.css");
+    assert.match(theme, /--pine: #1d4ed8/);
+    assert.match(theme, /--card: #ffffff/);
     assert.match(desk, /Clock out/);
     assert.match(desk, /Start meal/);
     assert.match(desk, /Timesheet Approval|ClockInTimesheetReview/);

@@ -25,16 +25,19 @@ export function Button({
     secondary: "bg-white text-ink border border-line hover:bg-paper",
     ghost: "bg-transparent text-pine hover:bg-white/70",
     danger: "bg-alert text-white hover:bg-[#7e2f28]",
-    clockIn: "bg-[#1f8a5b] text-white hover:bg-[#176b46] active:bg-[#125738] disabled:bg-[#1f8a5b] disabled:text-white",
-    clockOut: "bg-[#d32f2f] text-white hover:bg-[#b71c1c] active:bg-[#8e1616] disabled:bg-[#d32f2f] disabled:text-white",
+    clockIn: "bg-[#16A34A] font-bold text-white hover:bg-[#15803D] active:bg-[#166534] disabled:bg-[#16A34A] disabled:text-white",
+    clockOut: "bg-[#991B1B] font-bold text-white hover:bg-[#7F1D1D] active:bg-[#7F1D1D] disabled:bg-[#991B1B] disabled:text-white",
   }[variant];
+  const punch = variant === "clockIn" || variant === "clockOut";
   return (
     <button
       type={type}
       onClick={onClick}
       disabled={disabled}
       aria-label={ariaLabel}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium transition disabled:opacity-50 ${styles} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium transition ${
+        punch ? "disabled:cursor-not-allowed disabled:opacity-90" : "disabled:opacity-50"
+      } ${styles} ${className}`}
     >
       {children}
     </button>
