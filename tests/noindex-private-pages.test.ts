@@ -28,6 +28,7 @@ describe("noindex for private signed-in pages", () => {
     "/hiring",
     "/company",
     "/audit",
+    "/compliance",
     "/invites",
     "/promotions",
     "/benefits",

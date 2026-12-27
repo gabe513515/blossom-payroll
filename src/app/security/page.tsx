@@ -23,6 +23,12 @@ export default function SecurityPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [proxy, setProxy] = useState<ProxyDesk | null>(null);
+  const [legal, setLegal] = useState<{
+    termsVersion: string;
+    privacyVersion: string;
+    terms: { version: string; acceptedAt: string; current: boolean } | null;
+    privacy: { version: string; acceptedAt: string; current: boolean } | null;
+  } | null>(null);
 
   async function load() {
     try {
@@ -39,6 +45,9 @@ export default function SecurityPage() {
     api<ProxyDesk>("/api/proxy")
       .then(setProxy)
       .catch(() => setProxy({ actingAs: null, targets: [] }));
+    api<NonNullable<typeof legal>>("/api/legal-acceptance")
+      .then(setLegal)
+      .catch(() => setLegal(null));
   }, []);
 
   return (
@@ -119,6 +128,44 @@ export default function SecurityPage() {
           )}
         </section>
       ) : null}
+      <section className="rounded-3xl border border-line bg-card p-5">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Legal acceptance</p>
+        <h2 className="mt-1 font-display text-2xl text-pine-deep">Terms and Privacy</h2>
+        <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl bg-paper px-3.5 py-3">
+            <dt className="text-xs uppercase tracking-wide text-muted">Terms of Service</dt>
+            <dd className="mt-1 text-sm font-semibold text-pine-deep">
+              {legal?.terms ? `${legal.terms.version} · ${legal.terms.acceptedAt}` : "Not recorded"}
+            </dd>
+          </div>
+          <div className="rounded-2xl bg-paper px-3.5 py-3">
+            <dt className="text-xs uppercase tracking-wide text-muted">Privacy Policy</dt>
+            <dd className="mt-1 text-sm font-semibold text-pine-deep">
+              {legal?.privacy ? `${legal.privacy.version} · ${legal.privacy.acceptedAt}` : "Not recorded"}
+            </dd>
+          </div>
+        </dl>
+        <p className="mt-3 text-sm text-muted">
+          Current versions: Terms {legal?.termsVersion ?? "—"} and Privacy {legal?.privacyVersion ?? "—"}.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-3 text-sm">
+          <Link href="/terms" className="font-medium text-pine">Open Terms of Service</Link>
+          <Link href="/privacy" className="font-medium text-pine">Open Privacy Policy</Link>
+        </div>
+        {legal && (!legal.terms?.current || !legal.privacy?.current) ? (
+          <Button
+            className="mt-3"
+            onClick={() => {
+              void api("/api/legal-acceptance", { method: "POST", body: JSON.stringify({ termsAccepted: true }) })
+                .then(() => api<NonNullable<typeof legal>>("/api/legal-acceptance"))
+                .then(setLegal)
+                .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not record legal acceptance."));
+            }}
+          >
+            Accept current Terms and Privacy Policy
+          </Button>
+        ) : null}
+      </section>
       <section className="grid gap-4 rounded-3xl border border-line bg-card p-4">
         {employeeView ? <h2 className="font-display text-2xl text-pine-deep">Two-factor authentication</h2> : null}
         <p className="text-sm">Authenticator app: {totpEnabled ? "On" : "Off"}</p>

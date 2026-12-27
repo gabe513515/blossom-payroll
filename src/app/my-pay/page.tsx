@@ -9,6 +9,7 @@ import type { Employee } from "@/lib/types";
 import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { ErrorBanner, PageHeader } from "@/components/ui";
 import { ContractorW9Form } from "@/components/ContractorW9Form";
+import { TimesheetAttestation } from "@/components/TimesheetAttestation";
 import { useAccess } from "@/components/AccessProvider";
 
 type MyPay = {
@@ -49,7 +50,7 @@ export default function MyPayPage() {
   const linkedToEmployee = access.employeeId != null;
   const [data, setData] = useState<MyPay | null>(null);
   const [error, setError] = useState("");
-  const [section, setSection] = useState<"job" | "stubs" | "tax" | "documents">("job");
+  const [section, setSection] = useState<"job" | "stubs" | "tax" | "documents" | "attestation">("job");
 
   useEffect(() => {
     if (!linkedToEmployee) {
@@ -81,6 +82,7 @@ export default function MyPayPage() {
             ["stubs", "Pay Stubs"],
             ["tax", `${taxFormLabel} & Tax Docs`],
             ["documents", "Documents"],
+            ["attestation", "Timesheet Attestation"],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -322,6 +324,10 @@ export default function MyPayPage() {
               </ul>
             )}
           </section>
+
+          <div className={section === "attestation" ? "" : "hidden"}>
+            <TimesheetAttestation />
+          </div>
         </div>
       ) : null}
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
-import { Badge, Button } from "@/components/ui";
+import { useState } from "react";
+import { Badge, Button, inputClass } from "@/components/ui";
 import {
   actionStatusLabel,
   disciplinaryLevelLabel,
@@ -24,12 +25,17 @@ export type CorrectiveActionView = {
   notes: string;
   issuedByName: string;
   acknowledgedAt: string | null;
+  employeeStatement?: string;
+  declinedAt?: string | null;
+  declinedByName?: string;
+  declinedWitnessNote?: string;
   status: CorrectiveActionStatus;
 };
 
 function statusTone(status: CorrectiveActionStatus): "neutral" | "good" | "warn" | "bad" | "pine" {
   if (status === "active") return "warn";
   if (status === "acknowledged") return "pine";
+  if (status === "declined") return "warn";
   if (status === "terminated") return "bad";
   return "neutral";
 }
@@ -52,14 +58,20 @@ export function CorrectiveActionList({
   emptyBody = "Your record is clear. If a write-up is issued, it will appear here with the offense, severity, dates, and who issued it.",
   showEmployee = false,
   onAcknowledge,
+  onDecline,
 }: {
   actions: CorrectiveActionView[];
   emptyTitle?: string;
   emptyBody?: string;
   showEmployee?: boolean;
-  onAcknowledge?: (id: number) => void;
+  onAcknowledge?: (id: number, statement: string) => void;
+  onDecline?: (id: number, witnessNote: string) => void;
 }) {
-  const active = actions.filter((action) => action.status === "active" || action.status === "acknowledged");
+  const [statement, setStatement] = useState("");
+  const [witnessNote, setWitnessNote] = useState("");
+  const active = actions.filter(
+    (action) => action.status === "active" || action.status === "acknowledged" || action.status === "declined",
+  );
 
   if (actions.length === 0) {
     return (
@@ -101,10 +113,13 @@ export function CorrectiveActionList({
                 <td className="px-3 py-3">
                   <p className="font-medium text-ink">{action.reason}</p>
                   {action.notes ? <p className="mt-1 text-xs leading-5 text-muted">{action.notes}</p> : null}
-                  {onAcknowledge && action.status === "active" ? (
-                    <Button className="mt-2" variant="secondary" onClick={() => onAcknowledge(action.id)}>
-                      Acknowledge
-                    </Button>
+                  {action.employeeStatement ? (
+                    <p className="mt-1 text-xs leading-5 text-muted">Employee statement: {action.employeeStatement}</p>
+                  ) : null}
+                  {action.declinedAt ? (
+                    <p className="mt-1 text-xs leading-5 text-muted">
+                      Employee declined to sign · {action.declinedByName || "Manager"} · {action.declinedWitnessNote}
+                    </p>
                   ) : null}
                 </td>
                 <td className="px-3 py-3">{offenseTierLabel(action.offenseTier)}</td>
@@ -120,6 +135,40 @@ export function CorrectiveActionList({
           </tbody>
         </table>
       </div>
+      {actions
+        .filter((action) => action.status === "active" || (onDecline && action.status === "declined" && !action.acknowledgedAt))
+        .map((action) => (
+          <div key={`ack-${action.id}`} className="rounded-3xl border border-line bg-card p-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Employee Acknowledgement</p>
+            <p className="mt-1 font-medium text-pine-deep">{action.reason}</p>
+            {onAcknowledge && action.status === "active" ? (
+              <div className="mt-3 grid gap-2">
+                <input
+                  className={inputClass}
+                  value={statement}
+                  onChange={(event) => setStatement(event.target.value)}
+                  placeholder="Optional employee statement"
+                />
+                <Button variant="secondary" onClick={() => onAcknowledge(action.id, statement)}>
+                  Acknowledge Receipt
+                </Button>
+              </div>
+            ) : null}
+            {onDecline && !action.acknowledgedAt ? (
+              <div className="mt-3 grid gap-2">
+                <input
+                  className={inputClass}
+                  value={witnessNote}
+                  onChange={(event) => setWitnessNote(event.target.value)}
+                  placeholder="Witness name or note"
+                />
+                <Button variant="secondary" onClick={() => onDecline(action.id, witnessNote)}>
+                  Employee Declined to Sign
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ))}
     </div>
   );
 }

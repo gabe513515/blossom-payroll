@@ -1,5 +1,6 @@
 import { requireApprover, viewerJson } from "@/lib/access";
 import { writeAudit } from "@/lib/audit";
+import { appendPunchEditAudit, requireEditReason } from "@/lib/compliance";
 import { sql } from "@/lib/db";
 import { asRecord, HttpError, jsonError, optionalString, requiredDate, requiredId } from "@/lib/validate";
 
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
     if (!employee[0]) throw new HttpError(404, "Employee was not found.");
     const absent = body.absent === true || body.absent === "true";
     const comment = optionalString(body.comment, "Comment", 500);
+    const editReason = absent ? requireEditReason(body.editReason ?? body.comment) : "";
     const existing = await sql<{ id: number }>(
       "select id from timesheet_day_flags where company_id = $1 and employee_id = $2 and work_date = $3",
       [viewer.companyId, employeeId, workDate],
@@ -37,22 +39,34 @@ export async function POST(request: Request) {
         [viewer.companyId, employeeId, workDate, absent, comment, viewer.sub, viewer.email],
       );
     }
-    await writeAudit({
-      companyId: viewer.companyId,
-      actorSub: viewer.sub,
-      actorEmail: viewer.email,
-      action: absent ? "timesheet_mark_absent" : "timesheet_comment",
-      entityType: "employee",
-      entityId: employeeId,
-      newValues: {
-        workDate,
-        absent,
-        comment,
-        ...(viewer.proxy
-          ? { viaProxy: true, actingAs: viewer.proxy.targetName, actingAsEmployeeId: viewer.proxy.targetEmployeeId }
-          : {}),
-      },
-    });
+    if (absent) {
+      await appendPunchEditAudit({
+        viewer,
+        employeeId,
+        timesheetId: null,
+        action: "absent",
+        originalValue: { workDate, absent: false },
+        newValue: { workDate, absent: true, comment },
+        editReason,
+      });
+    } else {
+      await writeAudit({
+        companyId: viewer.companyId,
+        actorSub: viewer.sub,
+        actorEmail: viewer.email,
+        action: "timesheet_comment",
+        entityType: "employee",
+        entityId: employeeId,
+        newValues: {
+          workDate,
+          absent,
+          comment,
+          ...(viewer.proxy
+            ? { viaProxy: true, actingAs: viewer.proxy.targetName, actingAsEmployeeId: viewer.proxy.targetEmployeeId }
+            : {}),
+        },
+      });
+    }
     return viewerJson({ ok: true });
   } catch (error) {
     return jsonError(error);

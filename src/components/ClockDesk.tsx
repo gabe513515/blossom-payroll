@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAccess } from "@/components/AccessProvider";
 import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
+import { TimesheetAttestation } from "@/components/TimesheetAttestation";
 import { useClockPunch } from "@/components/useClockPunch";
 import { Badge, Button, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -323,6 +324,8 @@ export function ClockDesk() {
           ))}
         </ul>
       </section>
+
+      {clock.linkedToEmployee ? <TimesheetAttestation /> : null}
     </div>
   );
 }

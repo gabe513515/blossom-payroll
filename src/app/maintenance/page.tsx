@@ -29,7 +29,20 @@ type TeamRow = {
     department: string;
     hours: number;
   }>;
-  edits: Array<{ id: number; timesheetId: number; actorEmail: string; reason: string; createdAt: string; viaProxy: boolean }>;
+  attestation: { status: string; attestedAt: string } | null;
+  edits: Array<{
+    id: number;
+    timesheetId: number;
+    actorEmail: string;
+    actorName: string;
+    reason: string;
+    createdAt: string;
+    viaProxy: boolean;
+    proxyActorName: string;
+    action: string;
+    originalValue: string;
+    newValue: string;
+  }>;
   comments: Array<{ date: string; comment: string; absent: boolean }>;
 };
 
@@ -66,6 +79,13 @@ export default function MaintenancePage() {
   const [clockOut, setClockOut] = useState("");
   const [breakMinutes, setBreakMinutes] = useState("0");
   const [reason, setReason] = useState("");
+  const [absentReason, setAbsentReason] = useState("");
+  const [adding, setAdding] = useState<TeamRow | null>(null);
+  const [addDate, setAddDate] = useState("");
+  const [addIn, setAddIn] = useState("09:00");
+  const [addOut, setAddOut] = useState("17:00");
+  const [addReason, setAddReason] = useState("");
+  const [deleteReason, setDeleteReason] = useState("");
   const [comment, setComment] = useState("");
   const [commentDate, setCommentDate] = useState("");
   const [saving, setSaving] = useState(false);
@@ -133,7 +153,8 @@ export default function MaintenancePage() {
           clockIn,
           clockOut,
           breakMinutes: Number(breakMinutes),
-          correctionReason: reason || "Timesheet manager correction",
+          correctionReason: reason,
+          editReason: reason,
         }),
       });
       setEditing(null);
@@ -150,8 +171,15 @@ export default function MaintenancePage() {
     try {
       await api("/api/maintenance/day", {
         method: "POST",
-        body: JSON.stringify({ employeeId, workDate: commentDate || data.start, absent, comment }),
+        body: JSON.stringify({
+          employeeId,
+          workDate: commentDate || data.start,
+          absent,
+          comment,
+          editReason: absent ? absentReason : comment,
+        }),
       });
+      setAbsentReason("");
       setComment("");
       await load(data.start, data.end);
     } catch (err) {
@@ -171,6 +199,12 @@ export default function MaintenancePage() {
           </Link>
         }
       />
+      <a
+        href={`/api/maintenance/audit-export${data ? `?start=${data.start}&end=${data.end}` : ""}`}
+        className="inline-flex min-h-11 items-center text-sm font-medium text-pine"
+      >
+        Export punch edit audit
+      </a>
       <ErrorBanner message={error} />
 
       <section className="rounded-3xl border border-line bg-card p-4">
@@ -262,6 +296,11 @@ export default function MaintenancePage() {
                           {row.name}
                         </button>
                         <p className="text-xs text-muted">ID {row.id} · {row.role}</p>
+                        <div className="mt-1">
+                          <Badge tone={row.attestation?.status === "Attested" ? "good" : row.attestation ? "warn" : "neutral"}>
+                            {row.attestation?.status ?? "Not attested"}
+                          </Badge>
+                        </div>
                       </td>
                       {row.days.map((day) => (
                         <td key={day.date} className="px-2 py-3">{day.hours ? hoursLabel(day.hours) : "—"}</td>
@@ -299,22 +338,53 @@ export default function MaintenancePage() {
                                 ))}
                               </ul>
                               <div className="mt-2 flex flex-wrap gap-2">
+                                <Button
+                                  variant="secondary"
+                                  onClick={() => {
+                                    setAdding(row);
+                                    setAddDate(data.start);
+                                    setAddReason("");
+                                  }}
+                                >
+                                  Add punch
+                                </Button>
                                 {data.timesheets.filter((sheet) => sheet.employeeId === row.id).map((sheet) => (
-                                  <Button
-                                    key={sheet.id}
-                                    variant="secondary"
-                                    onClick={() => {
-                                      setEditing(sheet);
-                                      setClockIn(sheet.clockIn);
-                                      setClockOut(sheet.clockOut || "17:00");
-                                      setBreakMinutes(String(sheet.breakMinutes));
-                                      setReason("");
-                                    }}
-                                  >
-                                    Edit punch {formatDayLabel(sheet.workDate)}
-                                  </Button>
+                                  <span key={sheet.id} className="flex flex-wrap gap-2">
+                                    <Button
+                                      variant="secondary"
+                                      onClick={() => {
+                                        setEditing(sheet);
+                                        setClockIn(sheet.clockIn);
+                                        setClockOut(sheet.clockOut || "17:00");
+                                        setBreakMinutes(String(sheet.breakMinutes));
+                                        setReason("");
+                                      }}
+                                    >
+                                      Edit punch {formatDayLabel(sheet.workDate)}
+                                    </Button>
+                                    <Button
+                                      variant="secondary"
+                                      onClick={() => {
+                                        if (!deleteReason.trim()) {
+                                          setError("Enter an Edit Reason before deleting a punch.");
+                                          return;
+                                        }
+                                        void api(`/api/timesheets/${sheet.id}`, {
+                                          method: "DELETE",
+                                          body: JSON.stringify({ editReason: deleteReason }),
+                                        })
+                                          .then(() => load(data.start, data.end))
+                                          .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not delete the punch."));
+                                      }}
+                                    >
+                                      Delete punch {formatDayLabel(sheet.workDate)}
+                                    </Button>
+                                  </span>
                                 ))}
                               </div>
+                              <Field label="Edit Reason for delete">
+                                <input className={inputClass} value={deleteReason} onChange={(event) => setDeleteReason(event.target.value)} />
+                              </Field>
                             </div>
                             <div>
                               <p className="font-medium text-pine-deep">Work details</p>
@@ -351,13 +421,24 @@ export default function MaintenancePage() {
                               </Button>
                               <Button variant="secondary" onClick={() => void saveDayFlag(row.id, true)}>Mark absent</Button>
                             </div>
+                            <Field label="Edit Reason for absence">
+                              <input className={inputClass} value={absentReason} onChange={(event) => setAbsentReason(event.target.value)} />
+                            </Field>
                             {showEdits ? (
-                              <ul className="grid gap-1 text-sm">
+                              <ul className="grid gap-2 text-sm">
                                 {row.edits.length === 0 ? <li className="text-muted">No punch edits recorded for this period.</li> : null}
                                 {row.edits.map((edit) => (
-                                  <li key={edit.id}>
-                                    {edit.createdAt} · {edit.actorEmail} · {edit.reason}
-                                    {edit.viaProxy ? " · via proxy" : ""}
+                                  <li key={`${edit.action}-${edit.id}`} className="rounded-2xl bg-paper px-3 py-2">
+                                    <p className="font-medium text-pine-deep">
+                                      {edit.action} · {edit.createdAt} UTC
+                                    </p>
+                                    <p>
+                                      {edit.actorName || edit.actorEmail}
+                                      {edit.viaProxy ? ` · proxy ${edit.proxyActorName || "actor"}` : ""}
+                                    </p>
+                                    <p>Edit Reason: {edit.reason}</p>
+                                    <p className="text-xs text-muted">Original: {edit.originalValue}</p>
+                                    <p className="text-xs text-muted">New: {edit.newValue}</p>
                                   </li>
                                 ))}
                               </ul>
@@ -404,10 +485,53 @@ export default function MaintenancePage() {
             <Field label="Break minutes">
               <input className={inputClass} value={breakMinutes} onChange={(event) => setBreakMinutes(event.target.value)} />
             </Field>
-            <Field label="Correction reason">
+            <Field label="Edit Reason">
               <input className={inputClass} required value={reason} onChange={(event) => setReason(event.target.value)} />
             </Field>
-            <Button type="submit" disabled={saving}>Save punch</Button>
+            <Button type="submit" disabled={saving || !reason.trim()}>Save punch</Button>
+          </form>
+        </Modal>
+      ) : null}
+
+      {adding ? (
+        <Modal title={`Add punch · ${adding.name}`} onClose={() => setAdding(null)}>
+          <form
+            className="grid gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void api("/api/timesheets", {
+                method: "POST",
+                body: JSON.stringify({
+                  employeeId: adding.id,
+                  workDate: addDate,
+                  clockIn: addIn,
+                  clockOut: addOut,
+                  breakMinutes: 0,
+                  editReason: addReason,
+                }),
+              })
+                .then(() => {
+                  setAdding(null);
+                  if (data) return load(data.start, data.end);
+                })
+                .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not add the punch."));
+            }}
+          >
+            <Field label="Work date">
+              <input className={inputClass} type="date" value={addDate} onChange={(event) => setAddDate(event.target.value)} />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Clock in">
+                <input className={inputClass} type="time" value={addIn} onChange={(event) => setAddIn(event.target.value)} />
+              </Field>
+              <Field label="Clock out">
+                <input className={inputClass} type="time" value={addOut} onChange={(event) => setAddOut(event.target.value)} />
+              </Field>
+            </div>
+            <Field label="Edit Reason">
+              <input className={inputClass} required value={addReason} onChange={(event) => setAddReason(event.target.value)} />
+            </Field>
+            <Button type="submit" disabled={!addReason.trim()}>Save punch</Button>
           </form>
         </Modal>
       ) : null}

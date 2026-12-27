@@ -22,6 +22,7 @@ const PRIVATE_APP_PREFIXES = [
   "/stats",
   "/hiring",
   "/company",
+  "/compliance",
   "/audit",
   "/invites",
   "/promotions",

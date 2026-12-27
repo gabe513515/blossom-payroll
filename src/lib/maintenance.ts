@@ -1,4 +1,5 @@
 import type { CompanyViewer } from "./access";
+import { attestationMap, listPunchEditAudit } from "./compliance";
 import { addDays, businessToday, minutesFromTime, payPeriodFor, scheduledPaidHours } from "./dates";
 import { sql } from "./db";
 import { coverageRulesFor, findCoverageGaps, roundHours } from "./labor";
@@ -20,7 +21,7 @@ export async function loadTimesheetManager(viewer: CompanyViewer, start?: string
   const periodStart = start && start !== "" ? start : fallback.start;
   const periodEnd = end && end !== "" ? end : fallback.end;
   const days = periodDays(periodStart, periodEnd);
-  const [timesheets, shifts, departments, employees, authRows, punches, ptoRows, flags, edits] = await Promise.all([
+  const [timesheets, shifts, departments, employees, authRows, punches, ptoRows, flags, edits, punchAudit, attestations] = await Promise.all([
     listTimesheets(viewer.companyId, periodStart, periodEnd),
     listShifts(viewer.companyId, periodStart, periodEnd),
     listDepartments(viewer.companyId),
@@ -68,6 +69,8 @@ export async function loadTimesheetManager(viewer: CompanyViewer, start?: string
        order by c.id desc`,
       [viewer.companyId, periodStart, periodEnd],
     ),
+    listPunchEditAudit(viewer.companyId),
+    attestationMap(viewer.companyId, periodStart, periodEnd),
   ]);
   const authById = new Map(authRows.map((row) => [Number(row.id), row.authorization_status || "pending"]));
   const rules = coverageRulesFor(company.industry, departments);
@@ -203,16 +206,40 @@ export async function loadTimesheetManager(viewer: CompanyViewer, start?: string
             }
             return details;
           }),
-          edits: edits
-            .filter((edit) => rows.some((row) => row.id === Number(edit.timesheet_id)))
-            .map((edit) => ({
-              id: Number(edit.id),
-              timesheetId: Number(edit.timesheet_id),
-              actorEmail: edit.actor_email,
-              reason: edit.reason,
-              createdAt: edit.created_at,
-              viaProxy: /viaProxy/.test(edit.new_values),
-            })),
+          attestation: attestations.get(employee.id) ?? null,
+          edits: [
+            ...punchAudit
+              .filter((edit) => edit.employeeId === employee.id)
+              .map((edit) => ({
+                id: edit.id,
+                timesheetId: edit.timesheetId ?? 0,
+                actorEmail: edit.actorEmail,
+                actorName: edit.actorName,
+                reason: edit.editReason,
+                createdAt: edit.createdAt,
+                viaProxy: Boolean(edit.proxyActorName),
+                proxyActorName: edit.proxyActorName,
+                action: edit.action,
+                originalValue: edit.originalValue,
+                newValue: edit.newValue,
+              })),
+            ...edits
+              .filter((edit) => rows.some((row) => row.id === Number(edit.timesheet_id)))
+              .filter((edit) => !punchAudit.some((audit) => audit.timesheetId === Number(edit.timesheet_id) && audit.editReason === edit.reason))
+              .map((edit) => ({
+                id: Number(edit.id),
+                timesheetId: Number(edit.timesheet_id),
+                actorEmail: edit.actor_email,
+                actorName: edit.actor_email,
+                reason: edit.reason,
+                createdAt: edit.created_at,
+                viaProxy: /viaProxy/.test(edit.new_values),
+                proxyActorName: "",
+                action: "edit",
+                originalValue: edit.old_values,
+                newValue: edit.new_values,
+              })),
+          ],
           comments: flags
             .filter((flag) => Number(flag.employee_id) === employee.id && flag.comment)
             .map((flag) => ({ date: String(flag.work_date).slice(0, 10), comment: flag.comment, absent: Boolean(flag.absent) })),

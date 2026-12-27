@@ -31,6 +31,10 @@ export type CorrectiveActionRecord = {
   notes: string;
   issuedByName: string;
   acknowledgedAt: string | null;
+  employeeStatement: string;
+  declinedAt: string | null;
+  declinedByName: string;
+  declinedWitnessNote: string;
   createdAt: string;
   status: CorrectiveActionStatus;
 };
@@ -49,6 +53,10 @@ type ActionRow = {
   notes: string;
   issued_by_name: string;
   acknowledged_at: string | null;
+  employee_statement: string;
+  declined_at: string | null;
+  declined_by_name: string;
+  declined_witness_note: string;
   created_at: string;
 };
 
@@ -70,6 +78,7 @@ function mapAction(row: ActionRow, today: string): CorrectiveActionRecord {
   const resultingLevel = asResulting(row.resulting_level);
   const expiresOn = dateText(row.expires_on);
   const acknowledgedAt = row.acknowledged_at ? String(row.acknowledged_at) : null;
+  const declinedAt = row.declined_at ? String(row.declined_at) : null;
   return {
     id: Number(row.id),
     employeeId: Number(row.employee_id),
@@ -83,8 +92,12 @@ function mapAction(row: ActionRow, today: string): CorrectiveActionRecord {
     notes: row.notes,
     issuedByName: row.issued_by_name,
     acknowledgedAt,
+    employeeStatement: row.employee_statement || "",
+    declinedAt,
+    declinedByName: row.declined_by_name || "",
+    declinedWitnessNote: row.declined_witness_note || "",
     createdAt: String(row.created_at),
-    status: displayActionStatus({ resultingLevel, expiresOn, acknowledgedAt, today }),
+    status: displayActionStatus({ resultingLevel, expiresOn, acknowledgedAt, declinedAt, today }),
   };
 }
 
@@ -99,6 +112,7 @@ async function loadActionRows(companyId: number, employeeId?: number): Promise<A
       `select a.id, a.employee_id, e.first_name, e.last_name, a.offense_tier, a.offense_code, a.resulting_level,
               a.incident_date::text as incident_date, a.expires_on::text as expires_on,
               a.reason, a.notes, a.issued_by_name, a.acknowledged_at::text as acknowledged_at,
+              a.employee_statement, a.declined_at::text as declined_at, a.declined_by_name, a.declined_witness_note,
               a.created_at::text as created_at
        from corrective_actions a
        join employees e on e.id = a.employee_id
@@ -111,6 +125,7 @@ async function loadActionRows(companyId: number, employeeId?: number): Promise<A
     `select a.id, a.employee_id, e.first_name, e.last_name, a.offense_tier, a.offense_code, a.resulting_level,
             a.incident_date::text as incident_date, a.expires_on::text as expires_on,
             a.reason, a.notes, a.issued_by_name, a.acknowledged_at::text as acknowledged_at,
+            a.employee_statement, a.declined_at::text as declined_at, a.declined_by_name, a.declined_witness_note,
             a.created_at::text as created_at
      from corrective_actions a
      join employees e on e.id = a.employee_id
@@ -169,7 +184,9 @@ export async function loadCorrectiveDesk(viewer: CompanyViewer, employeeId?: num
     employees.map(async (employee) => {
       const standing = await standingForEmployee(viewer.companyId, employee.id, today, employee.status);
       const activeCount = allActions.filter(
-        (action) => action.employeeId === employee.id && (action.status === "active" || action.status === "acknowledged"),
+        (action) =>
+          action.employeeId === employee.id &&
+          (action.status === "active" || action.status === "acknowledged" || action.status === "declined"),
       ).length;
       return {
         id: employee.id,
@@ -332,7 +349,7 @@ export async function issueCorrectiveAction(
   };
 }
 
-export async function acknowledgeCorrectiveAction(viewer: CompanyViewer, actionId: number) {
+export async function acknowledgeCorrectiveAction(viewer: CompanyViewer, actionId: number, statement = "") {
   if (viewer.employeeId == null) throw new HttpError(400, "Link your staff record to acknowledge a corrective action.");
   const rows = await sql<{ id: number; employee_id: number; acknowledged_at: string | null }>(
     `select id, employee_id, acknowledged_at::text as acknowledged_at
@@ -346,10 +363,55 @@ export async function acknowledgeCorrectiveAction(viewer: CompanyViewer, actionI
     throw new HttpError(403, "You can only acknowledge your own corrective actions.");
   }
   if (!row.acknowledged_at) {
-    await sql("update corrective_actions set acknowledged_at = now() where id = $1 and company_id = $2", [
-      actionId,
-      viewer.companyId,
-    ]);
+    await sql(
+      `update corrective_actions
+       set acknowledged_at = now(), employee_statement = $3
+       where id = $1 and company_id = $2`,
+      [actionId, viewer.companyId, statement],
+    );
+    await writeAudit({
+      companyId: viewer.companyId,
+      actorSub: viewer.sub,
+      actorEmail: viewer.email,
+      action: "corrective_acknowledge",
+      entityType: "corrective_action",
+      entityId: actionId,
+      newValues: { statement },
+    });
+  }
+  return loadCorrectiveDesk(viewer);
+}
+
+export async function declineCorrectiveAction(viewer: CompanyViewer, actionId: number, witnessNote: string) {
+  if (viewer.role !== "admin" && viewer.role !== "specialist" && viewer.role !== "manager") {
+    throw new HttpError(403, "Managers and company admins record a declined signature.");
+  }
+  if (!witnessNote.trim()) throw new HttpError(400, "Enter a witness name or note when the employee declines to sign.");
+  const rows = await sql<{ id: number; acknowledged_at: string | null; declined_at: string | null }>(
+    `select id, acknowledged_at::text as acknowledged_at, declined_at::text as declined_at
+     from corrective_actions
+     where id = $1 and company_id = $2`,
+    [actionId, viewer.companyId],
+  );
+  const row = rows[0];
+  if (!row) throw new HttpError(404, "Corrective action was not found.");
+  if (row.acknowledged_at) throw new HttpError(400, "This write-up is already acknowledged.");
+  if (!row.declined_at) {
+    await sql(
+      `update corrective_actions
+       set declined_at = now(), declined_by_name = $3, declined_witness_note = $4
+       where id = $1 and company_id = $2`,
+      [actionId, viewer.companyId, viewer.name, witnessNote.trim()],
+    );
+    await writeAudit({
+      companyId: viewer.companyId,
+      actorSub: viewer.sub,
+      actorEmail: viewer.email,
+      action: "corrective_declined",
+      entityType: "corrective_action",
+      entityId: actionId,
+      newValues: { witnessNote: witnessNote.trim(), declinedByName: viewer.name },
+    });
   }
   return loadCorrectiveDesk(viewer);
 }

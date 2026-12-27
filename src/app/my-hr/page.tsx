@@ -332,8 +332,11 @@ export default function MyHrPage() {
               <CorrectiveActionList
                 actions={data.corrective.actions}
                 emptyTitle="No active corrective actions"
-                onAcknowledge={(id) => {
-                  void api(`/api/corrective-actions/${id}/acknowledge`, { method: "POST" })
+                onAcknowledge={(id, statement) => {
+                  void api(`/api/corrective-actions/${id}/acknowledge`, {
+                    method: "POST",
+                    body: JSON.stringify({ statement }),
+                  })
                     .then(() => reload())
                     .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not acknowledge this write-up."));
                 }}

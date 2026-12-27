@@ -1,7 +1,7 @@
 export type OffenseTier = "regular" | "moderate" | "serious";
 export type DisciplinaryLevel = "level_0" | "level_1" | "level_2" | "level_3" | "terminated";
 export type ResultingLevel = Exclude<DisciplinaryLevel, "level_0">;
-export type CorrectiveActionStatus = "active" | "expired" | "acknowledged" | "terminated";
+export type CorrectiveActionStatus = "active" | "expired" | "acknowledged" | "declined" | "terminated";
 
 export const OFFENSE_TIERS: OffenseTier[] = ["regular", "moderate", "serious"];
 
@@ -89,6 +89,7 @@ export function actionStatusLabel(status: CorrectiveActionStatus): string {
   if (status === "active") return "Active";
   if (status === "expired") return "Expired";
   if (status === "acknowledged") return "Acknowledged";
+  if (status === "declined") return "Declined to sign";
   return "Terminated";
 }
 
@@ -138,10 +139,12 @@ export function displayActionStatus(input: {
   resultingLevel: ResultingLevel;
   expiresOn: string;
   acknowledgedAt: string | null;
+  declinedAt?: string | null;
   today: string;
 }): CorrectiveActionStatus {
   if (input.resultingLevel === "terminated") return "terminated";
   if (input.expiresOn < input.today) return "expired";
   if (input.acknowledgedAt) return "acknowledged";
+  if (input.declinedAt) return "declined";
   return "active";
 }

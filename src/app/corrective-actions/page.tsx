@@ -334,6 +334,14 @@ function CorrectiveActionsDesk() {
             showEmployee={!employeeId}
             emptyTitle="No corrective actions on file"
             emptyBody="This person has a clear record. Issue a write-up above if progressive discipline is needed."
+            onDecline={(id, witnessNote) => {
+              void api(`/api/corrective-actions/${id}/decline`, {
+                method: "POST",
+                body: JSON.stringify({ witnessNote }),
+              })
+                .then(() => load())
+                .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not record the declined signature."));
+            }}
           />
         </div>
       </section>

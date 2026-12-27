@@ -81,6 +81,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         { href: "/policies", label: "HR", icon: BookOpen },
         { href: "/stats", label: "Labor", icon: BarChart3 },
         { href: "/audit", label: "Audit", icon: ClipboardCheck },
+        { href: "/compliance", label: "Compliance", shortLabel: "Legal", icon: ShieldAlert },
         { href: "/security", label: "Security", icon: Users },
       ]
     : manager

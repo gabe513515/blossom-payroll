@@ -35,7 +35,7 @@ const CHANGED_SOURCES = [
 describe("Phase 2 legal compliance and enterprise readiness", () => {
   it("names both co-owners and the statutory citations in the Terms (v4)", async () => {
     const terms = plain(await source("src/app/terms/page.tsx"));
-    assert.ok(terms.includes("Version 2026-12-24-v4"));
+    assert.ok(terms.includes("Version 2026-12-27-v5"));
     for (const phrase of [
       "BLOSSOM PAYROLL, GABRIEL EDUARDO RAFAEL ESPINOZA, AND TIMOTHY GALLOWAY DISCLAIM",
       "Blossom Payroll's, Gabriel Eduardo Rafael Espinoza's, and Timothy Galloway's aggregate liability",
@@ -68,7 +68,7 @@ describe("Phase 2 legal compliance and enterprise readiness", () => {
 
   it("covers contractor W-9 data, ownership, TDPSA, breach notice, IRS 4557, and children in the Privacy Policy (v4)", async () => {
     const privacy = plain(await source("src/app/privacy/page.tsx"));
-    assert.ok(privacy.includes("Version 2026-12-24-v4"));
+    assert.ok(privacy.includes("Version 2026-12-27-v5"));
     for (const phrase of [
       "owned by Gabriel Eduardo Rafael Espinoza and Timothy Galloway",
       "Contractor Form W-9 records",

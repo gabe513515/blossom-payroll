@@ -1,4 +1,5 @@
 import { hidePay, requireApprover, requireCompany, runsPayroll, seesTeam, viewerJson } from "@/lib/access";
+import { appendPunchEditAudit, requireEditReason } from "@/lib/compliance";
 import { businessToday, isIsoDate, payPeriodFor } from "@/lib/dates";
 import { sql } from "@/lib/db";
 import { asPayFrequency } from "@/lib/pay-schedule";
@@ -84,6 +85,7 @@ export async function POST(request: Request) {
       throw new HttpError(403, "You cannot approve or flag your own timesheet.");
     }
     const managerNote = optionalString(body.managerNote, "Manager note", 500);
+    const editReason = requireEditReason(body.editReason ?? body.correctionReason);
 
     const duplicate = await sql<{ id: number }>(
       "select id from timesheets where employee_id = $1 and work_date = $2 and clock_in = $3 and clock_out = $4 limit 1",
@@ -104,6 +106,15 @@ export async function POST(request: Request) {
        returning id`,
       [employeeId, workDate, clockIn, clockOut, breakMinutes, status, managerNote, shift?.id ?? null, tips, overnight],
     );
+    await appendPunchEditAudit({
+      viewer: manager,
+      employeeId,
+      timesheetId: inserted[0].id,
+      action: "add",
+      originalValue: {},
+      newValue: { workDate, clockIn, clockOut, breakMinutes, status, managerNote },
+      editReason,
+    });
     return viewerJson({ timesheet: await getTimesheet(manager.companyId, inserted[0].id) }, 201);
   } catch (error) {
     return jsonError(error);
