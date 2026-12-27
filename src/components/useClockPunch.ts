@@ -61,7 +61,7 @@ export function useClockPunch(onPunch?: () => void) {
     setGpsNoticeAcknowledged(true);
   }
 
-  async function punch(punchType: string) {
+  async function punch(punchType: string, review?: { timesheetDecision: "approved" | "denied"; denialReason?: string }) {
     setBusy(true);
     setError("");
     try {
@@ -75,12 +75,14 @@ export function useClockPunch(onPunch?: () => void) {
       }
       await api("/api/punches", {
         method: "POST",
-        body: JSON.stringify({ punchType, ...(coords ?? {}) }),
+        body: JSON.stringify({ punchType, ...(coords ?? {}), ...(review ?? {}) }),
       });
       await load();
       onPunch?.();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not record that punch.");
+      return false;
     } finally {
       setBusy(false);
     }

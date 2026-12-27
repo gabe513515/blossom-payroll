@@ -1,4 +1,5 @@
 import type { CompanyViewer } from "./access";
+import { latestClockDenials } from "./clock-timesheet-review";
 import { attestationMap, listPunchEditAudit } from "./compliance";
 import { addDays, businessToday, minutesFromTime, payPeriodFor, scheduledPaidHours } from "./dates";
 import { sql } from "./db";
@@ -21,7 +22,7 @@ export async function loadTimesheetManager(viewer: CompanyViewer, start?: string
   const periodStart = start && start !== "" ? start : fallback.start;
   const periodEnd = end && end !== "" ? end : fallback.end;
   const days = periodDays(periodStart, periodEnd);
-  const [timesheets, shifts, departments, employees, authRows, punches, ptoRows, flags, edits, punchAudit, attestations] = await Promise.all([
+  const [timesheets, shifts, departments, employees, authRows, punches, ptoRows, flags, edits, punchAudit, attestations, denials] = await Promise.all([
     listTimesheets(viewer.companyId, periodStart, periodEnd),
     listShifts(viewer.companyId, periodStart, periodEnd),
     listDepartments(viewer.companyId),
@@ -71,6 +72,7 @@ export async function loadTimesheetManager(viewer: CompanyViewer, start?: string
     ),
     listPunchEditAudit(viewer.companyId),
     attestationMap(viewer.companyId, periodStart, periodEnd),
+    latestClockDenials(viewer.companyId, periodStart, periodEnd),
   ]);
   const authById = new Map(authRows.map((row) => [Number(row.id), row.authorization_status || "pending"]));
   const rules = coverageRulesFor(company.industry, departments);
@@ -149,6 +151,8 @@ export async function loadTimesheetManager(viewer: CompanyViewer, start?: string
           );
           if (!worked || flaggedAbsent) exceptions.add("Absent");
         }
+        const denial = denials.get(employee.id);
+        if (denial) exceptions.add("Employee Denied Timesheet");
         const statuses = rows.map((row) => authById.get(row.id) ?? "pending");
         const authorization = statuses.includes("locked")
           ? "Locked"
@@ -170,6 +174,8 @@ export async function loadTimesheetManager(viewer: CompanyViewer, start?: string
             pto: ptoHours,
           },
           exceptions: [...exceptions],
+          denialReason: denials.get(employee.id)?.reason ?? "",
+          denialAt: denials.get(employee.id)?.respondedAt ?? "",
           authorization,
           timesheetIds: rows.map((row) => row.id),
           punches: punches

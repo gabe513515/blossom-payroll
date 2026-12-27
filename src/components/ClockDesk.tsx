@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAccess } from "@/components/AccessProvider";
 import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
+import { ClockInTimesheetReview } from "@/components/ClockInTimesheetReview";
 import { TimesheetAttestation } from "@/components/TimesheetAttestation";
 import { useClockPunch } from "@/components/useClockPunch";
 import { Badge, Button, PageHeader } from "@/components/ui";
@@ -49,6 +50,7 @@ export function ClockDesk() {
   const [noticesOpen, setNoticesOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [whatsNewUnread, setWhatsNewUnread] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   const loadHome = useCallback(() => {
     api<ClockHomePayload>("/api/clock")
@@ -186,7 +188,7 @@ export function ClockDesk() {
             variant="clockIn"
             className="min-h-14 text-base"
             disabled={!canClockIn}
-            onClick={() => void clock.punch("clock_in")}
+            onClick={() => setReviewOpen(true)}
           >
             {clock.busy && !status.on ? "Clocking in…" : "Clock in"}
           </Button>
@@ -326,6 +328,16 @@ export function ClockDesk() {
       </section>
 
       {clock.linkedToEmployee ? <TimesheetAttestation /> : null}
+
+      <ClockInTimesheetReview
+        open={reviewOpen}
+        busy={clock.busy}
+        onClose={() => setReviewOpen(false)}
+        onSubmit={async (decision, denialReason) => {
+          const ok = await clock.punch("clock_in", { timesheetDecision: decision, denialReason });
+          if (ok) setReviewOpen(false);
+        }}
+      />
     </div>
   );
 }

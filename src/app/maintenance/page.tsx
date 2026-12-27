@@ -16,6 +16,8 @@ type TeamRow = {
   days: Array<{ date: string; hours: number }>;
   codes: { reg: number; ot: number; meal: number; pto: number };
   exceptions: string[];
+  denialReason: string;
+  denialAt: string;
   authorization: string;
   timesheetIds: number[];
   punches: Array<{ date: string; type: string; at: string }>;
@@ -312,6 +314,7 @@ export default function MaintenancePage() {
                       <td className="px-2 py-3">
                         <div className="flex flex-wrap gap-1">
                           {row.exceptions.length === 0 ? <span className="text-muted">None</span> : row.exceptions.map((item) => <Badge key={item} tone="warn">{item}</Badge>)}
+                          {row.denialReason ? <p className="mt-1 text-xs text-alert">Denial reason: {row.denialReason}</p> : null}
                         </div>
                       </td>
                       <td className="px-2 py-3">

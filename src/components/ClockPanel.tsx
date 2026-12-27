@@ -1,10 +1,13 @@
 "use client";
 
+import { useState } from "react";
+import { ClockInTimesheetReview } from "@/components/ClockInTimesheetReview";
 import { Button } from "@/components/ui";
 import { useClockPunch } from "@/components/useClockPunch";
 
 export function ClockPanel({ large = false, onPunch }: { large?: boolean; onPunch?: () => void }) {
   const clock = useClockPunch(onPunch);
+  const [reviewOpen, setReviewOpen] = useState(false);
 
   if (!clock.state && !clock.error) return null;
 
@@ -51,7 +54,7 @@ export function ClockPanel({ large = false, onPunch }: { large?: boolean; onPunc
           variant="clockIn"
           className={large ? "min-h-14 text-base" : ""}
           disabled={clock.busy || clock.onClock}
-          onClick={() => void clock.punch("clock_in")}
+          onClick={() => setReviewOpen(true)}
         >
           Clock in
         </Button>
@@ -76,6 +79,15 @@ export function ClockPanel({ large = false, onPunch }: { large?: boolean; onPunc
           Clock out
         </Button>
       </div>
+      <ClockInTimesheetReview
+        open={reviewOpen}
+        busy={clock.busy}
+        onClose={() => setReviewOpen(false)}
+        onSubmit={async (decision, denialReason) => {
+          const ok = await clock.punch("clock_in", { timesheetDecision: decision, denialReason });
+          if (ok) setReviewOpen(false);
+        }}
+      />
     </section>
   );
 }

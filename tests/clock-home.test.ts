@@ -157,7 +157,8 @@ describe("clock page redesign", () => {
     assert.match(button, /clockOut: "bg-\[#d32f2f\]/);
     assert.match(desk, /Clock out/);
     assert.match(desk, /Start meal/);
-    assert.match(desk, /clock.punch\("clock_in"\)/);
+    assert.match(desk, /Timesheet Approval|ClockInTimesheetReview/);
+    assert.match(desk, /setReviewOpen\(true\)/);
     assert.match(desk, /clock.punch\("clock_out"\)/);
     assert.match(desk, /\/api\/clock/);
   });
