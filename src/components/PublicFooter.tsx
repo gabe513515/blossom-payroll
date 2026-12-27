@@ -44,6 +44,12 @@ export function PublicFooter() {
                   <Link href="/about" className={linkClass}>About</Link>
                 </li>
                 <li>
+                  <Link href="/demo" className={linkClass}>Live Demo Sandbox</Link>
+                </li>
+                <li>
+                  <Link href="/trust" className={linkClass}>Trust &amp; Security</Link>
+                </li>
+                <li>
                   <Link href="/switch" className={linkClass}>Switch to Blossom</Link>
                 </li>
                 <li>
