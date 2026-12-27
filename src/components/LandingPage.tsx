@@ -75,6 +75,9 @@ export function LandingPage() {
                     <a href="#pricing" className="inline-flex min-h-11 items-center text-sm font-medium text-pine-deep hover:underline">
             Plans &amp; pricing
           </a>
+          <Link href="/demo" className="inline-flex min-h-11 items-center text-sm font-semibold text-pine-deep hover:underline">
+            Live Demo
+          </Link>
           <Link href="/compare" className="inline-flex min-h-11 items-center text-sm font-medium text-pine-deep hover:underline">
             Compare
           </Link>
@@ -112,9 +115,9 @@ export function LandingPage() {
                 <Link href="/signup" className="inline-flex min-h-12 items-center rounded-full bg-white px-6 text-sm font-semibold text-pine-deep">
                   Add Your Company
                 </Link>
-                <a href="#workspace-preview" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-5 text-sm font-medium text-white">
-                  Try live demo, no card needed
-                </a>
+                <Link href="/demo" className="inline-flex min-h-12 items-center rounded-full border border-white/40 px-5 text-sm font-semibold text-white hover:bg-white/10">
+                  Try Live Demo — No Signup
+                </Link>
               </div>
               <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm leading-6 text-white/85">
                 <span>
