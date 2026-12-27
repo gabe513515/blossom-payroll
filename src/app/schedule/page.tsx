@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Filter, Plus, RefreshCw } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, hoursLabel } from "@/lib/api";
 import { formatWeekSpan, holidayLabel, segmentsForShift } from "@/lib/clock-format";
-import { addDays, businessToday, formatDayLabel, formatRange, formatTime, startOfWeek } from "@/lib/dates";
+import { addDays, businessToday, formatDayLabel, formatRange, formatTime, hoursBetween, startOfWeek } from "@/lib/dates";
 import type { CoverageGap, Department, Employee, OvertimeRisk, Shift } from "@/lib/types";
 import { useAccess } from "@/components/AccessProvider";
 import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { TeamScheduleMatrix } from "@/components/TeamScheduleMatrix";
+import { WorkforceScheduler, WorkforceViewTabs, type WorkforceDesk } from "@/components/WorkforceScheduler";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
 type StaffRow = Employee & { scheduledHours: number; shifts: Shift[] };
@@ -33,6 +34,8 @@ type Draft = {
   startTime: string;
   endTime: string;
   notes: string;
+  reason: string;
+  shiftType: "standard" | "on_call";
 };
 
 type MealRules = {
@@ -41,12 +44,31 @@ type MealRules = {
   mealPaid: boolean;
 };
 
+function weekCoverage(schedule: ScheduleResponse | null) {
+  if (!schedule) return null;
+  const rules = schedule.coverageRules ?? [];
+  const requiredHours = schedule.days.length * rules.reduce((daySum, rule) => daySum + rule.min * hoursBetween(rule.start, rule.end), 0);
+  const scheduledHours = schedule.shifts
+    .filter((shift) => shift.status !== "absent" && shift.status !== "cancelled")
+    .reduce((sum, shift) => sum + hoursBetween(shift.startTime, shift.endTime), 0);
+  const percent = requiredHours > 0 ? Math.round((scheduledHours / requiredHours) * 100) : 100;
+  const status = percent < 100 ? "Under" : percent > 115 ? "Over" : "On Target";
+  return {
+    percent,
+    scheduledHours: Math.round(scheduledHours * 10) / 10,
+    requiredHours: Math.round(requiredHours * 10) / 10,
+    status,
+  };
+}
+
 const emptyDraft = (employeeId: number, date: string): Draft => ({
   employeeId,
   date,
   startTime: "09:00",
   endTime: "17:00",
   notes: "",
+  reason: "Operational Need",
+  shiftType: "standard",
 });
 
 export default function SchedulePage() {
@@ -71,7 +93,18 @@ export default function SchedulePage() {
     openDrops: Array<{ id: number; shiftId: number; fromEmployeeName: string; shiftDate: string; startTime: string; endTime: string; fromEmployeeId: number }>;
     pendingSwaps: Array<{ id: number; fromEmployeeName: string; toEmployeeName: string; status: string; toEmployeeId: number | null }>;
     responsibilityNotice: string;
+    openShifts?: Array<{ id: number; departmentName: string; date: string; startTime: string; endTime: string; status: string; shiftType: string }>;
+    reviews?: Array<{ id: number; employeeName: string; kind: string; status: string; violations: string[] }>;
   } | null>(null);
+  const [workforceView, setWorkforceView] = useState<"matrix" | "staffing" | "billboard" | "forecast" | "audit">("matrix");
+  const [desk, setDesk] = useState<WorkforceDesk | null>(null);
+  const [claimNote, setClaimNote] = useState("");
+  const [autoPreview, setAutoPreview] = useState<{
+    assignments: Array<{ employeeName: string; departmentName: string; date: string; startTime: string; endTime: string }>;
+    coverageImprovement: number;
+    hoursAdded: number;
+  } | null>(null);
+  const [busyAction, setBusyAction] = useState("");
   const [dropShiftId, setDropShiftId] = useState<number | null>(null);
   const today = businessToday();
 
@@ -83,6 +116,10 @@ export default function SchedulePage() {
       setTeamData(team);
       const shiftBoard = await api<NonNullable<typeof board>>("/api/shift-board").catch(() => null);
       setBoard(shiftBoard);
+      if (manager) {
+        const workforce = await api<WorkforceDesk>(`/api/schedule/workforce?week=${nextWeek}`).catch(() => null);
+        setDesk(workforce);
+      }
       const timekeeping = await api<{ config: MealRules }>("/api/timekeeping").catch(() => null);
       if (timekeeping?.config) {
         setMealRules({
@@ -113,6 +150,58 @@ export default function SchedulePage() {
     () => (teamData?.employees ?? data?.employees ?? []).filter((employee) => employee.status === "active"),
     [data, teamData],
   );
+  const coverage = useMemo(() => weekCoverage(teamData), [teamData]);
+
+  async function copyPreviousWeek() {
+    setBusyAction("copy");
+    try {
+      await api("/api/schedule/workforce", {
+        method: "POST",
+        body: JSON.stringify({ action: "copy-week", weekStart: week }),
+      });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not copy last week.");
+    } finally {
+      setBusyAction("");
+    }
+  }
+
+  async function previewAutoAssign() {
+    setBusyAction("auto");
+    try {
+      const preview = await api<{
+        assignments: Array<{ employeeName: string; departmentName: string; date: string; startTime: string; endTime: string }>;
+        coverageImprovement: number;
+        hoursAdded: number;
+      }>("/api/schedule/workforce", {
+        method: "POST",
+        body: JSON.stringify({ action: "auto-preview", weekStart: week, allowCrossTeam: true }),
+      });
+      setAutoPreview(preview);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not preview auto-assign.");
+    } finally {
+      setBusyAction("");
+    }
+  }
+
+  async function claimOpenShift(openShiftId: number) {
+    try {
+      const result = await api<{ status: string; violations: string[] }>("/api/schedule/workforce", {
+        method: "POST",
+        body: JSON.stringify({ action: "claim", openShiftId }),
+      });
+      setClaimNote(
+        result.status === "pending_review"
+          ? `Claim sent for manager approval: ${result.violations.join(" ")}`
+          : "Shift claimed.",
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not claim the shift.");
+    }
+  }
 
   async function saveDraft() {
     if (!draft) return;
@@ -160,7 +249,7 @@ export default function SchedulePage() {
         title={tab === "team" ? "Team schedule" : "My schedule"}
         description={
           manager
-            ? "Review the week, open a shift for work and meal segments, and add or edit shifts."
+            ? "Click an empty day to add a shift. Open a shift to edit, reassign, or remove it."
             : "See the week, open a shift for details, and check who else is scheduled."
         }
         actions={
@@ -173,6 +262,31 @@ export default function SchedulePage() {
         }
       />
       <ErrorBanner message={error} />
+
+      {manager && coverage ? (
+        <div className="sticky top-3 z-30 mb-4 flex justify-end">
+          <div
+            className={`min-w-[168px] rounded-3xl border px-4 py-2 text-right shadow-sm ${
+              coverage.status === "Under"
+                ? "border-[#f0c2c6] bg-[#fff1f2]"
+                : coverage.status === "Over"
+                  ? "border-[#f0d7a2] bg-[#fff6e4]"
+                  : "border-[#b7e0cc] bg-[#eef8f3]"
+            }`}
+          >
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Coverage</p>
+            <p className="font-display text-3xl leading-none text-pine-deep">{coverage.percent}%</p>
+            <p className="mt-1 text-xs text-muted">
+              {hoursLabel(coverage.scheduledHours)} scheduled / {hoursLabel(coverage.requiredHours)} required
+            </p>
+            <div className="mt-1 flex justify-end">
+              <Badge tone={coverage.status === "Under" ? "bad" : coverage.status === "Over" ? "warn" : "good"}>
+                {coverage.status}
+              </Badge>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       <div className="mb-4 flex flex-wrap gap-2">
         <button
@@ -203,6 +317,25 @@ export default function SchedulePage() {
           <ChevronRight size={16} />
         </Button>
       </div>
+
+      {manager && tab === "team" ? (
+        <div className="mb-4 flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            disabled={busyAction !== ""}
+            onClick={() => void copyPreviousWeek()}
+          >
+            {busyAction === "copy" ? "Copying…" : "Copy previous week"}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={busyAction !== ""}
+            onClick={() => void previewAutoAssign()}
+          >
+            {busyAction === "auto" ? "Checking coverage…" : "Auto-assign"}
+          </Button>
+        </div>
+      ) : null}
 
       <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-card p-4">
         <div>
@@ -260,7 +393,41 @@ export default function SchedulePage() {
         </section>
       ) : null}
 
-      {board?.settings.enabled ? (
+      {tab === "mine" && board ? (
+        <section className="mb-4 rounded-3xl border border-line bg-card p-4">
+          <h2 className="font-medium">Shift Billboard</h2>
+          <p className="mt-2 text-sm text-muted">Claim an open shift, or post one of your shifts to swap or give away.</p>
+          {claimNote ? <p className="mt-2 text-sm text-alert">{claimNote}</p> : null}
+          {(board.openShifts ?? []).filter((shift) => shift.status === "open").length === 0 ? (
+            <p className="mt-2 text-sm text-muted">No manager-posted open shifts right now.</p>
+          ) : null}
+          {(board.openShifts ?? [])
+            .filter((shift) => shift.status === "open")
+            .map((shift) => (
+              <div key={shift.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-paper px-3 py-2 text-sm">
+                <span>
+                  {shift.departmentName} · {formatDayLabel(shift.date)} {formatTime(shift.startTime)}–{formatTime(shift.endTime)}
+                  {shift.shiftType === "on_call" ? " · On-Call" : ""}
+                </span>
+                {access.employeeId ? (
+                  <Button onClick={() => void claimOpenShift(shift.id)}>Claim shift</Button>
+                ) : null}
+              </div>
+            ))}
+          {(board.reviews ?? []).length > 0 ? (
+            <div className="mt-3">
+              <h3 className="font-medium">Waiting for manager approval</h3>
+              {(board.reviews ?? []).map((review) => (
+                <p key={review.id} className="mt-1 text-sm text-alert">
+                  {review.employeeName}: {review.violations.join(" ")}
+                </p>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {tab === "mine" && board?.settings.enabled ? (
         <section className="mb-4 rounded-3xl border border-line bg-card p-4">
           <h2 className="font-medium">Shift swap and open shifts</h2>
           <p className="mt-2 text-sm text-muted">{board.responsibilityNotice}</p>
@@ -364,7 +531,47 @@ export default function SchedulePage() {
         </Modal>
       ) : null}
 
-      {tab === "team" && source ? (
+      {tab === "team" && manager ? <WorkforceViewTabs view={workforceView} onChange={setWorkforceView} /> : null}
+
+      {tab === "team" && manager && workforceView !== "matrix" && desk ? (
+        <WorkforceScheduler
+          view={workforceView}
+          desk={desk}
+          week={week}
+          onReload={() => load()}
+          onError={setError}
+        />
+      ) : null}
+
+      {tab === "team" && manager && workforceView === "matrix" && desk?.templates[0] ? (
+        <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-card p-4">
+          <div>
+            <p className="font-medium text-pine-deep">Rotation templates</p>
+            <p className="text-sm text-muted">Apply {desk.templates[0].name} to the visible Front of House team for this week.</p>
+          </div>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              void api("/api/schedule/workforce", {
+                method: "POST",
+                body: JSON.stringify({
+                  action: "rotation",
+                  templateId: desk.templates[0].id,
+                  employeeIds: (teamData?.employees ?? []).filter((employee) => employee.departmentName === "Front of House" && employee.status === "active").map((employee) => employee.id),
+                  weekStart: week,
+                  reason: "Operational Need",
+                }),
+              })
+                .then(() => load())
+                .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not apply the rotation."))
+            }
+          >
+            Apply rotation
+          </Button>
+        </section>
+      ) : null}
+
+      {tab === "team" && source && (!manager || workforceView === "matrix") ? (
         <TeamScheduleMatrix
           days={source.days}
           employees={source.employees.filter((employee) => {
@@ -378,7 +585,22 @@ export default function SchedulePage() {
           coverageRules={source.coverageRules ?? []}
           canEdit={manager}
           today={today}
-          onOpenShift={setDetail}
+          onOpenShift={(shift) => {
+            if (!manager) {
+              setDetail(shift);
+              return;
+            }
+            setDraft({
+              id: shift.id,
+              employeeId: shift.employeeId,
+              date: shift.date,
+              startTime: shift.startTime,
+              endTime: shift.endTime,
+              notes: shift.notes,
+              reason: "Operational Need",
+              shiftType: shift.shiftType === "on_call" ? "on_call" : "standard",
+            });
+          }}
           onAddShift={(employeeId, date) => setDraft(emptyDraft(employeeId, date))}
         />
       ) : null}
@@ -526,14 +748,74 @@ export default function SchedulePage() {
                     startTime: detail.startTime,
                     endTime: detail.endTime,
                     notes: detail.notes,
+                    reason: "Operational Need",
+                    shiftType: detail.shiftType === "on_call" ? "on_call" : "standard",
                   });
                   setDetail(null);
                 }}
               >
                 Edit shift
               </Button>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  void api("/api/schedule/workforce", {
+                    method: "POST",
+                    body: JSON.stringify({ action: "absence", shiftId: detail.id, fill: "billboard", reason: "Unplanned Absence" }),
+                  })
+                    .then(() => {
+                      setDetail(null);
+                      return load();
+                    })
+                    .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not mark the absence."))
+                }
+              >
+                Mark absent and post
+              </Button>
             </div>
           ) : null}
+        </Modal>
+      ) : null}
+
+      {autoPreview ? (
+        <Modal title="Auto-assign preview" onClose={() => setAutoPreview(null)}>
+          <p className="text-sm text-muted">
+            Coverage improves by {autoPreview.coverageImprovement}% and adds {hoursLabel(autoPreview.hoursAdded)}.
+          </p>
+          {autoPreview.assignments.length === 0 ? (
+            <p className="mt-3 text-sm text-muted">No open coverage gaps could be filled with the current rules.</p>
+          ) : (
+            <ul className="mt-3 grid gap-2 text-sm">
+              {autoPreview.assignments.map((row) => (
+                <li key={`${row.employeeName}-${row.date}-${row.startTime}`}>
+                  {row.employeeName} · {row.departmentName} · {formatDayLabel(row.date)} {formatTime(row.startTime)}–{formatTime(row.endTime)}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-4 flex gap-2">
+            <Button
+              disabled={busyAction !== "" || autoPreview.assignments.length === 0}
+              onClick={() => {
+                setBusyAction("apply");
+                void api("/api/schedule/workforce", {
+                  method: "POST",
+                  body: JSON.stringify({ action: "auto-apply", weekStart: week, allowCrossTeam: true, reason: "Operational Need" }),
+                })
+                  .then(() => {
+                    setAutoPreview(null);
+                    return load();
+                  })
+                  .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not apply auto-assign."))
+                  .finally(() => setBusyAction(""));
+              }}
+            >
+              Apply assignments
+            </Button>
+            <Button variant="secondary" onClick={() => setAutoPreview(null)}>
+              Cancel
+            </Button>
+          </div>
         </Modal>
       ) : null}
 
@@ -567,6 +849,32 @@ export default function SchedulePage() {
                 onChange={(event) => setDraft({ ...draft, date: event.target.value })}
               />
             </Field>
+            <div>
+              <p className="mb-2 text-sm font-medium text-ink">Common shifts</p>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { label: "Morning 6a–2p", startTime: "06:00", endTime: "14:00" },
+                  { label: "Mid 10a–6p", startTime: "10:00", endTime: "18:00" },
+                  { label: "Evening 2p–10p", startTime: "14:00", endTime: "22:00" },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => setDraft({ ...draft, startTime: preset.startTime, endTime: preset.endTime })}
+                    className={`min-h-11 rounded-full px-3 text-sm ${
+                      draft.startTime === preset.startTime && draft.endTime === preset.endTime
+                        ? "bg-pine text-white"
+                        : "border border-line bg-card text-ink"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+                <span className="inline-flex min-h-11 items-center rounded-full border border-line px-3 text-sm text-muted">
+                  Custom times below
+                </span>
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Start">
                 <input
@@ -592,13 +900,31 @@ export default function SchedulePage() {
                 onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
               />
             </Field>
+            <Field label="Shift type">
+              <select
+                className={inputClass}
+                value={draft.shiftType}
+                onChange={(event) => setDraft({ ...draft, shiftType: event.target.value === "on_call" ? "on_call" : "standard" })}
+              >
+                <option value="standard">Standard</option>
+                <option value="on_call">On-Call</option>
+              </select>
+            </Field>
+            <Field label="Change reason">
+              <select className={inputClass} value={draft.reason} onChange={(event) => setDraft({ ...draft, reason: event.target.value })}>
+                <option>Operational Need</option>
+                <option>Demand Spike</option>
+                <option>Unplanned Absence</option>
+                <option>Employee Requested</option>
+              </select>
+            </Field>
             <div className="mt-2 flex flex-wrap gap-2">
               <Button type="submit" disabled={saving}>
                 {draft.id ? "Save shift" : "Create shift"}
               </Button>
               {draft.id ? (
                 <Button variant="danger" onClick={() => void removeShift()} disabled={saving}>
-                  Delete
+                  Remove shift
                 </Button>
               ) : null}
             </div>

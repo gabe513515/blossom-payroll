@@ -182,7 +182,11 @@ function GroupRows({
                         <span className="block text-xs font-medium text-pine-deep">
                           {formatTime(shift.startTime)} – {formatTime(shift.endTime)}
                         </span>
-                        <span className="block text-[11px] text-muted">{shift.role}</span>
+                        <span className="block text-[11px] text-muted">
+                          {shift.role}
+                          {shift.shiftType === "on_call" ? " · On-Call" : ""}
+                          {shift.status === "absent" ? " · Absent" : ""}
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -194,7 +198,7 @@ function GroupRows({
                     onClick={() => onAddShift(employee.id, date)}
                     className="w-full rounded-2xl border border-dashed border-line px-2 py-3 text-xs text-muted"
                   >
-                    Off
+                    Add shift
                   </button>
                 ) : (
                   <div className="rounded-2xl px-2 py-3 text-center text-xs text-muted">Off</div>

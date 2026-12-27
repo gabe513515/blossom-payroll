@@ -155,6 +155,29 @@ export async function pickupDrop(companyId: number, employeeId: number, requestI
   );
   if (!employee[0] || employee[0].status !== "active") throw new HttpError(400, "Only active employees can pick up a shift.");
   const picked = await getShift(companyId, request.shift_id);
+  if (picked) {
+    const { checkScheduleCompliance } = await import("./schedule-compliance");
+    const violations = await checkScheduleCompliance({
+      companyId,
+      employeeId,
+      date: picked.date,
+      startTime: picked.startTime,
+      endTime: picked.endTime,
+      ignoreShiftId: picked.id,
+    });
+    if (violations.length > 0) {
+      await sql(
+        `insert into shift_claim_reviews (company_id, request_id, employee_id, kind, status, violations)
+         values ($1, $2, $3, 'pickup', 'pending', $4)`,
+        [companyId, requestId, employeeId, JSON.stringify(violations.map((item) => item.message))],
+      );
+      await sql("update shift_requests set status = 'pending', to_employee_id = $1, updated_at = now() where id = $2", [
+        employeeId,
+        requestId,
+      ]);
+      return listShiftBoard(companyId);
+    }
+  }
   await sql("update shifts set employee_id = $1, updated_at = now() where id = $2", [employeeId, request.shift_id]);
   await sql(
     "update shift_requests set status = 'picked_up', to_employee_id = $1, updated_at = now() where id = $2",

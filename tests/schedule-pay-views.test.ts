@@ -81,6 +81,13 @@ describe("schedule and pay view source", () => {
     assert.match(schedule, /My schedule/);
     assert.match(schedule, /Team schedule/);
     assert.match(schedule, /TeamScheduleMatrix/);
+    assert.match(schedule, /Coverage/);
+    assert.match(schedule, /scheduled \/ /);
+    assert.match(schedule, /Copy previous week/);
+    assert.match(schedule, /Auto-assign/);
+    assert.match(schedule, /Morning 6a/);
+    const matrix = await read("src/components/TeamScheduleMatrix.tsx");
+    assert.match(matrix, /Add shift/);
     assert.match(schedule, /No shift/);
     assert.match(schedule, /Today/);
     assert.match(schedule, /view=team/);

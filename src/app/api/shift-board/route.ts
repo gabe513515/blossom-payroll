@@ -8,6 +8,7 @@ import {
   respondToSwap,
   saveShiftSwapSettings,
 } from "@/lib/shift-board";
+import { listClaimReviews, listOpenShifts } from "@/lib/workforce-schedule";
 import { asRecord, HttpError, jsonError, optionalString, requiredId } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,17 @@ export async function GET(request: Request) {
   try {
     const viewer = await requireCompany(request);
     if (viewer instanceof Response) return viewer;
-    return viewerJson(await listShiftBoard(viewer.companyId));
+    const board = await listShiftBoard(viewer.companyId);
+    const [openShifts, reviews] = await Promise.all([
+      listOpenShifts(viewer.companyId),
+      listClaimReviews(viewer.companyId),
+    ]);
+    return viewerJson({
+      ...board,
+      settings: { ...board.settings, enabled: true },
+      openShifts: openShifts.filter((row) => row.status === "open" || row.status === "pending_review"),
+      reviews: reviews.filter((row) => row.status === "pending"),
+    });
   } catch (error) {
     return jsonError(error);
   }

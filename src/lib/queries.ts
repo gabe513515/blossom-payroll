@@ -80,6 +80,8 @@ type ShiftRow = {
   role: string;
   department_name: string;
   department_color: string;
+  shift_type?: string | null;
+  status?: string | null;
 };
 
 type TimesheetRow = {
@@ -207,6 +209,8 @@ export function mapShift(row: ShiftRow): Shift {
     role: row.role,
     departmentName: row.department_name,
     departmentColor: row.department_color,
+    shiftType: row.shift_type === "on_call" || row.shift_type === "open" ? row.shift_type : "standard",
+    status: row.status === "absent" || row.status === "cancelled" ? row.status : "scheduled",
   };
 }
 
@@ -267,6 +271,7 @@ const employeeSelect = `
 const shiftSelect = `
   select s.id, s.employee_id, s.department_id, s.shift_date::text as shift_date,
          s.start_time::text as start_time, s.end_time::text as end_time, s.overnight, s.worksite_id, s.notes,
+         s.shift_type, s.status,
          e.first_name || ' ' || e.last_name as employee_name, e.role,
          d.name as department_name, d.color as department_color
   from shifts s

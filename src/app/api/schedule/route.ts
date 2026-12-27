@@ -53,7 +53,13 @@ export async function GET(request: Request) {
       departments,
       employees: staff,
       shifts: visibleShifts,
-      gaps: seesTeam(viewer.role) ? findCoverageGaps(shifts, days, coverageRulesFor(company.industry, departments)) : [],
+      gaps: seesTeam(viewer.role)
+        ? findCoverageGaps(
+            shifts.filter((shift) => shift.status !== "absent" && shift.status !== "cancelled"),
+            days,
+            coverageRulesFor(company.industry, departments),
+          )
+        : [],
       overtimeRisks: payroll ? overtimeFromHours(employees, hours, "scheduled") : [],
       coverageRules: seesTeam(viewer.role) ? coverageRulesFor(company.industry, departments) : [],
       timeOff: timeOff

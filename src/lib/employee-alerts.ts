@@ -42,11 +42,16 @@ export async function createScheduleChangeAlert(input: {
   fromName: string;
   detail: string;
 }) {
-  await sql(
+  const rows = await sql<{ id: number; created_at: string }>(
     `insert into employee_alerts (company_id, employee_id, from_name, subject, alert_type, detail)
-     values ($1, $2, $3, 'Employee Schedule Change', 'Alert', $4)`,
+     values ($1, $2, $3, 'Employee Schedule Change', 'Alert', $4)
+     returning id, created_at::text as created_at`,
     [input.companyId, input.employeeId, input.fromName || "System", input.detail],
   );
+  return {
+    id: Number(rows[0]?.id ?? 0),
+    createdAt: String(rows[0]?.created_at ?? new Date().toISOString()),
+  };
 }
 
 export function scheduleChangeDetail(input: {

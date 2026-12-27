@@ -127,7 +127,9 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           { href: "/clock", label: "Clock", icon: Clock },
           { href: "/my-hr", label: "My HR", icon: Briefcase },
           { href: payHref, label: "My Pay", icon: Banknote },
-          { href: "/schedule", label: "Schedule", icon: CalendarDays },
+          { href: "/schedule", label: "My Schedule", icon: CalendarDays },
+          { href: "/benefits", label: "Benefits", icon: HeartHandshake },
+          { href: "/security", label: "My Security", icon: Users },
         ];
   const moreNav = nav.filter((item) => !mobileNav.some((mobile) => mobile.href === item.href && mobile.label === item.label));
   const [moreOpen, setMoreOpen] = useState(false);
@@ -331,7 +333,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           </div>
         ) : null}
         <nav data-app-bottom-nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur lg:hidden">
-          <ul className="grid grid-cols-5">
+          <ul className={`grid ${moreNav.length > 0 ? "grid-cols-5" : "grid-cols-6"}`}>
             {mobileNav.map((item) => {
               const active = isActive(pathname, item.href);
               const Icon = item.icon;
@@ -350,17 +352,19 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
                 </li>
               );
             })}
-            <li>
-              <button
-                type="button"
-                onClick={() => setMoreOpen((open) => !open)}
-                className={`flex min-h-12 w-full flex-col items-center justify-center gap-1 rounded-2xl text-[11px] ${
-                  moreOpen || moreNav.some((item) => isActive(pathname, item.href)) ? "bg-pine text-white" : "text-muted"
-                }`}
-              >
-                More
-              </button>
-            </li>
+            {moreNav.length > 0 ? (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setMoreOpen((open) => !open)}
+                  className={`flex min-h-12 w-full flex-col items-center justify-center gap-1 rounded-2xl text-[11px] ${
+                    moreOpen || moreNav.some((item) => isActive(pathname, item.href)) ? "bg-pine text-white" : "text-muted"
+                  }`}
+                >
+                  All pages
+                </button>
+              </li>
+            ) : null}
           </ul>
         </nav>
         <InstallPrompt />
