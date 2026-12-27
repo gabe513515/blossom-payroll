@@ -77,7 +77,9 @@ describe("timesheet analytics", () => {
     assert.doesNotMatch(employeeNav, /timesheet-analytics/);
     assert.doesNotMatch(employeeNav, /Analytics/);
     assert.doesNotMatch(employeeNav, /Write-ups/);
+    assert.doesNotMatch(employeeNav, /Corrective Actions/);
     assert.doesNotMatch(employeeNav, /Maintenance/);
+    assert.match(shell, /data-app-side-nav/);
     const security = await read("src/app/security/page.tsx");
     assert.match(security, /My Security/);
     assert.match(security, /Delegate status/);

@@ -9,7 +9,7 @@ import type { CoverageGap, Department, Employee, OvertimeRisk, Shift } from "@/l
 import { useAccess } from "@/components/AccessProvider";
 import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { TeamScheduleMatrix } from "@/components/TeamScheduleMatrix";
-import { WorkforceScheduler, WorkforceViewTabs, type WorkforceDesk } from "@/components/WorkforceScheduler";
+import { TimesheetManagerViews, TimesheetManagerViewTabs, type TimesheetManagerDesk } from "@/components/TimesheetManagerViews";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
 type StaffRow = Employee & { scheduledHours: number; shifts: Shift[] };
@@ -96,8 +96,8 @@ export default function SchedulePage() {
     openShifts?: Array<{ id: number; departmentName: string; date: string; startTime: string; endTime: string; status: string; shiftType: string }>;
     reviews?: Array<{ id: number; employeeName: string; kind: string; status: string; violations: string[] }>;
   } | null>(null);
-  const [workforceView, setWorkforceView] = useState<"matrix" | "staffing" | "billboard" | "forecast" | "audit">("matrix");
-  const [desk, setDesk] = useState<WorkforceDesk | null>(null);
+  const [managerView, setManagerView] = useState<"matrix" | "staffing" | "billboard" | "forecast" | "audit">("matrix");
+  const [desk, setDesk] = useState<TimesheetManagerDesk | null>(null);
   const [claimNote, setClaimNote] = useState("");
   const [autoPreview, setAutoPreview] = useState<{
     assignments: Array<{ employeeName: string; departmentName: string; date: string; startTime: string; endTime: string }>;
@@ -117,8 +117,8 @@ export default function SchedulePage() {
       const shiftBoard = await api<NonNullable<typeof board>>("/api/shift-board").catch(() => null);
       setBoard(shiftBoard);
       if (manager) {
-        const workforce = await api<WorkforceDesk>(`/api/schedule/workforce?week=${nextWeek}`).catch(() => null);
-        setDesk(workforce);
+        const managerDesk = await api<TimesheetManagerDesk>(`/api/schedule/workforce?week=${nextWeek}`).catch(() => null);
+        setDesk(managerDesk);
       }
       const timekeeping = await api<{ config: MealRules }>("/api/timekeeping").catch(() => null);
       if (timekeeping?.config) {
@@ -246,7 +246,7 @@ export default function SchedulePage() {
     <div className={tab === "team" ? "mx-auto max-w-[1400px]" : "mx-auto max-w-3xl"}>
       <PageHeader
         eyebrow="Scheduling"
-        title={tab === "team" ? "Team schedule" : "My schedule"}
+        title={tab === "team" ? (manager ? "Timesheet Manager" : "Team schedule") : "My schedule"}
         description={
           manager
             ? "Click an empty day to add a shift. Open a shift to edit, reassign, or remove it."
@@ -301,7 +301,7 @@ export default function SchedulePage() {
           onClick={() => setTab("team")}
           className={`min-h-11 rounded-full px-4 text-sm ${tab === "team" ? "bg-pine text-white" : "border border-line bg-card text-ink"}`}
         >
-          Team schedule
+          {manager ? "Timesheet Manager" : "Team schedule"}
         </button>
       </div>
 
@@ -531,11 +531,11 @@ export default function SchedulePage() {
         </Modal>
       ) : null}
 
-      {tab === "team" && manager ? <WorkforceViewTabs view={workforceView} onChange={setWorkforceView} /> : null}
+      {tab === "team" && manager ? <TimesheetManagerViewTabs view={managerView} onChange={setManagerView} /> : null}
 
-      {tab === "team" && manager && workforceView !== "matrix" && desk ? (
-        <WorkforceScheduler
-          view={workforceView}
+      {tab === "team" && manager && managerView !== "matrix" && desk ? (
+        <TimesheetManagerViews
+          view={managerView}
           desk={desk}
           week={week}
           onReload={() => load()}
@@ -543,7 +543,7 @@ export default function SchedulePage() {
         />
       ) : null}
 
-      {tab === "team" && manager && workforceView === "matrix" && desk?.templates[0] ? (
+      {tab === "team" && manager && managerView === "matrix" && desk?.templates[0] ? (
         <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-card p-4">
           <div>
             <p className="font-medium text-pine-deep">Rotation templates</p>
@@ -571,7 +571,7 @@ export default function SchedulePage() {
         </section>
       ) : null}
 
-      {tab === "team" && source && (!manager || workforceView === "matrix") ? (
+      {tab === "team" && source && (!manager || managerView === "matrix") ? (
         <TeamScheduleMatrix
           days={source.days}
           employees={source.employees.filter((employee) => {

@@ -22,10 +22,11 @@ describe("QA polish pass", () => {
     assert.deepEqual(clampFeedbackPosition({ x: 300, y: 790 }, viewport, button), { x: 300, y: 752 });
   });
 
-  it("lifts the feedback launcher above the app bottom nav and marks that nav", async () => {
+  it("keeps a persistent left navigation rail and the feedback launcher", async () => {
     const box = await read("src/components/FeedbackBox.tsx");
     const shell = await read("src/components/AppShell.tsx");
-    assert.match(shell, /<nav data-app-bottom-nav/);
+    assert.match(shell, /data-app-side-nav/);
+    assert.doesNotMatch(shell, /data-app-bottom-nav/);
     assert.match(box, /data-app-bottom-nav/);
     assert.match(box, /bottom-\[calc\(5\.25rem\+env\(safe-area-inset-bottom\)\)\] lg:bottom-5/);
     // The blue draggable launcher shows the word "Feedback" on desktop and phones.

@@ -5,7 +5,7 @@ import { Badge, Button, Field, inputClass } from "@/components/ui";
 import { api, hoursLabel } from "@/lib/api";
 import { formatDayLabel, formatTime } from "@/lib/dates";
 
-export type WorkforceDesk = {
+export type TimesheetManagerDesk = {
   weekStart: string;
   days: string[];
   departments: Array<{ id: number; name: string }>;
@@ -82,7 +82,7 @@ const VIEWS: Array<{ id: View; label: string }> = [
   { id: "audit", label: "Audit History" },
 ];
 
-export function WorkforceViewTabs({ view, onChange }: { view: View; onChange: (view: View) => void }) {
+export function TimesheetManagerViewTabs({ view, onChange }: { view: View; onChange: (view: View) => void }) {
   return (
     <div className="mb-4 flex flex-wrap gap-2">
       {VIEWS.map((item) => (
@@ -99,7 +99,7 @@ export function WorkforceViewTabs({ view, onChange }: { view: View; onChange: (v
   );
 }
 
-export function WorkforceScheduler({
+export function TimesheetManagerViews({
   view,
   desk,
   week,
@@ -107,7 +107,7 @@ export function WorkforceScheduler({
   onError,
 }: {
   view: Exclude<View, "matrix">;
-  desk: WorkforceDesk;
+  desk: TimesheetManagerDesk;
   week: string;
   onReload: () => Promise<void>;
   onError: (message: string) => void;
@@ -123,7 +123,7 @@ function CentralStaffing({
   onReload,
   onError,
 }: {
-  desk: WorkforceDesk;
+  desk: TimesheetManagerDesk;
   onReload: () => Promise<void>;
   onError: (message: string) => void;
 }) {
@@ -254,7 +254,7 @@ function ManagerBillboard({
   onReload,
   onError,
 }: {
-  desk: WorkforceDesk;
+  desk: TimesheetManagerDesk;
   onReload: () => Promise<void>;
   onError: (message: string) => void;
 }) {
@@ -373,7 +373,7 @@ function LaborForecast({
   onReload,
   onError,
 }: {
-  desk: WorkforceDesk;
+  desk: TimesheetManagerDesk;
   week: string;
   onReload: () => Promise<void>;
   onError: (message: string) => void;
@@ -503,7 +503,7 @@ function LaborForecast({
   );
 }
 
-function AuditHistory({ desk }: { desk: WorkforceDesk }) {
+function AuditHistory({ desk }: { desk: TimesheetManagerDesk }) {
   return (
     <div className="grid gap-4">
       <section className="rounded-3xl border border-line bg-card p-4">
