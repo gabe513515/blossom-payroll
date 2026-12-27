@@ -11,6 +11,7 @@ import { businessToday, formatDayLabel, formatRange, lastClosedPayPeriod, shiftP
 import { payFrequencyLabel } from "@/lib/pay-schedule";
 import type { PayFrequency, PayStub, PayrollException } from "@/lib/types";
 import { ManagerOnly, useAccess } from "@/components/AccessProvider";
+import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { CheckPayrollPanel } from "@/components/CheckPayrollPanel";
 import { PayScheduleSelect } from "@/components/PayScheduleSelect";
 import { Badge, Button, ErrorBanner, inputClass, Modal, PageHeader } from "@/components/ui";
@@ -831,7 +832,9 @@ function PayrollRegister() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium">{row.employeeName}</p>
+                      <p className="font-medium">
+                        <EmployeeNameButton employeeId={row.employeeId}>{row.employeeName}</EmployeeNameButton>
+                      </p>
                       {row.workerType === "1099" ? <Badge tone="neutral">1099</Badge> : null}
                     </div>
                     <p className="text-xs text-muted">

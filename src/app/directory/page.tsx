@@ -23,6 +23,7 @@ import {
   type OfferDraft,
   type OfferEmailResult,
 } from "@/components/OfferDesk";
+import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { PlanCapacityBanner } from "@/components/PlanCapacityBanner";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
@@ -106,7 +107,9 @@ function ManagerRoster() {
         {employees.map((employee) => (
           <article key={employee.id} className="rounded-3xl border border-line bg-card p-4">
             <p className="font-medium">
-              {employee.firstName} {employee.lastName}
+              <EmployeeNameButton employeeId={employee.id}>
+                {employee.firstName} {employee.lastName}
+              </EmployeeNameButton>
             </p>
             <p className="text-sm text-muted">
               {employee.role} · {employee.departmentName}
@@ -457,7 +460,9 @@ function DirectoryDesk() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-medium">
-                  {employee.firstName} {employee.lastName}
+                  <EmployeeNameButton employeeId={employee.id}>
+                    {employee.firstName} {employee.lastName}
+                  </EmployeeNameButton>
                 </p>
                 <p className="text-sm text-muted">
                   {employee.role} · {employee.departmentName}

@@ -87,6 +87,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           { href: "/pos", label: "POS & Inventory", icon: ShoppingBag },
           { href: "/templates", label: "Templates", icon: ClipboardList },
           { href: payHref, label: "Pay", icon: Banknote },
+          { href: "/my-hr", label: "My HR", icon: Briefcase },
           { href: "/clock", label: "Clock", icon: Clock },
           { href: "/benefits", label: "Benefits", icon: HeartHandshake },
           { href: "/policies", label: "HR", icon: BookOpen },
@@ -95,6 +96,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
       : [
           { href: "/", label: "Home", icon: Home },
           { href: "/clock", label: "Clock", icon: Clock },
+          { href: "/my-hr", label: "My HR", icon: Briefcase },
           { href: "/schedule", label: "My Schedule", icon: CalendarDays },
           { href: "/timesheets", label: "Timesheets", icon: ClipboardCheck },
           { href: "/pto", label: "PTO", icon: CalendarOff },
@@ -121,7 +123,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
       : [
           { href: "/", label: "Home", icon: Home },
           { href: "/clock", label: "Clock", icon: Clock },
-          { href: "/my-pay", label: "Pay", icon: Banknote },
+          { href: "/my-hr", label: "My HR", icon: Briefcase },
           { href: "/schedule", label: "Schedule", icon: CalendarDays },
         ];
   const moreNav = nav.filter((item) => !mobileNav.some((mobile) => mobile.href === item.href && mobile.label === item.label));

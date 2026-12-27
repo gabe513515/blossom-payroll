@@ -6,6 +6,7 @@ import { api, hoursLabel, money } from "@/lib/api";
 import { formatDayLabel, formatRange, formatTime } from "@/lib/dates";
 import { payFrequencyLabel, asPayFrequency } from "@/lib/pay-schedule";
 import type { Employee } from "@/lib/types";
+import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { ErrorBanner, PageHeader } from "@/components/ui";
 import { ContractorW9Form } from "@/components/ContractorW9Form";
 import { useAccess } from "@/components/AccessProvider";
@@ -101,7 +102,9 @@ export default function MyPayPage() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">My Job Info</p>
                 <h2 className="mt-1 font-display text-2xl text-pine-deep">
-                  {data.employee.firstName} {data.employee.lastName}
+                  <EmployeeNameButton employeeId={data.employee.id}>
+                    {data.employee.firstName} {data.employee.lastName}
+                  </EmployeeNameButton>
                 </h2>
                 <p className="mt-1 text-sm text-muted">
                   {data.employee.role}

@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Filter, Plus, RefreshCw } from "lucide-react";
 import { api, hoursLabel } from "@/lib/api";
+import { formatWeekSpan, holidayLabel, segmentsForShift } from "@/lib/clock-format";
 import { addDays, businessToday, formatDayLabel, formatRange, formatTime, startOfWeek } from "@/lib/dates";
 import type { CoverageGap, Department, Employee, OvertimeRisk, Shift } from "@/lib/types";
 import { useAccess } from "@/components/AccessProvider";
+import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
 type StaffRow = Employee & { scheduledHours: number; shifts: Shift[] };
@@ -30,6 +32,12 @@ type Draft = {
   notes: string;
 };
 
+type MealRules = {
+  mealBreakMinutes: number;
+  mealRequiredAfterHours: number;
+  mealPaid: boolean;
+};
+
 const emptyDraft = (employeeId: number, date: string): Draft => ({
   employeeId,
   date,
@@ -41,13 +49,19 @@ const emptyDraft = (employeeId: number, date: string): Draft => ({
 export default function SchedulePage() {
   const access = useAccess();
   const manager = access.level === "manager";
-  const teamView = manager || access.role === "manager";
+  const canSeeTeam = manager || access.role === "manager" || access.role !== "employee" || access.employeeId != null;
+  const [tab, setTab] = useState<"mine" | "team">(access.role === "employee" ? "mine" : "team");
   const [week, setWeek] = useState(startOfWeek(businessToday()));
   const [data, setData] = useState<ScheduleResponse | null>(null);
-  const [day, setDay] = useState(businessToday());
+  const [teamData, setTeamData] = useState<ScheduleResponse | null>(null);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [detail, setDetail] = useState<Shift | null>(null);
   const [saving, setSaving] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [departmentId, setDepartmentId] = useState("all");
+  const [scheduledOnly, setScheduledOnly] = useState(false);
+  const [mealRules, setMealRules] = useState<MealRules>({ mealBreakMinutes: 30, mealRequiredAfterHours: 6, mealPaid: false });
   const [board, setBoard] = useState<{
     settings: { enabled: boolean };
     openDrops: Array<{ id: number; shiftId: number; fromEmployeeName: string; shiftDate: string; startTime: string; endTime: string; fromEmployeeId: number }>;
@@ -55,15 +69,25 @@ export default function SchedulePage() {
     responsibilityNotice: string;
   } | null>(null);
   const [dropShiftId, setDropShiftId] = useState<number | null>(null);
+  const today = businessToday();
 
   async function load(nextWeek = week) {
     try {
-      const result = await api<ScheduleResponse>(`/api/schedule?week=${nextWeek}`);
-      setData(result);
+      const mine = await api<ScheduleResponse>(`/api/schedule?week=${nextWeek}`);
+      const team = canSeeTeam ? await api<ScheduleResponse>(`/api/schedule?week=${nextWeek}&view=team`) : mine;
+      setData(mine);
+      setTeamData(team);
       const shiftBoard = await api<NonNullable<typeof board>>("/api/shift-board").catch(() => null);
       setBoard(shiftBoard);
+      const timekeeping = await api<{ config: MealRules }>("/api/timekeeping").catch(() => null);
+      if (timekeeping?.config) {
+        setMealRules({
+          mealBreakMinutes: timekeeping.config.mealBreakMinutes,
+          mealRequiredAfterHours: timekeeping.config.mealRequiredAfterHours,
+          mealPaid: timekeeping.config.mealPaid,
+        });
+      }
       setError("");
-      if (!result.days.includes(day)) setDay(result.days.includes(businessToday()) ? businessToday() : result.days[0]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load the schedule.");
     }
@@ -74,9 +98,16 @@ export default function SchedulePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [week]);
 
+  const source = tab === "team" ? teamData : data;
+  const myEmployee =
+    access.employeeId == null
+      ? null
+      : (data?.employees.find((employee) => employee.id === access.employeeId) ??
+        teamData?.employees.find((employee) => employee.id === access.employeeId) ??
+        null);
   const activeEmployees = useMemo(
-    () => data?.employees.filter((employee) => employee.status === "active") ?? [],
-    [data],
+    () => (teamData?.employees ?? data?.employees ?? []).filter((employee) => employee.status === "active"),
+    [data, teamData],
   );
 
   async function saveDraft() {
@@ -103,6 +134,7 @@ export default function SchedulePage() {
     try {
       await api(`/api/shifts/${draft.id}`, { method: "DELETE" });
       setDraft(null);
+      setDetail(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete the shift.");
@@ -111,21 +143,25 @@ export default function SchedulePage() {
     }
   }
 
+  const headerName = tab === "mine"
+    ? myEmployee
+      ? `${myEmployee.firstName} ${myEmployee.lastName}`
+      : access.name
+    : access.companyName || "Team schedule";
+
   return (
-    <div>
+    <div className="mx-auto max-w-3xl">
       <PageHeader
         eyebrow="Scheduling"
-        title={teamView ? "Weekly floor" : "My schedule"}
+        title={tab === "team" ? "Team schedule" : "My schedule"}
         description={
           manager
-            ? "Shifts are grouped by department. Overnight shifts that end after midnight are allowed. Meal rules come from company timekeeping settings."
-            : teamView
-              ? "See the team schedule. Pay rates stay with the company admin."
-              : "Your shifts for the week. The admin adds, moves, and removes shifts."
+            ? "Review the week, open a shift for work and meal segments, and add or edit shifts."
+            : "See the week, open a shift for details, and check who else is scheduled."
         }
         actions={
           manager ? (
-            <Button onClick={() => setDraft(emptyDraft(activeEmployees[0]?.id ?? 1, day))}>
+            <Button onClick={() => setDraft(emptyDraft(activeEmployees[0]?.id ?? 1, today))}>
               <Plus size={16} />
               Add shift
             </Button>
@@ -133,6 +169,88 @@ export default function SchedulePage() {
         }
       />
       <ErrorBanner message={error} />
+
+      <div className="mb-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setTab("mine")}
+          className={`min-h-11 rounded-full px-4 text-sm ${tab === "mine" ? "bg-pine text-white" : "border border-line bg-card text-ink"}`}
+        >
+          My schedule
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("team")}
+          className={`min-h-11 rounded-full px-4 text-sm ${tab === "team" ? "bg-pine text-white" : "border border-line bg-card text-ink"}`}
+        >
+          Team schedule
+        </button>
+      </div>
+
+      <div className="mb-4 flex items-center justify-between gap-3 rounded-3xl border border-line bg-card px-3 py-3">
+        <Button variant="secondary" onClick={() => setWeek(addDays(week, -7))} aria-label="Previous week">
+          <ChevronLeft size={16} />
+        </Button>
+        <div className="text-center">
+          <p className="font-medium">{source ? formatRange(source.weekStart, source.weekEnd) : "Loading week"}</p>
+          <p className="text-xs text-muted">{source ? formatWeekSpan(source.weekStart, source.weekEnd) : "Monday through Sunday"}</p>
+        </div>
+        <Button variant="secondary" onClick={() => setWeek(addDays(week, 7))} aria-label="Next week">
+          <ChevronRight size={16} />
+        </Button>
+      </div>
+
+      <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-card p-4">
+        <div>
+          <p className="font-medium text-ink">
+            {tab === "mine" && myEmployee ? (
+              <EmployeeNameButton employeeId={myEmployee.id}>{headerName}</EmployeeNameButton>
+            ) : (
+              headerName
+            )}
+          </p>
+          <p className="text-xs text-muted">
+            {tab === "mine"
+              ? myEmployee
+                ? `${myEmployee.role} · ${myEmployee.departmentName}`
+                : "No employee record linked"
+              : "Everyone scheduled this week"}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => void load()}>
+            <RefreshCw size={16} />
+            Refresh
+          </Button>
+          <Button variant="secondary" onClick={() => setFilterOpen((open) => !open)} aria-expanded={filterOpen}>
+            <Filter size={16} />
+            Filter
+          </Button>
+        </div>
+      </section>
+
+      {filterOpen ? (
+        <section className="mb-4 grid gap-3 rounded-3xl border border-line bg-card p-4">
+          {tab === "team" ? (
+            <Field label="Department">
+              <select className={inputClass} value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}>
+                <option value="all">All departments</option>
+                {(source?.departments ?? []).map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : (
+            <label className="flex items-center gap-3 text-sm">
+              <input type="checkbox" checked={scheduledOnly} onChange={(event) => setScheduledOnly(event.target.checked)} />
+              Show only days with a shift
+            </label>
+          )}
+        </section>
+      ) : null}
+
       {board?.settings.enabled ? (
         <section className="mb-4 rounded-3xl border border-line bg-card p-4">
           <h2 className="font-medium">Shift swap and open shifts</h2>
@@ -151,7 +269,7 @@ export default function SchedulePage() {
                     <Button
                       variant="secondary"
                       onClick={() => {
-                        const teammate = data.employees.find((employee) => employee.id !== access.employeeId);
+                        const teammate = (teamData ?? data)?.employees.find((employee) => employee.id !== access.employeeId);
                         if (!teammate) return;
                         void api("/api/shift-board", {
                           method: "POST",
@@ -204,7 +322,7 @@ export default function SchedulePage() {
                   </Button>
                 </span>
               ) : null}
-              {teamView && (swap.status === "pending" || swap.status === "accepted") ? (
+              {(manager || access.role === "manager") && (swap.status === "pending" || swap.status === "accepted") ? (
                 <Button onClick={() => void api("/api/shift-board", { method: "POST", body: JSON.stringify({ action: "decide", requestId: swap.id, approve: true }) }).then(() => load())}>
                   Approve swap
                 </Button>
@@ -213,6 +331,7 @@ export default function SchedulePage() {
           ))}
         </section>
       ) : null}
+
       {dropShiftId ? (
         <Modal title="Drop this shift?" onClose={() => setDropShiftId(null)}>
           <p className="text-sm font-medium text-alert">You are still held responsible to work this shift unless another team member picks it up.</p>
@@ -236,25 +355,12 @@ export default function SchedulePage() {
         </Modal>
       ) : null}
 
-      <div className="mb-4 flex items-center justify-between gap-3 rounded-3xl border border-line bg-card px-3 py-3">
-        <Button variant="secondary" onClick={() => setWeek(addDays(week, -7))} aria-label="Previous week">
-          <ChevronLeft size={16} />
-        </Button>
-        <div className="text-center">
-          <p className="font-medium">{data ? formatRange(data.weekStart, data.weekEnd) : "Loading week"}</p>
-          <p className="text-xs text-muted">Monday through Sunday</p>
-        </div>
-        <Button variant="secondary" onClick={() => setWeek(addDays(week, 7))} aria-label="Next week">
-          <ChevronRight size={16} />
-        </Button>
-      </div>
-
-      {data && teamView ? (
-        <div className="mb-4 grid gap-3 md:grid-cols-2">
+      {source && tab === "team" && (manager || access.role === "manager") ? (
+        <div className="mb-4 grid gap-3">
           <AlertCard
             title="Coverage gaps"
             empty="Every department meets its minimum coverage this week."
-            items={data.gaps.slice(0, 4).map(
+            items={source.gaps.slice(0, 4).map(
               (gap) =>
                 `${formatDayLabel(gap.date)} · ${gap.department} ${formatTime(gap.startTime)}–${formatTime(gap.endTime)} · ${gap.scheduled} of ${gap.required}`,
             )}
@@ -263,131 +369,165 @@ export default function SchedulePage() {
           <AlertCard
             title="Overtime risks"
             empty="No one is scheduled over 40 hours this week."
-            items={data.overtimeRisks.map(
-              (risk) => `${risk.employeeName} · ${hoursLabel(risk.hours)} scheduled`,
-            )}
+            items={source.overtimeRisks.map((risk) => `${risk.employeeName} · ${hoursLabel(risk.hours)} scheduled`)}
             tone="warn"
           />
         </div>
       ) : null}
 
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-1 lg:hidden">
-        {data?.days.map((item) => (
-          <button
-            key={item}
-            type="button"
-            onClick={() => setDay(item)}
-            className={`min-h-11 shrink-0 rounded-full px-4 text-sm ${
-              day === item ? "bg-pine text-white" : "border border-line bg-card text-ink"
-            }`}
-          >
-            {formatDayLabel(item)}
-          </button>
-        ))}
-      </div>
+      <section className="grid gap-3">
+        {(source?.days ?? []).map((date) => {
+          const holiday = holidayLabel(date);
+          const isToday = date === today;
+          if (tab === "mine") {
+            const shifts = (myEmployee?.shifts ?? source?.shifts.filter((shift) => shift.employeeId === access.employeeId) ?? []).filter(
+              (shift) => shift.date === date,
+            );
+            if (scheduledOnly && shifts.length === 0) return null;
+            return (
+              <article key={date} className={`rounded-3xl border border-line bg-card p-4 ${isToday ? "ring-2 ring-pine/30" : ""}`}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-medium text-pine-deep">{formatDayLabel(date)}</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {isToday ? <Badge tone="pine">Today</Badge> : null}
+                      {holiday ? <Badge tone="warn">{holiday}</Badge> : null}
+                    </div>
+                  </div>
+                  {manager ? (
+                    <Button variant="secondary" onClick={() => setDraft(emptyDraft(myEmployee?.id ?? activeEmployees[0]?.id ?? 1, date))}>
+                      Add shift
+                    </Button>
+                  ) : null}
+                </div>
+                {shifts.length === 0 ? (
+                  <p className="mt-3 text-sm text-muted">No shift</p>
+                ) : (
+                  <div className="mt-3 grid gap-2">
+                    {shifts.map((shift) => (
+                      <button
+                        key={shift.id}
+                        type="button"
+                        onClick={() => setDetail(shift)}
+                        className="rounded-2xl bg-paper px-3 py-3 text-left"
+                      >
+                        <p className="font-medium text-pine-deep">
+                          {formatTime(shift.startTime)} – {formatTime(shift.endTime)}
+                        </p>
+                        <p className="mt-1 text-sm text-muted">
+                          {shift.role} · {shift.departmentName}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </article>
+            );
+          }
 
-      <div className="grid gap-5 lg:hidden">
-        {data?.departments.filter((department) => teamView || data.employees.some((employee) => employee.departmentId === department.id)).map((department) => {
-          const people = data.employees.filter((employee) => employee.departmentId === department.id);
+          const people = (source?.employees ?? []).filter((employee) => departmentId === "all" || String(employee.departmentId) === departmentId);
+          const dayShifts = people.flatMap((employee) => employee.shifts.filter((shift) => shift.date === date).map((shift) => ({ employee, shift })));
           return (
-            <section key={department.id} className="rounded-3xl border border-line bg-card p-4">
-              <div className="mb-3 flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ background: department.color }} />
-                <h2 className="font-medium">{department.name}</h2>
+            <article key={date} className={`rounded-3xl border border-line bg-card p-4 ${isToday ? "ring-2 ring-pine/30" : ""}`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="font-medium text-pine-deep">{formatDayLabel(date)}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {isToday ? <Badge tone="pine">Today</Badge> : null}
+                    {holiday ? <Badge tone="warn">{holiday}</Badge> : null}
+                  </div>
+                </div>
+                {manager ? (
+                  <Button variant="secondary" onClick={() => setDraft(emptyDraft(activeEmployees[0]?.id ?? 1, date))}>
+                    Add shift
+                  </Button>
+                ) : null}
               </div>
-              <div className="grid gap-3">
-                {people.map((employee) => {
-                  const shifts = employee.shifts.filter((shift) => shift.date === day);
-                  return (
-                    <article key={employee.id} className="rounded-2xl bg-paper px-3 py-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="font-medium">
-                            {employee.firstName} {employee.lastName}
-                          </p>
-                          <p className="text-xs text-muted">
-                            {employee.role} · {hoursLabel(employee.scheduledHours)} this week
-                          </p>
-                        </div>
-                        {employee.scheduledHours > 40 ? <Badge tone="warn">OT risk</Badge> : null}
+              {dayShifts.length === 0 ? (
+                <p className="mt-3 text-sm text-muted">No shift</p>
+              ) : (
+                <ul className="mt-3 grid gap-2">
+                  {dayShifts.map(({ employee, shift }) => (
+                    <li key={shift.id} className="flex items-start justify-between gap-3 rounded-2xl bg-paper px-3 py-3">
+                      <div className="min-w-0">
+                        <EmployeeNameButton employeeId={employee.id}>
+                          {employee.firstName} {employee.lastName}
+                        </EmployeeNameButton>
+                        <p className="text-xs text-muted">
+                          {employee.role} · {employee.departmentName}
+                        </p>
                       </div>
-                      <div className="mt-2 grid gap-2">
-                        {shifts.length === 0 ? (
-                          <p className="text-sm text-muted">Off</p>
-                        ) : (
-                          shifts.map((shift) => (
-                            <button
-                              key={shift.id}
-                              type="button"
-                              onClick={() => {
-                                if (!manager) return;
-                                setDraft({
-                                  id: shift.id,
-                                  employeeId: shift.employeeId,
-                                  date: shift.date,
-                                  startTime: shift.startTime,
-                                  endTime: shift.endTime,
-                                  notes: shift.notes,
-                                });
-                              }}
-                              className="rounded-xl bg-white px-3 py-2 text-left text-sm"
-                            >
-                              {formatTime(shift.startTime)} – {formatTime(shift.endTime)}
-                              {shift.notes ? <span className="mt-1 block text-xs text-muted">{shift.notes}</span> : null}
-                            </button>
-                          ))
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            </section>
+                      <button
+                        type="button"
+                        onClick={() => setDetail(shift)}
+                        className="shrink-0 text-sm font-medium text-pine-deep underline-offset-2 hover:underline"
+                      >
+                        {formatTime(shift.startTime)} – {formatTime(shift.endTime)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </article>
           );
         })}
-      </div>
+      </section>
 
-      <div className="hidden overflow-x-auto rounded-3xl border border-line bg-card lg:block">
-        <table className="min-w-[980px] w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
-              <th className="px-4 py-3 font-medium">Employee</th>
-              {data?.days.map((item) => (
-                <th key={item} className="px-2 py-3 font-medium">
-                  {formatDayLabel(item)}
-                </th>
-              ))}
-              <th className="px-3 py-3 font-medium">Hours</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data?.departments.filter((department) => teamView || data.employees.some((employee) => employee.departmentId === department.id)).map((department) => (
-              <DepartmentRows
-                key={department.id}
-                department={department}
-                employees={data.employees.filter((employee) => employee.departmentId === department.id)}
-                days={data.days}
-                onEdit={(shift) => {
-                  if (!manager) return;
-                  setDraft({
-                    id: shift.id,
-                    employeeId: shift.employeeId,
-                    date: shift.date,
-                    startTime: shift.startTime,
-                    endTime: shift.endTime,
-                    notes: shift.notes,
-                  });
-                }}
-                canEdit={manager}
-                onAdd={(employeeId, date) => {
-                  if (!manager) return;
-                  setDraft(emptyDraft(employeeId, date));
-                }}
-              />
+      {detail ? (
+        <Modal title="Shift details" onClose={() => setDetail(null)}>
+          <p className="text-sm text-muted">
+            {formatDayLabel(detail.date)} · {formatTime(detail.startTime)} – {formatTime(detail.endTime)}
+            {detail.overnight ? " · overnight" : ""}
+          </p>
+          <p className="mt-2 text-sm">
+            <EmployeeNameButton employeeId={detail.employeeId}>{detail.employeeName}</EmployeeNameButton>
+          </p>
+          <ol className="mt-4 grid gap-3">
+            {segmentsForShift(
+              {
+                id: detail.id,
+                date: detail.date,
+                startTime: detail.startTime,
+                endTime: detail.endTime,
+                notes: detail.notes,
+                role: detail.role,
+                departmentName: detail.departmentName,
+              },
+              mealRules,
+            ).map((segment) => (
+              <li key={`${segment.activity}-${segment.startTime}`} className="rounded-2xl bg-paper px-3 py-3 text-sm">
+                <p className="font-medium">
+                  {formatTime(segment.startTime)} – {formatTime(segment.endTime)} · {segment.activity === "MEAL" ? "Meal" : "Work"}
+                </p>
+                <p className="mt-1 text-muted">
+                  {segment.role || "Role not set"}
+                  {segment.departmentName ? ` · ${segment.departmentName}` : ""}
+                </p>
+              </li>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </ol>
+          {detail.notes ? <p className="mt-3 text-sm text-muted">{detail.notes}</p> : null}
+          {manager ? (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button
+                onClick={() => {
+                  setDraft({
+                    id: detail.id,
+                    employeeId: detail.employeeId,
+                    date: detail.date,
+                    startTime: detail.startTime,
+                    endTime: detail.endTime,
+                    notes: detail.notes,
+                  });
+                  setDetail(null);
+                }}
+              >
+                Edit shift
+              </Button>
+            </div>
+          ) : null}
+        </Modal>
+      ) : null}
 
       {draft ? (
         <Modal title={draft.id ? "Edit shift" : "Add shift"} onClose={() => setDraft(null)}>
@@ -488,81 +628,5 @@ function AlertCard({
         </ul>
       )}
     </section>
-  );
-}
-
-function DepartmentRows({
-  department,
-  employees,
-  days,
-  canEdit,
-  onEdit,
-  onAdd,
-}: {
-  department: Department;
-  employees: StaffRow[];
-  days: string[];
-  canEdit: boolean;
-  onEdit: (shift: Shift) => void;
-  onAdd: (employeeId: number, date: string) => void;
-}) {
-  return (
-    <>
-      <tr className="bg-paper">
-        <td colSpan={days.length + 2} className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted">
-          {department.name}
-        </td>
-      </tr>
-      {employees.map((employee) => (
-        <tr key={employee.id} className="border-t border-line align-top">
-          <td className="px-4 py-3">
-            <p className="font-medium">
-              {employee.firstName} {employee.lastName}
-            </p>
-            <p className="text-xs text-muted">{employee.role}</p>
-          </td>
-          {days.map((date) => {
-            const shifts = employee.shifts.filter((shift) => shift.date === date);
-            return (
-              <td key={date} className="px-2 py-2">
-                <div className="grid gap-1">
-                  {shifts.map((shift) => (
-                    <button
-                      key={shift.id}
-                      type="button"
-                      onClick={() => onEdit(shift)}
-                      className="rounded-xl px-2 py-1.5 text-left text-xs text-white"
-                      style={{ background: department.color }}
-                    >
-                      {formatTime(shift.startTime)}
-                      <span className="block opacity-80">{formatTime(shift.endTime)}</span>
-                    </button>
-                  ))}
-                  {canEdit && employee.status === "active" ? (
-                    <button
-                      type="button"
-                      onClick={() => onAdd(employee.id, date)}
-                      className="rounded-xl border border-dashed border-line px-2 py-1 text-xs text-muted"
-                    >
-                      Add
-                    </button>
-                  ) : employee.status !== "active" ? (
-                    <span className="text-xs text-muted">On leave</span>
-                  ) : null}
-                </div>
-              </td>
-            );
-          })}
-          <td className="px-3 py-3 font-medium">
-            {hoursLabel(employee.scheduledHours)}
-            {employee.scheduledHours > 40 ? (
-              <span className="mt-1 block">
-                <Badge tone="warn">OT</Badge>
-              </span>
-            ) : null}
-          </td>
-        </tr>
-      ))}
-    </>
   );
 }

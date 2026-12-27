@@ -7,6 +7,7 @@ import { shiftPayPeriod, businessToday, formatDayLabel, formatRange, formatTime,
 import type { Employee, PayFrequency, Timesheet, TimesheetStatus } from "@/lib/types";
 import { useAccess } from "@/components/AccessProvider";
 import { ClockPanel } from "@/components/ClockPanel";
+import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
 const FILTERS: Array<"all" | TimesheetStatus> = ["all", "pending", "approved", "flagged"];
@@ -212,7 +213,9 @@ export default function TimesheetsPage() {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="font-medium">{row.employeeName}</p>
+                <p className="font-medium">
+                  <EmployeeNameButton employeeId={row.employeeId}>{row.employeeName}</EmployeeNameButton>
+                </p>
                 <p className="text-xs text-muted">
                   {row.departmentName} · {row.role} · {formatDayLabel(row.workDate)}
                 </p>

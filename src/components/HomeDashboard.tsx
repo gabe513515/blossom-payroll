@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { canRunPayroll, useAccess } from "@/components/AccessProvider";
 import { ClockPanel } from "@/components/ClockPanel";
+import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { EmployerOnboardingChecklist } from "@/components/EmployerOnboardingChecklist";
 import { PayrollReminderBanner } from "@/components/PayrollReminderBanner";
 import { PosUpsellCard } from "@/components/PosUpsellCard";
@@ -80,7 +81,10 @@ export function HomeDashboard() {
       <div>
         <section className="mb-5 rounded-[2rem] border border-line bg-white p-5">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Employee Portal</p>
-          <h1 className="mt-2 font-display text-4xl text-pine-deep">Welcome, {access.name}</h1>
+          <h1 className="mt-2 font-display text-4xl text-pine-deep">
+            Welcome,{" "}
+            {access.employeeId ? <EmployeeNameButton employeeId={access.employeeId}>{access.name}</EmployeeNameButton> : access.name}
+          </h1>
           <p className="mt-2 text-sm text-muted">
             {job
               ? `${job.role}${job.departmentName ? ` · ${job.departmentName}` : ""}${job.companyName ? ` at ${job.companyName}` : ""}. Your schedule, timesheets, pay stubs, W-2 summary, and job info all live here.`
@@ -91,6 +95,7 @@ export function HomeDashboard() {
         {access.employeeId ? <ClockPanel large /> : null}
 
         <section aria-label="Employee Portal quick links" className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <PortalCard href="/my-hr" title="My HR" detail="Job, pay, benefits, schedule, and documents" />
           <PortalCard href="/schedule" title="My Schedule" detail="See upcoming shifts and shift times" />
           <PortalCard href="/timesheets" title="My Timesheets" detail="Review your logged hours and approvals" />
           <PortalCard href="/my-pay#paystubs" title="Pay Stubs" detail="View and print every pay stub" />

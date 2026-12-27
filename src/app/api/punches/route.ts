@@ -38,6 +38,7 @@ export async function GET(request: Request) {
       mealCopy: mealCopy(config),
       today,
       punches: punches.map((row) => ({ type: row.punch_type, at: row.punched_at })),
+      lastPunchAt: state.lastPunchAt,
       gpsNoticeAcknowledged: Boolean(notice?.gps_notice_acknowledged_at),
     });
   } catch (error) {

@@ -23,7 +23,8 @@ export async function GET(request: Request) {
       listShifts(viewer.companyId, weekStart, weekEnd),
     ]);
     const hours = scheduledHoursByEmployee(shifts);
-    const team = seesTeam(viewer.role);
+    const teamRequested = url.searchParams.get("view") === "team";
+    const team = seesTeam(viewer.role) || teamRequested;
     const payroll = runsPayroll(viewer.role);
     const visibleEmployees = team ? employees : employees.filter((employee) => employee.id === viewer.employeeId);
     const visibleShifts = team ? shifts : shifts.filter((shift) => shift.employeeId === viewer.employeeId);
@@ -45,7 +46,7 @@ export async function GET(request: Request) {
       departments,
       employees: staff,
       shifts: visibleShifts,
-      gaps: team ? findCoverageGaps(shifts, days, coverageRulesFor(company.industry, departments)) : [],
+      gaps: seesTeam(viewer.role) ? findCoverageGaps(shifts, days, coverageRulesFor(company.industry, departments)) : [],
       overtimeRisks: payroll ? overtimeFromHours(employees, hours, "scheduled") : [],
     });
   } catch (error) {
