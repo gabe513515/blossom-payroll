@@ -1,4 +1,5 @@
 import { requireCompany, viewerJson } from "@/lib/access";
+import { extractIdempotencyKey, withIdempotency } from "@/lib/idempotency";
 import { recordClockTimesheetReview, requireClockInReview } from "@/lib/clock-timesheet-review";
 import { businessToday } from "@/lib/dates";
 import { sql } from "@/lib/db";
@@ -65,24 +66,41 @@ export async function POST(request: Request) {
       punchType === "clock_in" && employee?.status !== "terminated" && employee?.status !== "inactive"
         ? requireClockInReview(body)
         : null;
-    const result = await recordPunch({
-      companyId: viewer.companyId,
-      employeeId: viewer.employeeId,
-      actorSub: viewer.sub,
-      actorEmail: viewer.email,
-      punchType: punchType as PunchType,
-      latitude: body.latitude == null || body.latitude === "" ? null : Number(body.latitude),
-      longitude: body.longitude == null || body.longitude === "" ? null : Number(body.longitude),
-      accuracyMeters: body.accuracyMeters == null || body.accuracyMeters === "" ? null : Number(body.accuracyMeters),
-    });
-    const timesheetReview = review
-      ? await recordClockTimesheetReview({
-          viewer,
-          status: review.status,
-          denialReason: review.denialReason,
+    const explicitKey = extractIdempotencyKey(request);
+    const executePunch = async () => {
+      const result = await recordPunch({
+        companyId: viewer.companyId,
+        employeeId: viewer.employeeId!,
+        actorSub: viewer.sub,
+        actorEmail: viewer.email,
+        punchType: punchType as PunchType,
+        latitude: body.latitude == null || body.latitude === "" ? null : Number(body.latitude),
+        longitude: body.longitude == null || body.longitude === "" ? null : Number(body.longitude),
+        accuracyMeters: body.accuracyMeters == null || body.accuracyMeters === "" ? null : Number(body.accuracyMeters),
+      });
+      const timesheetReview = review
+        ? await recordClockTimesheetReview({
+            viewer,
+            status: review.status,
+            denialReason: review.denialReason,
+          })
+        : null;
+      return { status: 201, body: { ...result, timesheetReview } };
+    };
+    const execution = explicitKey
+      ? await withIdempotency({
+          scope: `punch:${viewer.companyId}:${viewer.employeeId}`,
+          key: explicitKey,
+          ttlMs: 30_000,
+          run: executePunch,
         })
-      : null;
-    return viewerJson({ ...result, timesheetReview }, 201);
+      : await withIdempotency({
+          scope: `punch:${viewer.companyId}:${viewer.employeeId}`,
+          key: `${punchType}:${Math.floor(Date.now() / 3000)}`,
+          ttlMs: 3_000,
+          run: executePunch,
+        });
+    return viewerJson(execution.body, execution.status);
   } catch (error) {
     return jsonError(error);
   }

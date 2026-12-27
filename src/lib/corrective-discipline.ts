@@ -12,38 +12,59 @@ export type OffenseOption = {
   requiresNote: boolean;
 };
 
-/** Distinct write-up reasons used by retail, food-service, and hospitality progressive discipline. */
+/**
+ * Comprehensive progressive-discipline offense catalogs benchmarked against multi-unit
+ * retail, hospitality, food-service, and enterprise HR standards (original wording).
+ */
 export const OFFENSE_CATALOG: OffenseOption[] = [
-  { code: "regular_performance", tier: "regular", label: "Performance / Work Quality Below Expectations", requiresNote: false },
+  // Regular (Level 1 — Coaching / Initial Written; accumulates Level 1 -> Level 2 -> Level 3 -> Termination)
   { code: "regular_tardiness", tier: "regular", label: "Tardiness / Late Arrival or Early Departure", requiresNote: false },
-  { code: "regular_dress_code", tier: "regular", label: "Dress Code / Uniform Violation", requiresNote: false },
-  { code: "regular_sidework", tier: "regular", label: "Incomplete Shift Duties / Sidework", requiresNote: false },
-  { code: "regular_break_punch", tier: "regular", label: "Improper Break or Meal Punch Timing", requiresNote: false },
-  { code: "regular_phone", tier: "regular", label: "Unauthorized Personal Phone / Device Use", requiresNote: false },
+  { code: "regular_early_departure", tier: "regular", label: "Early Departure Without Approval", requiresNote: false },
+  { code: "regular_absence", tier: "regular", label: "Unexcused Single Absence", requiresNote: false },
+  { code: "regular_missed_punch", tier: "regular", label: "Missed Punch / Timecard Failure", requiresNote: false },
+  { code: "regular_performance", tier: "regular", label: "Performance / Work Quality Below Expectations", requiresNote: false },
+  { code: "regular_productivity", tier: "regular", label: "Performance / Productivity Below Standard", requiresNote: false },
+  { code: "regular_policy", tier: "regular", label: "Failure to Follow Standard Operating Procedures (SOP)", requiresNote: false },
+  { code: "regular_dress_code", tier: "regular", label: "Dress Code / Uniform / Grooming Violation", requiresNote: false },
+  { code: "regular_phone", tier: "regular", label: "Unauthorized Personal Phone / Device Use on Duty", requiresNote: false },
+  { code: "regular_guest_minor", tier: "regular", label: "Unprofessional Customer / Guest Interaction (Minor)", requiresNote: false },
+  { code: "regular_sidework", tier: "regular", label: "Failure to Complete Assigned Sidework / Checklist", requiresNote: false },
+  { code: "regular_cleanliness", tier: "regular", label: "Workspace / Station Cleanliness Violation", requiresNote: false },
+  { code: "regular_break_punch", tier: "regular", label: "Unauthorized Extended Break", requiresNote: false },
   { code: "regular_cash", tier: "regular", label: "Minor Cash Handling / Register Variance", requiresNote: false },
-  { code: "regular_policy", tier: "regular", label: "Minor Policy or Procedure Violation", requiresNote: false },
-  { code: "regular_absence", tier: "regular", label: "Unexcused Absence (With Prior Notice)", requiresNote: false },
   { code: "regular_other", tier: "regular", label: "Other Regular Offense", requiresNote: true },
+
+  // Moderate (Starts at Level 2 minimum — Formal Written Warning; escalates Level 2 -> Level 3 -> Termination)
   { code: "moderate_temp_logs", tier: "moderate", label: "Failure to Complete Temperature / Food Safety Logs", requiresNote: false },
-  { code: "moderate_safety", tier: "moderate", label: "Safety or Sanitation Procedure Violation", requiresNote: false },
-  { code: "moderate_attendance_pattern", tier: "moderate", label: "Pattern of Tardiness or Unexcused Absences", requiresNote: false },
+  { code: "moderate_attendance_pattern", tier: "moderate", label: "Repeated Attendance or Tardiness Pattern", requiresNote: false },
+  { code: "moderate_cash", tier: "moderate", label: "Failure to Follow Cash Handling / Register Procedures", requiresNote: false },
+  { code: "moderate_leave_area", tier: "moderate", label: "Leaving Shift / Post Without Manager Relief", requiresNote: false },
+  { code: "moderate_property", tier: "moderate", label: "Negligent Damage to Company Equipment or Property", requiresNote: false },
+  { code: "moderate_safety", tier: "moderate", label: "Failure to Follow Safety / PPE / Sanitation Protocol", requiresNote: false },
+  { code: "moderate_insubordination", tier: "moderate", label: "Insubordination / Refusal to Follow Reasonable Directive (Non-Abusive)", requiresNote: false },
+  { code: "moderate_unauthorized_comp", tier: "moderate", label: "Unauthorized Discount / Comp / Void", requiresNote: false },
+  { code: "moderate_smoking_vaping", tier: "moderate", label: "Smoking or Vaping in Prohibited Area", requiresNote: false },
+  { code: "moderate_confidentiality_minor", tier: "moderate", label: "Confidentiality / Minor Policy Breach", requiresNote: false },
+  { code: "moderate_unreported_incident", tier: "moderate", label: "Failure to Report Workplace Incident or Injury Promptly", requiresNote: false },
   { code: "moderate_guest", tier: "moderate", label: "Moderate Guest / Customer Service Incident", requiresNote: false },
-  { code: "moderate_leave_area", tier: "moderate", label: "Leaving Work Area Without Authorization", requiresNote: false },
-  { code: "moderate_cash", tier: "moderate", label: "Moderate Cash Handling / Drawer Policy Violation", requiresNote: false },
   { code: "moderate_training", tier: "moderate", label: "Failure to Complete Mandatory Compliance / Training", requiresNote: false },
-  { code: "moderate_property", tier: "moderate", label: "Careless Damage to Company Property or Equipment", requiresNote: false },
   { code: "moderate_timekeeping", tier: "moderate", label: "Improper Timekeeping / Repeated Missed Punches", requiresNote: false },
   { code: "moderate_other", tier: "moderate", label: "Other Moderate Offense", requiresNote: true },
+
+  // Serious / Severe (Starts at Level 3 — Final Written Warning; next offense = Termination in system)
   { code: "serious_no_call", tier: "serious", label: "No-Call / No-Show", requiresNote: false },
+  { code: "serious_threats", tier: "serious", label: "Severe Behavioral Misconduct / Verbal Abuse / Threats", requiresNote: false },
+  { code: "serious_harassment", tier: "serious", label: "Harassment, Discrimination, or Retaliation", requiresNote: false },
+  { code: "serious_theft", tier: "serious", label: "Theft, Cash Shortage Misappropriation, or Inventory Pilferage", requiresNote: false },
+  { code: "serious_timecard", tier: "serious", label: "Timecard Fraud / Buddy Punching / Falsifying Records", requiresNote: false },
   { code: "serious_insubordination", tier: "serious", label: "Behavioral / Insubordination or Disrespectful Conduct", requiresNote: false },
-  { code: "serious_harassment", tier: "serious", label: "Harassment, Discrimination, or Hostile Work Environment", requiresNote: false },
+  { code: "serious_gross_insubordination", tier: "serious", label: "Gross Insubordination / Walkout", requiresNote: false },
+  { code: "serious_safety", tier: "serious", label: "Major Food Safety or OSHA Safety Violation Endangering Others", requiresNote: false },
+  { code: "serious_substance", tier: "serious", label: "Working Under the Influence of Alcohol or Controlled Substances", requiresNote: false },
+  { code: "serious_violence_weapons", tier: "serious", label: "Workplace Violence / Physical Altercation / Weapons Violation", requiresNote: false },
+  { code: "serious_confidentiality", tier: "serious", label: "Severe Data Privacy / Payroll / Customer Data Breach", requiresNote: false },
+  { code: "serious_property_destruction", tier: "serious", label: "Intentional Destruction of Company Property", requiresNote: false },
   { code: "serious_abandonment", tier: "serious", label: "Job Abandonment / Walking Out Mid-Shift", requiresNote: false },
-  { code: "serious_safety", tier: "serious", label: "Severe Food Safety or Workplace Safety Violation", requiresNote: false },
-  { code: "serious_timecard", tier: "serious", label: "Timecard Fraud / Buddy Punching", requiresNote: false },
-  { code: "serious_theft", tier: "serious", label: "Theft, Dishonesty, or Major Cash Discrepancy", requiresNote: false },
-  { code: "serious_substance", tier: "serious", label: "Substance / Alcohol Policy Violation on Duty", requiresNote: false },
-  { code: "serious_threats", tier: "serious", label: "Threats, Verbal Abuse, or Workplace Violence", requiresNote: false },
-  { code: "serious_confidentiality", tier: "serious", label: "Breach of Confidentiality or Unauthorized Access", requiresNote: false },
   { code: "serious_other", tier: "serious", label: "Other Serious Offense", requiresNote: true },
 ];
 

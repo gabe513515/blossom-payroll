@@ -22,10 +22,16 @@ export type NachaOrigin = {
   ein: string;
 };
 
+export type NachaSecCode = "PPD" | "CCD";
+
 export type NachaResult = {
   content: string;
   entryCount: number;
   totalCents: number;
+  debitCents: number;
+  creditCents: number;
+  balanced: boolean;
+  secCode: NachaSecCode;
   skipped: { employeeId: number; name: string; reason: string }[];
 };
 
@@ -95,6 +101,10 @@ export function buildNachaFile(options: {
   effectiveDate: string;
   createdAt?: Date;
   fileIdModifier?: string;
+  secCode?: NachaSecCode;
+  balancedOffset?: boolean;
+  companyAccount?: string;
+  companyAccountType?: "checking" | "savings";
 }): NachaResult {
   const createdAt = options.createdAt ?? new Date();
   const routing = options.origin.bankRouting.trim();
@@ -159,15 +169,19 @@ export function buildNachaFile(options: {
   );
 
   const effective = isoToUtc(options.effectiveDate);
-  // Batch Header Record (5), PPD credits only
+  const secCode: NachaSecCode = options.secCode === "CCD" ? "CCD" : "PPD";
+  const balancedOffset = Boolean(options.balancedOffset);
+  const serviceClassCode = balancedOffset ? "200" : "220";
+
+  // Batch Header Record (5): 200 = mixed debits & credits (balanced), 220 = credits only
   lines.push(
     assertRecord(
       "5" +
-        "220" +
+        serviceClassCode +
         alpha(companyName, 16) +
         alpha("", 20) +
         companyId +
-        "PPD" +
+        secCode +
         alpha("PAYROLL", 10) +
         yymmdd(effective) +
         yymmdd(effective) +
@@ -180,10 +194,14 @@ export function buildNachaFile(options: {
 
   let hashSum = 0;
   let creditCents = 0;
+  let debitCents = 0;
+  let totalEntries = 0;
+
   included.forEach((item, index) => {
     const savings = item.entry.accountType.trim().toLowerCase() === "savings";
     hashSum += Number(item.routing.slice(0, 8));
     creditCents += item.cents;
+    totalEntries += 1;
     // Entry Detail Record (6): 22 = checking credit, 32 = savings credit
     lines.push(
       assertRecord(
@@ -203,16 +221,40 @@ export function buildNachaFile(options: {
     );
   });
 
+  if (balancedOffset) {
+    const offsetAccount = (options.companyAccount ?? "000000000").replace(/[^A-Za-z0-9]/g, "").slice(0, 17) || "000000000";
+    const offsetTxCode = options.companyAccountType === "savings" ? "37" : "27";
+    hashSum += Number(routing.slice(0, 8));
+    debitCents = creditCents;
+    totalEntries += 1;
+    lines.push(
+      assertRecord(
+        "6" +
+          offsetTxCode +
+          routing.slice(0, 8) +
+          routing.slice(8, 9) +
+          offsetAccount.padEnd(17, " ") +
+          num(debitCents, 10) +
+          alpha("OFFSET", 15) +
+          alpha(companyName, 22) +
+          "  " +
+          "0" +
+          odfi8 +
+          num(totalEntries, 7),
+      ),
+    );
+  }
+
   const entryHash = String(hashSum).slice(-10).padStart(10, "0");
 
   // Batch Control Record (8)
   lines.push(
     assertRecord(
       "8" +
-        "220" +
-        num(included.length, 6) +
+        serviceClassCode +
+        num(totalEntries, 6) +
         entryHash +
-        num(0, 12) +
+        num(debitCents, 12) +
         num(creditCents, 12) +
         companyId +
         alpha("", 19) +
@@ -230,9 +272,9 @@ export function buildNachaFile(options: {
       "9" +
         num(1, 6) +
         num(blockCount, 6) +
-        num(included.length, 8) +
+        num(totalEntries, 8) +
         entryHash +
-        num(0, 12) +
+        num(debitCents, 12) +
         num(creditCents, 12) +
         alpha("", 39),
     ),
@@ -246,6 +288,10 @@ export function buildNachaFile(options: {
     content: lines.join("\r\n") + "\r\n",
     entryCount: included.length,
     totalCents: creditCents,
+    debitCents,
+    creditCents,
+    balanced: balancedOffset ? debitCents === creditCents : true,
+    secCode,
     skipped,
   };
 }

@@ -6,6 +6,9 @@ import { isPosHostname, posSubdomainRewritePath } from "@/lib/pos-host";
 import { isKnownAppPath } from "@/lib/public-paths";
 import { publicRedirectFor } from "@/lib/public-redirects";
 import { NOINDEX_ROBOTS_TAG, shouldNoIndexPath } from "@/lib/noindex-paths";
+import { evaluateWafRequest } from "@/lib/waf";
+
+const STRICT_HSTS = "max-age=63072000; includeSubDomains; preload";
 
 const PUBLIC_EXACT = new Set([
   "/",
@@ -121,6 +124,7 @@ function posRewrite(request: NextRequest): NextResponse | null {
 
 function applySecurityHeaders(response: NextResponse, nonce: string): NextResponse {
   response.headers.set("Content-Security-Policy", contentSecurityPolicy(nonce));
+  response.headers.set("Strict-Transport-Security", STRICT_HSTS);
   response.headers.set("x-nonce", nonce);
   return response;
 }
@@ -137,6 +141,23 @@ export function middleware(request: NextRequest) {
 }
 
 function routeRequest(request: NextRequest, requestHeaders: Headers) {
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  const waf = evaluateWafRequest({
+    pathname: request.nextUrl.pathname,
+    search: request.nextUrl.search,
+    userAgent: request.headers.get("user-agent"),
+    host,
+  });
+  if (waf.action === "block") {
+    return NextResponse.json(
+      { error: "Forbidden", rule: waf.rule },
+      { status: 403, headers: { "cache-control": "private, no-store" } },
+    );
+  }
+  if (waf.action === "redirect") {
+    return NextResponse.redirect(waf.location, 301);
+  }
+
   if (!originAllowed(request)) {
     return NextResponse.json({ error: "This request origin is not allowed." }, { status: 403 });
   }
@@ -149,7 +170,6 @@ function routeRequest(request: NextRequest, requestHeaders: Headers) {
     return NextResponse.redirect(url, 308);
   }
 
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
   const incomingPath = request.nextUrl.pathname;
   const pathname =
     isPosHostname(host) && (incomingPath === "/" || incomingPath === "") ? "/pos" : incomingPath;
