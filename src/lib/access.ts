@@ -10,6 +10,16 @@ import { HttpError } from "./validate";
 export type AccessLevel = "manager" | "staff";
 export type AppRole = "admin" | "specialist" | "manager" | "employee";
 
+export type ProxySession = {
+  grantId: number;
+  actorEmployeeId: number | null;
+  actorName: string;
+  targetEmployeeId: number;
+  targetName: string;
+  targetRole: string;
+  scopeNote: string;
+};
+
 export type Viewer = {
   sub: string;
   role: AppRole;
@@ -22,6 +32,7 @@ export type Viewer = {
   email: string;
   linked: boolean;
   emailVerified: boolean;
+  proxy?: ProxySession | null;
 };
 
 type SignedIn = {
@@ -279,6 +290,13 @@ async function signedInPerson(request: Request): Promise<SignedIn | Response> {
 }
 
 export async function requireViewer(request: Request): Promise<Viewer | Response> {
+  const viewer = await resolveSignedInViewer(request);
+  if (viewer instanceof Response) return viewer;
+  const { applyProxySession } = await import("./proxy-session");
+  return applyProxySession(request, viewer);
+}
+
+async function resolveSignedInViewer(request: Request): Promise<Viewer | Response> {
   const identity = await signedInPerson(request);
   if (identity instanceof Response) return identity;
 
@@ -443,6 +461,7 @@ export function publicViewer(viewer: Viewer): Omit<Viewer, "sub"> {
     email: viewer.email,
     linked: viewer.linked,
     emailVerified: viewer.emailVerified,
+    proxy: viewer.proxy ?? null,
   };
 }
 

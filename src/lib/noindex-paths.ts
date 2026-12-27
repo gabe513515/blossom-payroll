@@ -14,6 +14,7 @@ const PRIVATE_APP_PREFIXES = [
   "/timesheet-analytics",
   "/timesheets",
   "/clock",
+  "/maintenance",
   "/my-hr",
   "/my-pay",
   "/pto",

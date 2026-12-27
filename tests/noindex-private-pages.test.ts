@@ -12,6 +12,8 @@ describe("noindex for private signed-in pages", () => {
     "/directory",
     "/directory/12",
     "/corrective-actions",
+    "/maintenance",
+    "/maintenance/proxy",
     "/payroll",
     "/billing",
     "/schedule",

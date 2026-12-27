@@ -31,6 +31,7 @@ import {
   ShoppingBag,
   UserPlus,
   Users,
+  Wrench,
 } from "lucide-react";
 
 type NavItem = { href: string; label: string; icon: typeof Home };
@@ -70,6 +71,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         { href: "/hiring", label: "Hiring", icon: UserPlus },
         { href: "/directory", label: "People", icon: Users },
         { href: "/corrective-actions", label: "Write-ups", icon: ShieldAlert },
+        { href: "/maintenance", label: "Maintenance", icon: Wrench },
         { href: "/company", label: "Company", icon: Briefcase },
         { href: "/invites", label: "Invites", icon: Mail },
         ...(access.firm ? [{ href: "/clients", label: "Clients", icon: Building2 }] : []),
@@ -89,6 +91,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           { href: "/hiring", label: "Hiring", icon: UserPlus },
           { href: "/directory", label: "People", icon: Users },
           { href: "/corrective-actions", label: "Write-ups", icon: ShieldAlert },
+          { href: "/maintenance", label: "Maintenance", icon: Wrench },
           { href: "/pos", label: "POS & Inventory", icon: ShoppingBag },
           { href: "/templates", label: "Templates", icon: ClipboardList },
           { href: payHref, label: "Pay", icon: Banknote },
@@ -102,6 +105,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           { href: "/", label: "Home", icon: Home },
           { href: "/clock", label: "Clock", icon: Clock },
           { href: "/my-hr", label: "My HR", icon: Briefcase },
+          { href: "/maintenance", label: "Maintenance", icon: Wrench },
           { href: "/schedule", label: "My Schedule", icon: CalendarDays },
           { href: "/timesheets", label: "Timesheets", icon: ClipboardCheck },
           { href: "/pto", label: "PTO", icon: CalendarOff },
@@ -189,6 +193,30 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
     <>
       {access.superAdmin && (adminViewMode === "manager" || adminViewMode === "employee") ? (
         <SuperAdminViewBar />
+      ) : null}
+      {access.proxy ? (
+        <div className="border-b border-[#f0d7a2] bg-[#fff6e4] px-4 py-3 text-sm text-ink">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+            <p>
+              Acting as <span className="font-semibold">{access.proxy.targetName}</span>
+              {" · "}
+              employee ID {access.proxy.targetEmployeeId}
+              {" · "}
+              {access.proxy.targetRole}
+            </p>
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center rounded-full bg-pine px-4 text-sm font-medium text-white"
+              onClick={() => {
+                void fetch("/api/proxy/stop", { method: "POST" }).then(() => {
+                  window.location.href = "/maintenance/proxy";
+                });
+              }}
+            >
+              Stop proxying / Return to my account
+            </button>
+          </div>
+        </div>
       ) : null}
       <div className="app-shell min-h-screen lg:grid lg:grid-cols-[260px_1fr]">
       <aside className="hidden border-r border-line bg-pine-deep text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-hidden">

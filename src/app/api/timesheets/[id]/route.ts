@@ -33,7 +33,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     }
     const payroll = manager.role === "admin" || manager.role === "specialist";
     const missedFix = Boolean(existing.missedPunch) || !existing.clockOut;
-    const canEditPunches = payroll || missedFix;
+    const canEditPunches = payroll || missedFix || manager.role === "manager";
     const clockIn = !canEditPunches || body.clockIn == null ? existing.clockIn : requiredTime(body.clockIn, "Clock in");
     const clockOut = !canEditPunches || body.clockOut == null ? existing.clockOut : requiredTime(body.clockOut, "Clock out");
     assertTimeOrder(clockIn, clockOut);
@@ -83,7 +83,15 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       entityType: "timesheet",
       entityId: id,
       oldValues: existing,
-      newValues: { clockIn, clockOut, breakMinutes, status },
+      newValues: {
+        clockIn,
+        clockOut,
+        breakMinutes,
+        status,
+        ...(manager.proxy
+          ? { viaProxy: true, actingAs: manager.proxy.targetName, actingAsEmployeeId: manager.proxy.targetEmployeeId }
+          : {}),
+      },
     });
     const timesheet = await getTimesheet(manager.companyId, id);
     const visible =
