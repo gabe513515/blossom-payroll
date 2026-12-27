@@ -9,7 +9,10 @@ type Slice = {
   color: string;
 };
 
-export function paySplit(input: { grossPay: number; netPay: number; withholding: number; deductions: number }) {
+export function paySplit(
+  input: { grossPay: number; netPay: number; withholding: number; deductions: number },
+  labels: { wages?: string; taxes?: string; deductions?: string; taxColor?: string } = {},
+) {
   const gross = Math.max(0, input.grossPay);
   const taxes = Math.max(0, input.withholding);
   const deductions = Math.max(0, input.deductions);
@@ -18,9 +21,9 @@ export function paySplit(input: { grossPay: number; netPay: number; withholding:
   return {
     total,
     slices: [
-      { key: "take-home", label: "Take-home", value: takeHome, color: "#1f8a5b" },
-      { key: "taxes", label: "Taxes", value: taxes, color: "#e2558a" },
-      { key: "deductions", label: "Deductions", value: deductions, color: "#c48a1a" },
+      { key: "take-home", label: labels.wages ?? "Take-home", value: takeHome, color: "#1f8a5b" },
+      { key: "taxes", label: labels.taxes ?? "Taxes", value: taxes, color: labels.taxColor ?? "#e2558a" },
+      { key: "deductions", label: labels.deductions ?? "Deductions", value: deductions, color: "#c48a1a" },
     ] satisfies Slice[],
   };
 }
@@ -32,6 +35,9 @@ export function PayRingChart({
   withholding,
   deductions,
   visible,
+  centerCaption = "Pay date",
+  wagesLabel,
+  taxColor,
 }: {
   payDateLabel: string;
   grossPay: number;
@@ -39,8 +45,14 @@ export function PayRingChart({
   withholding: number;
   deductions: number;
   visible: boolean;
+  centerCaption?: string;
+  wagesLabel?: string;
+  taxColor?: string;
 }) {
-  const { total, slices } = paySplit({ grossPay, netPay, withholding, deductions });
+  const { total, slices } = paySplit(
+    { grossPay, netPay, withholding, deductions },
+    { wages: wagesLabel, taxColor },
+  );
   const radius = 54;
   const circumference = 2 * Math.PI * radius;
   let offset = 0;
@@ -73,7 +85,7 @@ export function PayRingChart({
         <div className="absolute inset-0 grid place-items-center text-center">
           <div>
             <p className="font-display text-lg leading-tight text-pine-deep">{payDateLabel}</p>
-            <p className="text-[11px] uppercase tracking-[0.14em] text-muted">Pay date</p>
+            <p className="text-[11px] uppercase tracking-[0.14em] text-muted">{centerCaption}</p>
           </div>
         </div>
       </div>

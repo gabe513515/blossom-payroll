@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Eye, EyeOff } from "lucide-react";
+import { ChevronRight, CreditCard, Eye, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAccess } from "@/components/AccessProvider";
 import { CorrectiveActionList, type CorrectiveActionView } from "@/components/CorrectiveActionList";
 import { MaskedMoney } from "@/components/MaskedMoney";
 import { PayRingChart } from "@/components/PayRingChart";
-import { Badge, Button, ErrorBanner, PageHeader } from "@/components/ui";
+import { Badge, Button, ErrorBanner } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { DisciplinaryLevel } from "@/lib/corrective-discipline";
 import { formatDayLabel, formatTime } from "@/lib/dates";
@@ -85,7 +85,8 @@ export default function MyHrPage() {
   const [data, setData] = useState<MyHr | null>(null);
   const [error, setError] = useState("");
   const [payVisible, setPayVisible] = useState(false);
-  const [section, setSection] = useState<"personal" | "pay" | "schedule" | "standing" | "benefits" | "documents">("personal");
+  const [section, setSection] = useState<"pay" | "personal" | "schedule" | "standing" | "benefits" | "documents" | "team">("pay");
+  const [team, setTeam] = useState<Array<{ id: number; firstName: string; lastName: string; role: string; departmentName: string }>>([]);
 
   async function reload() {
     const result = await api<MyHr>("/api/my-hr");
@@ -99,6 +100,9 @@ export default function MyHrPage() {
       return;
     }
     reload().catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load My HR."));
+    api<{ employees: Array<{ id: number; firstName: string; lastName: string; role: string; departmentName: string }> }>("/api/schedule?view=team")
+      .then((result) => setTeam(result.employees))
+      .catch(() => setTeam([]));
   }, [access.employeeId]);
 
   const clockLabel = data?.clock.status?.onMeal
@@ -111,22 +115,40 @@ export default function MyHrPage() {
 
   return (
     <div className="mx-auto grid max-w-3xl gap-5">
-      <PageHeader
-        eyebrow="Employee self-service"
-        title="My HR"
-        description="Your job, pay, benefits, schedule, and company documents in one place."
-      />
       <ErrorBanner message={error} />
 
       {data ? (
         <>
-          <nav aria-label="My HR sections" className="flex flex-wrap gap-2">
+          <section className="relative overflow-visible rounded-[2rem] bg-pine-deep px-5 pb-12 pt-6 text-white sm:px-7">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#ffd0e0]">Employee Space</p>
+            <h1 className="mt-2 max-w-xl font-display text-3xl leading-tight sm:text-4xl">
+              Welcome to My HR, {data.employee.firstName} {data.employee.lastName}!
+            </h1>
+            <p className="mt-2 text-sm text-white/75">
+              {data.employee.role} · {data.employee.departmentName}
+            </p>
+            <div className="absolute -bottom-7 left-5 flex items-center gap-3 sm:left-7">
+              <div className="grid h-16 w-16 place-items-center rounded-full border-4 border-paper bg-white font-display text-xl text-pine-deep shadow-sm">
+                {(data.employee.firstName[0] ?? "") + (data.employee.lastName[0] ?? "")}
+              </div>
+              <button
+                type="button"
+                onClick={() => setSection("team")}
+                className="inline-flex min-h-11 items-center gap-1 rounded-full bg-copper px-4 text-sm font-medium text-white"
+              >
+                Your Team
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          </section>
+
+          <nav aria-label="My HR sections" className="mt-6 flex flex-wrap gap-2">
             {(
               [
+                ["pay", "My Pay Checks"],
                 ["personal", "Personal"],
-                ["pay", "Pay"],
                 ["schedule", "Schedule"],
-                ["standing", "Standing"],
+                ["standing", "Corrective Actions"],
                 ["benefits", "Benefits"],
                 ["documents", "Documents"],
               ] as const
@@ -143,28 +165,6 @@ export default function MyHrPage() {
               </button>
             ))}
           </nav>
-          <section className={`overflow-hidden rounded-[2rem] border border-line bg-pine-deep text-white ${section === "personal" ? "" : "hidden"}`}>
-            <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
-              <div className="flex min-w-0 flex-1 items-center gap-4">
-                <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-white font-display text-2xl text-pine-deep">
-                  {(data.employee.firstName[0] ?? "") + (data.employee.lastName[0] ?? "")}
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#ffd0e0]">My HR</p>
-                  <h2 className="mt-1 font-display text-3xl leading-tight">
-                    {data.employee.firstName} {data.employee.lastName}
-                  </h2>
-                  <p className="mt-1 text-sm text-white/75">
-                    {data.employee.role} · {data.employee.departmentName}
-                  </p>
-                </div>
-              </div>
-              <Link href="/schedule" className="inline-flex min-h-11 items-center justify-center rounded-full bg-white px-4 text-sm font-medium text-pine-deep">
-                Your team
-              </Link>
-            </div>
-          </section>
-
           <section className={`rounded-3xl border border-line bg-card p-5 ${section === "personal" ? "" : "hidden"}`}>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Personal and job</p>
             <h2 className="mt-1 font-display text-3xl text-pine-deep">
@@ -183,15 +183,17 @@ export default function MyHrPage() {
             </dl>
           </section>
 
-          <section className={`rounded-3xl border border-line bg-card p-5 ${section === "pay" ? "" : "hidden"}`}>
+          <section className={`rounded-3xl border border-line bg-white p-5 ${section === "pay" ? "" : "hidden"}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Pay and withholdings</p>
-                <h2 className="mt-1 font-display text-2xl text-pine-deep">Pay checks</h2>
+              <div className="flex items-center gap-3">
+                <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#e7f1ff] text-pine">
+                  <CreditCard size={20} />
+                </span>
+                <h2 className="font-display text-2xl text-pine-deep">My Pay Checks</h2>
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Link href="/my-pay" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium text-pine-deep">
-                  View more
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href="/my-pay" className="text-sm font-medium text-pine">
+                  View More
                 </Link>
                 <Button variant="secondary" className="shrink-0 whitespace-nowrap" onClick={() => setPayVisible((open) => !open)} aria-pressed={payVisible}>
                   {payVisible ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -204,6 +206,9 @@ export default function MyHrPage() {
               <div className="mt-4">
                 <PayRingChart
                   payDateLabel={formatDayLabel(data.payday)}
+                  centerCaption="Current Pay Date"
+                  wagesLabel="Wages"
+                  taxColor="#c23b45"
                   grossPay={data.pay.latest.grossPay}
                   netPay={data.pay.latest.netPay}
                   withholding={
@@ -352,6 +357,27 @@ export default function MyHrPage() {
                       <Badge tone={benefit.status === "enrolled" ? "good" : "neutral"}>{benefit.status}</Badge>
                     </div>
                     <p className="mt-1 text-sm text-muted">{benefit.summary}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className={`rounded-3xl border border-line bg-card p-5 ${section === "team" ? "" : "hidden"}`}>
+            <h2 className="font-display text-2xl text-pine-deep">Your Team</h2>
+            <p className="mt-1 text-sm text-muted">People on your team this week.</p>
+            {team.length === 0 ? (
+              <p className="mt-3 text-sm text-muted">No teammates are listed yet.</p>
+            ) : (
+              <ul className="mt-3 grid gap-2">
+                {team.map((person) => (
+                  <li key={person.id} className="rounded-2xl bg-paper px-3 py-3 text-sm">
+                    <p className="font-medium text-pine-deep">
+                      {person.firstName} {person.lastName}
+                    </p>
+                    <p className="text-muted">
+                      {person.role} · {person.departmentName}
+                    </p>
                   </li>
                 ))}
               </ul>

@@ -57,7 +57,12 @@ describe("My HR self-service hub", () => {
     assert.match(shell, /href: "\/my-hr"/);
     assert.match(shell, /My HR/);
     assert.match(page, /Show pay/);
-    assert.match(page, /Your team/);
+    assert.match(page, /Your Team/);
+    assert.match(page, /Welcome to My HR/);
+    assert.match(page, /Employee Space/);
+    assert.match(page, /My Pay Checks/);
+    assert.match(page, /View More/);
+    assert.match(page, /Current Pay Date/);
     assert.match(page, /PayRingChart/);
     assert.match(page, /Corrective actions/);
     assert.match(page, /No active corrective actions/);
