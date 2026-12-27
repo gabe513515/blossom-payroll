@@ -61,5 +61,25 @@ describe("timesheet analytics", () => {
     assert.match(page, /Download CSV/);
     assert.match(page, /EmployeeNameButton/);
     assert.match(page, /Payroll-ready hours/);
+    assert.match(page, /router.replace\("\/clock"\)/);
+  });
+
+  it("keeps employee navigation to self-service essentials and hides analytics", async () => {
+    const shell = await read("src/components/AppShell.tsx");
+    const securityIndex = shell.indexOf('label: "My Security"');
+    const employeeNav = shell.slice(Math.max(0, securityIndex - 420), securityIndex + 40);
+    assert.match(employeeNav, /label: "Clock"/);
+    assert.match(employeeNav, /label: "My HR"/);
+    assert.match(employeeNav, /label: "My Pay"/);
+    assert.match(employeeNav, /label: "My Schedule"/);
+    assert.match(employeeNav, /label: "Benefits"/);
+    assert.match(employeeNav, /label: "My Security"/);
+    assert.doesNotMatch(employeeNav, /timesheet-analytics/);
+    assert.doesNotMatch(employeeNav, /Analytics/);
+    assert.doesNotMatch(employeeNav, /Write-ups/);
+    assert.doesNotMatch(employeeNav, /Maintenance/);
+    const security = await read("src/app/security/page.tsx");
+    assert.match(security, /My Security/);
+    assert.match(security, /Delegate status/);
   });
 });

@@ -21,6 +21,7 @@ describe("noindex for private signed-in pages", () => {
     "/timesheets",
     "/clock",
     "/my-hr",
+    "/notifications",
     "/my-pay",
     "/pto",
     "/stats",

@@ -4,6 +4,7 @@ import { holidayLabel, segmentsForShift } from "./clock-format";
 import type { ClockHomePayload, ClockMessage } from "./clock-types";
 import { addDays, businessToday } from "./dates";
 import { sql } from "./db";
+import { listEmployeeAlerts } from "./employee-alerts";
 import { currentPunchState } from "./punches";
 import { getEmployee, listShifts } from "./queries";
 import { listShiftBoard } from "./shift-board";
@@ -44,7 +45,7 @@ export async function loadClockHome(viewer: CompanyViewer): Promise<ClockHomePay
 
   const employeeId = viewer.employeeId;
   const yesterday = addDays(today, -1);
-  const [employee, state, punches, notice, shifts, ptoRows, documents, alerts, board] = await Promise.all([
+  const [employee, state, punches, notice, shifts, ptoRows, documents, alerts, board, inbox] = await Promise.all([
     getEmployee(viewer.companyId, employeeId),
     currentPunchState(viewer.companyId, employeeId),
     sql<{ punch_type: string; punched_at: string }>(
@@ -80,6 +81,7 @@ export async function loadClockHome(viewer: CompanyViewer): Promise<ClockHomePay
     ),
     listComplianceAlerts(viewer.companyId, employeeId),
     listShiftBoard(viewer.companyId).catch(() => null),
+    listEmployeeAlerts(viewer.companyId, employeeId),
   ]);
 
   const todayShifts = shifts
@@ -106,6 +108,14 @@ export async function loadClockHome(viewer: CompanyViewer): Promise<ClockHomePay
     : null;
 
   const messages: ClockMessage[] = [];
+  for (const alert of inbox.alerts.filter((item) => !item.read)) {
+    messages.push({
+      id: `schedule-${alert.id}`,
+      title: alert.subject,
+      detail: alert.detail,
+      href: "/notifications",
+    });
+  }
   for (const alert of alerts) {
     messages.push({ id: `alert-${alert.id}`, title: alert.title, detail: alert.detail, href: alert.href });
   }

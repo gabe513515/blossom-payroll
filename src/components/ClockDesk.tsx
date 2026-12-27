@@ -223,6 +223,9 @@ export function ClockDesk() {
             <span className="mt-0.5 block text-sm text-muted">
               {notices.length === 0 ? "You are caught up." : `${notices.length} item${notices.length === 1 ? "" : "s"} need a look`}
             </span>
+            <Link href="/notifications" className="mt-1 inline-flex text-sm font-medium text-pine" onClick={(event) => event.stopPropagation()}>
+              Open inbox
+            </Link>
           </span>
           <ChevronRight size={20} className={`shrink-0 text-muted transition ${noticesOpen ? "rotate-90" : ""}`} />
         </button>

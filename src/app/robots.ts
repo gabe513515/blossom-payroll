@@ -35,6 +35,7 @@ export default function robots(): MetadataRoute.Robots {
         "/dashboard",
         "/payroll",
         "/my-hr",
+        "/notifications",
         "/my-pay",
         "/schedule",
         "/clock",

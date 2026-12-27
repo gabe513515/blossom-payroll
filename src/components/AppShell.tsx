@@ -102,18 +102,12 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           { href: "/security", label: "Security", icon: Users },
         ]
       : [
-          { href: "/", label: "Home", icon: Home },
           { href: "/clock", label: "Clock", icon: Clock },
           { href: "/my-hr", label: "My HR", icon: Briefcase },
-          { href: "/maintenance", label: "Maintenance", icon: Wrench },
+          { href: payHref, label: "My Pay", icon: Banknote },
           { href: "/schedule", label: "My Schedule", icon: CalendarDays },
-          { href: "/timesheets", label: "Timesheets", icon: ClipboardCheck },
-          { href: "/pto", label: "PTO", icon: CalendarOff },
-          { href: payHref, label: "Pay & W-2", icon: Banknote },
-          { href: "/pos", label: "POS & Inventory", icon: ShoppingBag },
           { href: "/benefits", label: "Benefits", icon: HeartHandshake },
-          { href: "/policies", label: "HR", icon: BookOpen },
-          { href: "/security", label: "Security", icon: Users },
+          { href: "/security", label: "My Security", icon: Users },
         ];
   const mobileNav = payroll
     ? [
@@ -130,9 +124,9 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           { href: "/pto", label: "PTO", icon: CalendarOff },
         ]
       : [
-          { href: "/", label: "Home", icon: Home },
           { href: "/clock", label: "Clock", icon: Clock },
           { href: "/my-hr", label: "My HR", icon: Briefcase },
+          { href: payHref, label: "My Pay", icon: Banknote },
           { href: "/schedule", label: "Schedule", icon: CalendarDays },
         ];
   const moreNav = nav.filter((item) => !mobileNav.some((mobile) => mobile.href === item.href && mobile.label === item.label));

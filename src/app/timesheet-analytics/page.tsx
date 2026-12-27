@@ -1,6 +1,7 @@
 "use client";
 
 import { Download } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   Bar,
@@ -73,6 +74,7 @@ type Analytics = {
 
 export default function TimesheetAnalyticsPage() {
   const access = useAccess();
+  const router = useRouter();
   const allowed = canManageHiring(access);
   const [data, setData] = useState<Analytics | null>(null);
   const [error, setError] = useState("");
@@ -108,7 +110,10 @@ export default function TimesheetAnalyticsPage() {
   }
 
   useEffect(() => {
-    if (!allowed) return;
+    if (!allowed) {
+      router.replace("/clock");
+      return;
+    }
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowed]);
@@ -122,7 +127,7 @@ export default function TimesheetAnalyticsPage() {
     return (
       <section className="rounded-3xl border border-line bg-card p-5">
         <h1 className="font-display text-3xl text-pine-deep">Managers and company admins only</h1>
-        <p className="mt-2 text-sm leading-6 text-muted">Timesheet analytics stay with managers, company admins, and the payroll specialist.</p>
+        <p className="mt-2 text-sm leading-6 text-muted">Timesheet analytics stay with managers, company admins, and anyone acting as an authorized manager.</p>
       </section>
     );
   }

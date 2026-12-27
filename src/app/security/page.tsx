@@ -1,10 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useAccess } from "@/components/AccessProvider";
 import { api } from "@/lib/api";
-import { Button, ErrorBanner, Field, inputClass, PageHeader } from "@/components/ui";
+import { Badge, Button, ErrorBanner, Field, inputClass, PageHeader } from "@/components/ui";
+
+type ProxyDesk = {
+  actingAs: { name: string; employeeId: number; role: string; scopeNote: string } | null;
+  targets: Array<{ employeeId: number; name: string; role: string; scopeNote: string }>;
+};
 
 export default function SecurityPage() {
+  const access = useAccess();
+  const employeeView = access.role === "employee";
   const [totpEnabled, setTotpEnabled] = useState(false);
   const [emailEnabled, setEmailEnabled] = useState(false);
   const [secret, setSecret] = useState("");
@@ -13,6 +22,7 @@ export default function SecurityPage() {
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [proxy, setProxy] = useState<ProxyDesk | null>(null);
 
   async function load() {
     try {
@@ -26,18 +36,91 @@ export default function SecurityPage() {
 
   useEffect(() => {
     void load();
+    api<ProxyDesk>("/api/proxy")
+      .then(setProxy)
+      .catch(() => setProxy({ actingAs: null, targets: [] }));
   }, []);
 
   return (
-    <div>
+    <div className="grid gap-4">
       <PageHeader
-        eyebrow="Security"
-        title="Two-factor authentication"
-        description="Protect payroll and bank details with an authenticator app, email codes, and backup recovery codes."
+        eyebrow={employeeView ? "My Security" : "Security"}
+        title={employeeView ? "My Security" : "Two-factor authentication"}
+        description={
+          employeeView
+            ? "Your login, session, two-factor settings, and any proxy access a company admin granted you."
+            : "Protect payroll and bank details with an authenticator app, email codes, and backup recovery codes."
+        }
       />
       <ErrorBanner message={error} />
-      {notice ? <p className="mb-4 rounded-3xl border border-line bg-card p-4 text-sm">{notice}</p> : null}
+      {notice ? <p className="rounded-3xl border border-line bg-card p-4 text-sm">{notice}</p> : null}
+      {employeeView ? (
+        <section className="rounded-3xl border border-line bg-card p-5">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Account</p>
+          <h2 className="mt-1 font-display text-2xl text-pine-deep">{access.name}</h2>
+          <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl bg-paper px-3.5 py-3">
+              <dt className="text-xs uppercase tracking-wide text-muted">Login email</dt>
+              <dd className="mt-1 text-sm font-semibold text-pine-deep break-all">{access.email}</dd>
+            </div>
+            <div className="rounded-2xl bg-paper px-3.5 py-3">
+              <dt className="text-xs uppercase tracking-wide text-muted">Email status</dt>
+              <dd className="mt-1 text-sm font-semibold text-pine-deep">{access.emailVerified ? "Verified" : "Needs confirmation"}</dd>
+            </div>
+            <div className="rounded-2xl bg-paper px-3.5 py-3">
+              <dt className="text-xs uppercase tracking-wide text-muted">Session</dt>
+              <dd className="mt-1 text-sm font-semibold text-pine-deep">Signed in to {access.companyName || "this company"}</dd>
+            </div>
+            <div className="rounded-2xl bg-paper px-3.5 py-3">
+              <dt className="text-xs uppercase tracking-wide text-muted">Password</dt>
+              <dd className="mt-1 text-sm font-semibold text-pine-deep">
+                <Link href="/forgot-password" className="text-pine">
+                  Reset password
+                </Link>
+              </dd>
+            </div>
+          </dl>
+        </section>
+      ) : null}
+      {employeeView ? (
+        <section className="rounded-3xl border border-line bg-card p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Proxy and delegates</p>
+              <h2 className="mt-1 font-display text-2xl text-pine-deep">Delegate status</h2>
+            </div>
+            <Badge tone={access.proxy || (proxy?.targets.length ?? 0) > 0 ? "pine" : "neutral"}>
+              {access.proxy ? "Acting as another user" : (proxy?.targets.length ?? 0) > 0 ? "Proxy grant active" : "No proxy grant"}
+            </Badge>
+          </div>
+          {access.proxy ? (
+            <p className="mt-3 text-sm leading-6 text-muted">
+              You are acting as {access.proxy.targetName} ({access.proxy.targetRole}). Use Stop proxying to return to your account.
+            </p>
+          ) : (proxy?.targets.length ?? 0) > 0 ? (
+            <div className="mt-3 grid gap-2">
+              <p className="text-sm leading-6 text-muted">A company admin authorized you to become:</p>
+              <ul className="grid gap-1 text-sm">
+                {proxy?.targets.map((target) => (
+                  <li key={target.employeeId}>
+                    {target.name} · {target.role}
+                    {target.scopeNote ? ` · ${target.scopeNote}` : ""}
+                  </li>
+                ))}
+              </ul>
+              <Link href="/maintenance/proxy" className="inline-flex min-h-11 items-center text-sm font-medium text-pine">
+                Open Become another user
+              </Link>
+            </div>
+          ) : (
+            <p className="mt-3 text-sm leading-6 text-muted">
+              No proxy grant is on your account. A company admin must authorize proxy access before you can become another user.
+            </p>
+          )}
+        </section>
+      ) : null}
       <section className="grid gap-4 rounded-3xl border border-line bg-card p-4">
+        {employeeView ? <h2 className="font-display text-2xl text-pine-deep">Two-factor authentication</h2> : null}
         <p className="text-sm">Authenticator app: {totpEnabled ? "On" : "Off"}</p>
         <p className="text-sm">Email codes: {emailEnabled ? "On" : "Off"}</p>
         <Button

@@ -1,6 +1,7 @@
 import { requireManager } from "@/lib/access";
 import { sql } from "@/lib/db";
 import { getCompanyProfile, getEmployee, getShift } from "@/lib/queries";
+import { createScheduleChangeAlert, scheduleChangeDetail } from "@/lib/employee-alerts";
 import { notifyEmployeeShiftPublished } from "@/lib/staff-notifications";
 import {
   asRecord,
@@ -38,6 +39,12 @@ export async function POST(request: Request) {
        returning id`,
       [employeeId, employee.departmentId, date, startTime, endTime, notes, overnight, worksiteId],
     );
+    await createScheduleChangeAlert({
+      companyId: manager.companyId,
+      employeeId,
+      fromName: manager.name || "System",
+      detail: scheduleChangeDetail({ action: "added", date, startTime, endTime }),
+    });
     if (employee.email) {
       const company = await getCompanyProfile(manager.companyId).catch(() => null);
       void notifyEmployeeShiftPublished({
