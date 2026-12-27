@@ -291,3 +291,89 @@ export const DEFAULT_ACCOUNT_MAP = {
   federalPayable: "2100",
   statePayable: "2110",
 };
+
+export function buildQuickBooksCsv(result: AccountingJournalResult): string {
+  const header = ["JournalNo", "JournalDate", "AccountName", "Debits", "Credits", "Description", "Department"];
+  const rows = [
+    header.map((h) => csvCell(h)).join(","),
+    ...result.lines.map((line) =>
+      [
+        line.reference,
+        line.date,
+        line.accountName,
+        line.debit > 0 ? line.debit.toFixed(2) : "",
+        line.credit > 0 ? line.credit.toFixed(2) : "",
+        line.memo,
+        line.department,
+      ]
+        .map((c) => csvCell(c))
+        .join(","),
+    ),
+  ];
+  return rows.join("\n") + "\n";
+}
+
+export function buildXeroJournalCsv(result: AccountingJournalResult): string {
+  const header = [
+    "*Narration",
+    "*Date",
+    "Description",
+    "*AccountCode",
+    "*TaxRate",
+    "*Amount",
+    "TrackingName1",
+    "TrackingOption1",
+  ];
+  const rows = [
+    header.map((h) => csvCell(h)).join(","),
+    ...result.lines.map((line) => {
+      const signed = line.debit > 0 ? line.debit : -line.credit;
+      return [
+        line.reference,
+        line.date,
+        line.memo,
+        line.accountCode,
+        "Tax Exempt",
+        signed.toFixed(2),
+        "Department",
+        line.department,
+      ]
+        .map((c) => csvCell(c))
+        .join(",");
+    }),
+  ];
+  return rows.join("\n") + "\n";
+}
+
+export function buildNetSuiteJournalCsv(result: AccountingJournalResult, subsidiary = "Parent Company"): string {
+  const header = [
+    "External ID",
+    "Date",
+    "Memo",
+    "Subsidiary",
+    "Account",
+    "Debit",
+    "Credit",
+    "Department",
+    "Location",
+  ];
+  const rows = [
+    header.map((h) => csvCell(h)).join(","),
+    ...result.lines.map((line) =>
+      [
+        line.reference,
+        line.date,
+        line.memo,
+        subsidiary,
+        `${line.accountCode} ${line.accountName}`,
+        line.debit > 0 ? line.debit.toFixed(2) : "",
+        line.credit > 0 ? line.credit.toFixed(2) : "",
+        line.department,
+        line.department,
+      ]
+        .map((c) => csvCell(c))
+        .join(","),
+    ),
+  ];
+  return rows.join("\n") + "\n";
+}

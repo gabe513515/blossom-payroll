@@ -129,6 +129,177 @@ export default function CompliancePage() {
           ))}
         </div>
       </section>
+      <ComplianceLegalPackPanel />
     </div>
   );
 }
+
+type PackDoc = { key: string; title: string; summary: string; plainText?: string; printableHtml?: string };
+type ExternalItem = { key: string; title: string; category: string; ready: boolean; detail: string };
+
+function ComplianceLegalPackPanel() {
+  const [legalName, setLegalName] = useState("");
+  const [ein, setEin] = useState("");
+  const [registeredAddress, setRegisteredAddress] = useState("");
+  const [stateOfFormation, setStateOfFormation] = useState("TX");
+  const [supportEmail, setSupportEmail] = useState("support@blossompayroll.com");
+  const [docs, setDocs] = useState<PackDoc[]>([]);
+  const [checklist, setChecklist] = useState<ExternalItem[]>([]);
+  const [previewDoc, setPreviewDoc] = useState<PackDoc | null>(null);
+  const [packError, setPackError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void api<{
+      defaults: {
+        legalName: string;
+        ein: string;
+        registeredAddress: string;
+        stateOfFormation: string;
+        supportEmail: string;
+      };
+      documents: PackDoc[];
+      externalChecklist: ExternalItem[];
+    }>("/api/compliance/pack")
+      .then((res) => {
+        setLegalName(res.defaults.legalName);
+        setEin(res.defaults.ein);
+        setRegisteredAddress(res.defaults.registeredAddress);
+        setStateOfFormation(res.defaults.stateOfFormation);
+        setSupportEmail(res.defaults.supportEmail);
+        setDocs(res.documents);
+        setChecklist(res.externalChecklist);
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const payload = { legalName, ein, registeredAddress, stateOfFormation, supportEmail };
+
+  const generateAll = async () => {
+    setBusy(true);
+    setPackError("");
+    try {
+      const res = await api<{ documents: PackDoc[]; externalChecklist: ExternalItem[] }>("/api/compliance/pack", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      setDocs(res.documents);
+      setChecklist(res.externalChecklist);
+      setPreviewDoc(res.documents[0] ?? null);
+    } catch (err: unknown) {
+      setPackError(err instanceof Error ? err.message : "Could not generate compliance pack.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const downloadDoc = async (docKey: string, format: "pdf" | "html") => {
+    setBusy(true);
+    setPackError("");
+    try {
+      const response = await fetch("/api/compliance/pack", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...payload, docKey, format }),
+      });
+      if (!response.ok) throw new Error("Could not download compliance document.");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `blossom-${docKey}.${format}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      setPackError(err instanceof Error ? err.message : "Download failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="grid gap-5">
+      <section className="grid gap-4 rounded-3xl border border-line bg-white p-5">
+        <div>
+          <h2 className="font-display text-2xl text-pine-deep">Compliance &amp; Legal Pack Generator</h2>
+          <p className="mt-1 text-sm text-muted">
+            Enter your LLC legal details once to populate, preview, and download printable HTML or PDF copies of all 6 launch legal documents.
+          </p>
+        </div>
+        {packError ? <ErrorBanner message={packError} /> : null}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="grid gap-1 text-xs font-medium text-ink">
+            LLC Legal Name
+            <input className="min-h-10 rounded-xl border border-line bg-paper px-3 text-sm" value={legalName} onChange={(e) => setLegalName(e.target.value)} placeholder="Blossom Payroll LLC" />
+          </label>
+          <label className="grid gap-1 text-xs font-medium text-ink">
+            Federal EIN
+            <input className="min-h-10 rounded-xl border border-line bg-paper px-3 text-sm" value={ein} onChange={(e) => setEin(e.target.value)} placeholder="12-3456789" />
+          </label>
+          <label className="grid gap-1 text-xs font-medium text-ink sm:col-span-2">
+            Registered Business Address
+            <input className="min-h-10 rounded-xl border border-line bg-paper px-3 text-sm" value={registeredAddress} onChange={(e) => setRegisteredAddress(e.target.value)} placeholder="100 Main St, Suite 200, Midland, TX 79701" />
+          </label>
+          <label className="grid gap-1 text-xs font-medium text-ink">
+            State of Formation
+            <input className="min-h-10 rounded-xl border border-line bg-paper px-3 text-sm" value={stateOfFormation} onChange={(e) => setStateOfFormation(e.target.value)} maxLength={2} />
+          </label>
+          <label className="grid gap-1 text-xs font-medium text-ink">
+            Support &amp; Compliance Email
+            <input className="min-h-10 rounded-xl border border-line bg-paper px-3 text-sm" value={supportEmail} onChange={(e) => setSupportEmail(e.target.value)} />
+          </label>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={busy} onClick={() => void generateAll()}>
+            Generate &amp; Preview All 6 Documents
+          </Button>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {docs.map((doc) => (
+            <div key={doc.key} className="flex flex-col justify-between gap-2 rounded-2xl border border-line bg-paper p-3">
+              <div>
+                <p className="font-medium text-pine-deep">{doc.title}</p>
+                <p className="text-xs text-muted">{doc.summary}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {doc.plainText ? (
+                  <Button variant="secondary" onClick={() => setPreviewDoc(doc)}>Preview</Button>
+                ) : null}
+                <Button variant="secondary" disabled={busy} onClick={() => void downloadDoc(doc.key, "pdf")}>PDF</Button>
+                <Button variant="secondary" disabled={busy} onClick={() => void downloadDoc(doc.key, "html")}>Printable HTML</Button>
+              </div>
+            </div>
+          ))}
+        </div>
+        {previewDoc?.plainText ? (
+          <div className="rounded-2xl border border-line bg-paper p-4">
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-pine-deep">Preview: {previewDoc.title}</h3>
+              <Button variant="secondary" onClick={() => setPreviewDoc(null)}>Close</Button>
+            </div>
+            <pre className="max-h-72 overflow-auto whitespace-pre-wrap text-xs text-ink">{previewDoc.plainText}</pre>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="grid gap-3 rounded-3xl border border-line bg-white p-5">
+        <h2 className="font-display text-2xl text-pine-deep">Go-Live External Readiness Checklist</h2>
+        <p className="text-sm text-muted">
+          Track the real-world business gates required alongside your 100% software stack before processing live paid ACH clients.
+        </p>
+        <div className="grid gap-2">
+          {checklist.map((item) => (
+            <div key={item.key} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-paper px-4 py-3 text-sm">
+              <div>
+                <p className="font-medium text-pine-deep">{item.title}</p>
+                <p className="text-xs text-muted">{item.detail}</p>
+              </div>
+              <Badge tone={item.ready ? "good" : "warn"}>{item.ready ? "Ready" : "Action Needed"}</Badge>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+

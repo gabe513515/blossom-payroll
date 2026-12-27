@@ -1,4 +1,5 @@
 import { hidePay, requireApprover, runsPayroll, viewerJson } from "@/lib/access";
+import { extractIdempotencyKey, fingerprintPayload, withIdempotency } from "@/lib/idempotency";
 import { writeAudit } from "@/lib/audit";
 import { appendPunchEditAudit, requireEditReason } from "@/lib/compliance";
 import { sql } from "@/lib/db";
@@ -63,14 +64,31 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const tips = !payroll || body.tips == null ? existing.tips : requiredNumber(body.tips, "Tips");
     if (tips < 0 || tips > 2000) throw new HttpError(400, "Tips must be between 0 and 2000.");
 
-    await sql(
-      `update timesheets
-       set clock_in = $1, clock_out = $2, break_minutes = $3, status = $4, manager_note = $5, tips = $6,
-           overnight = $7, correction_reason = $8, missed_punch = false, updated_at = now()
-       where id = $9
-         and employee_id in (select id from employees where company_id = $10)`,
-      [clockIn, clockOut, breakMinutes, status, managerNote, tips, overnight, correctionReason, id, manager.companyId],
-    );
+    const idemKey =
+      extractIdempotencyKey(request) ??
+      `ts:${manager.companyId}:${id}:${fingerprintPayload({ clockIn, clockOut, breakMinutes, status, managerNote, tips, correctionReason })}`;
+    const idemResult = await withIdempotency({
+      scope: "timesheet_patch",
+      key: idemKey,
+      ttlMs: 10_000,
+      run: async () => {
+        await sql(
+          `update timesheets
+           set clock_in = $1, clock_out = $2, break_minutes = $3, status = $4, manager_note = $5, tips = $6,
+               overnight = $7, correction_reason = $8, missed_punch = false, updated_at = now()
+           where id = $9
+             and employee_id in (select id from employees where company_id = $10)`,
+          [clockIn, clockOut, breakMinutes, status, managerNote, tips, overnight, correctionReason, id, manager.companyId],
+        );
+        return { status: 200, body: { updated: true } };
+      },
+    });
+    if (idemResult.replayed) {
+      const timesheet = await getTimesheet(manager.companyId, id);
+      const visible =
+        timesheet && manager.role === "manager" ? { ...hidePay(timesheet), tips: 0 } : timesheet && !runsPayroll(manager.role) ? hidePay(timesheet) : timesheet;
+      return viewerJson({ timesheet: visible, idempotentReplay: true });
+    }
     await sql(
       `insert into timesheet_corrections (company_id, timesheet_id, actor_sub, actor_email, reason, old_values, new_values)
        values ($1, $2, $3, $4, $5, $6, $7)`,

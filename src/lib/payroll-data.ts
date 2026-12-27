@@ -16,6 +16,7 @@ import { readAutoPayrollStatus } from "./auto-payroll";
 import { estimateSuta, normalizeSutaRate } from "./suta";
 import { listGarnishments } from "./garnishments";
 import { listSupplemental } from "./payroll-extras";
+import { approvedPtoHoursForPeriod } from "./pto";
 import { laborProfileFor } from "./state-labor";
 import { getCompanyProfile, listEmployees, listTimesheets } from "./queries";
 import { getTimekeepingConfig } from "./timekeeping";
@@ -236,6 +237,17 @@ export async function previewPayroll(companyId: number, start: string, end: stri
       if (row.kind === "reimbursement") current.reimbursement += amount;
       if (row.supplemental_flat_22 === true || row.supplemental_flat_22 === 1) current.flat22 = true;
       extras.set(row.employee_id, current);
+    }
+    // Approved PTO / sick leave hours in [start, end] flow into hourly payroll at straight time (FLSA 29 CFR 778.218).
+    const ptoByEmployee = await approvedPtoHoursForPeriod(companyId, start, end);
+    for (const employee of included) {
+      const ptoHours = ptoByEmployee.get(employee.id) ?? 0;
+      if (ptoHours > 0 && Number(employee.payRate) > 0) {
+        const ptoPay = roundMoney(ptoHours * Number(employee.payRate));
+        const current = extras.get(employee.id) ?? { bonus: 0, commission: 0, reimbursement: 0, flat22: false };
+        current.bonus = roundMoney(current.bonus + ptoPay);
+        extras.set(employee.id, current);
+      }
     }
   } catch {
     // New tables may be absent on older local databases until migrations run.

@@ -7,10 +7,19 @@ export type EmployerOnboardingState = {
   hasBankAch: boolean;
   payRunCount: number;
   hasPayoutExport: boolean;
+  hasLegalTaxIds?: boolean;
+  hasSecurityMfa?: boolean;
 };
 
 export type EmployerOnboardingStep = {
-  key: "add_employee" | "confirm_schedule" | "bank_ach" | "first_payroll" | "export_payout";
+  key:
+    | "add_employee"
+    | "confirm_schedule"
+    | "bank_ach"
+    | "first_payroll"
+    | "export_payout"
+    | "legal_tax_ids"
+    | "security_mfa";
   title: string;
   description: string;
   href: string;
@@ -22,6 +31,7 @@ export type EmployerOnboardingChecklist = {
   steps: EmployerOnboardingStep[];
   completed: number;
   total: number;
+  percent: number;
   allComplete: boolean;
 };
 
@@ -68,11 +78,33 @@ export function buildEmployerOnboardingChecklist(state: EmployerOnboardingState)
       done: state.hasPayoutExport,
     },
   ];
+  if (state.hasLegalTaxIds !== undefined) {
+    steps.push({
+      key: "legal_tax_ids",
+      title: "6. Legal entity & tax IDs",
+      description: "Verify your LLC legal name, EIN, registered address, and state withholding/SUTA accounts.",
+      href: "/compliance",
+      cta: "Complete legal pack",
+      done: state.hasLegalTaxIds,
+    });
+  }
+  if (state.hasSecurityMfa !== undefined) {
+    steps.push({
+      key: "security_mfa",
+      title: "7. Security & MFA enforcement",
+      description: "Enable two-factor authentication for payroll admins and verify active session controls.",
+      href: "/security",
+      cta: "Review security",
+      done: state.hasSecurityMfa,
+    });
+  }
   const completed = steps.filter((step) => step.done).length;
+  const percent = steps.length === 0 ? 100 : Math.round((completed / steps.length) * 100);
   return {
     steps,
     completed,
     total: steps.length,
+    percent,
     allComplete: completed === steps.length,
   };
 }

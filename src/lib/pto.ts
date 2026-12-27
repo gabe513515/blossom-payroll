@@ -122,3 +122,51 @@ export async function deductPtoOnApproval(companyId: number, requestId: number):
   );
   await sql("update pto_requests set hours = $1 where id = $2", [hours, requestId]);
 }
+
+/**
+ * Returns approved PTO / sick leave hours per employee that fall within [periodStart, periodEnd],
+ * ready to be wired automatically into payroll runs.
+ */
+export async function approvedPtoHoursForPeriod(
+  companyId: number,
+  periodStart: string,
+  periodEnd: string,
+): Promise<Map<number, number>> {
+  const policy = await getPtoPolicy(companyId);
+  const rows = await sql<{
+    employee_id: number;
+    starts_on: string;
+    ends_on: string;
+    hours: string | number;
+  }>(
+    `select employee_id, starts_on::text as starts_on, ends_on::text as ends_on, hours
+     from pto_requests
+     where company_id = $1
+       and status = 'approved'
+       and starts_on <= $3::date
+       and ends_on >= $2::date`,
+    [companyId, periodStart, periodEnd],
+  );
+  const byEmployee = new Map<number, number>();
+  for (const row of rows) {
+    const reqStart = row.starts_on.slice(0, 10);
+    const reqEnd = row.ends_on.slice(0, 10);
+    const overlapStart = reqStart < periodStart ? periodStart : reqStart;
+    const overlapEnd = reqEnd > periodEnd ? periodEnd : reqEnd;
+    if (overlapEnd < overlapStart) continue;
+
+    const totalRangeHours = ptoHoursForRange(reqStart, reqEnd, policy.hoursPerDay);
+    const overlapRangeHours = ptoHoursForRange(overlapStart, overlapEnd, policy.hoursPerDay);
+    const storedHours = num(row.hours);
+    const prorated =
+      storedHours > 0 && totalRangeHours > 0
+        ? Math.round(storedHours * (overlapRangeHours / totalRangeHours) * 100) / 100
+        : overlapRangeHours;
+
+    byEmployee.set(
+      row.employee_id,
+      Math.round(((byEmployee.get(row.employee_id) ?? 0) + prorated) * 100) / 100,
+    );
+  }
+  return byEmployee;
+}

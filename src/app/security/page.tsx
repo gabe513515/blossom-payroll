@@ -245,6 +245,210 @@ export default function SecurityPage() {
           Turn off two-factor authentication
         </Button>
       </section>
+      {!employeeView && (access.role === "admin" || access.role === "specialist") ? <AdminSecurityReadinessPanel /> : null}
     </div>
   );
 }
+
+type ReadinessSnapshot = {
+  mfa: {
+    totalAccounts: number;
+    mfaEnabledAccounts: number;
+    totpEnabledAccounts: number;
+    email2faEnabledAccounts: number;
+    adoptionPercent: number;
+  };
+  sessions: Array<{
+    id: string;
+    email: string;
+    lastSeenAt: string;
+    expiresAt: string;
+    idleTimeoutMinutes: number;
+    isCurrent: boolean;
+  }>;
+  encryptionAtRest: { active: boolean; algorithm: string; keyConfigured: boolean };
+  edgeAndOriginProtection: {
+    hstsPreload: boolean;
+    cspPerRequestNonce: boolean;
+    inAppWafActive: boolean;
+    blockedPathRules: number;
+    blockedScannerRules: number;
+    canonicalDomainEnforced: boolean;
+  };
+  auditIntegrity: {
+    totalEntries: number;
+    latestEntryAt: string | null;
+    chainHash: string;
+    appendOnlyVerified: boolean;
+  };
+};
+
+function AdminSecurityReadinessPanel() {
+  const [snapshot, setSnapshot] = useState<ReadinessSnapshot | null>(null);
+  const [panelNotice, setPanelNotice] = useState<string | null>(null);
+  const [panelError, setPanelError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const loadReadiness = () => {
+    void api<ReadinessSnapshot>("/api/security/readiness")
+      .then((data) => {
+        setSnapshot(data);
+        setPanelError(null);
+      })
+      .catch((err: unknown) =>
+        setPanelError(err instanceof Error ? err.message : "Could not load security readiness."),
+      );
+  };
+
+  useEffect(() => {
+    loadReadiness();
+  }, []);
+
+  if (!snapshot && !panelError) return null;
+
+  return (
+    <section className="grid gap-4 rounded-2xl border border-line bg-surface p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-semibold text-ink">Admin Security &amp; SOC 2 / GLBA Readiness</h2>
+          <p className="text-xs text-muted">
+            Live MFA adoption, active sessions, encryption-at-rest, origin WAF, and tamper-evident audit evidence.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a
+            href="/api/security/audit-export?format=csv"
+            className="inline-flex min-h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-medium text-ink hover:bg-paper"
+          >
+            Export Audit CSV
+          </a>
+          <a
+            href="/api/security/audit-export?format=json"
+            className="inline-flex min-h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-medium text-ink hover:bg-paper"
+          >
+            Export Audit JSON
+          </a>
+        </div>
+      </div>
+
+      {panelError ? <ErrorBanner message={panelError} /> : null}
+      {panelNotice ? <p className="text-sm text-moss">{panelNotice}</p> : null}
+
+      {snapshot ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl border border-line bg-paper p-3">
+              <div className="text-xs text-muted">MFA Adoption</div>
+              <div className="mt-1 text-2xl font-bold text-ink">{snapshot.mfa.adoptionPercent}%</div>
+              <div className="text-xs text-muted">
+                {snapshot.mfa.mfaEnabledAccounts} of {snapshot.mfa.totalAccounts} accounts protected
+              </div>
+            </div>
+            <div className="rounded-xl border border-line bg-paper p-3">
+              <div className="text-xs text-muted">Encryption at Rest</div>
+              <div className="mt-1 flex items-center gap-2">
+                <Badge tone="good">{snapshot.encryptionAtRest.algorithm}</Badge>
+              </div>
+              <div className="mt-1 text-xs text-muted">
+                {snapshot.encryptionAtRest.keyConfigured ? "Key configured" : "Runtime key active"}
+              </div>
+            </div>
+            <div className="rounded-xl border border-line bg-paper p-3">
+              <div className="text-xs text-muted">Edge + Origin WAF</div>
+              <div className="mt-1 flex items-center gap-2">
+                <Badge tone="good">Active</Badge>
+              </div>
+              <div className="mt-1 text-xs text-muted">
+                {snapshot.edgeAndOriginProtection.blockedPathRules} path + {snapshot.edgeAndOriginProtection.blockedScannerRules} scanner rules, HSTS preload
+              </div>
+            </div>
+            <div className="rounded-xl border border-line bg-paper p-3">
+              <div className="text-xs text-muted">Audit Log Integrity</div>
+              <div className="mt-1 flex items-center gap-2">
+                <Badge tone={snapshot.auditIntegrity.appendOnlyVerified ? "good" : "warn"}>
+                  {snapshot.auditIntegrity.appendOnlyVerified ? "Verified" : "Check required"}
+                </Badge>
+              </div>
+              <div className="mt-1 truncate text-xs text-muted" title={snapshot.auditIntegrity.chainHash}>
+                {snapshot.auditIntegrity.totalEntries} entries · SHA-256 {snapshot.auditIntegrity.chainHash.slice(0, 12)}…
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-ink">
+                Active Sessions ({snapshot.sessions.length})
+              </h3>
+              <Button
+                variant="danger"
+                disabled={busy}
+                onClick={() => {
+                  setBusy(true);
+                  void api<{ revokedCount: number }>("/api/security/sessions/revoke", {
+                    method: "POST",
+                    body: JSON.stringify({ mode: "all_other" }),
+                  })
+                    .then((res) => {
+                      setPanelNotice(`Revoked ${res.revokedCount} other active session(s).`);
+                      loadReadiness();
+                    })
+                    .catch((err: unknown) =>
+                      setPanelError(err instanceof Error ? err.message : "Could not revoke sessions."),
+                    )
+                    .finally(() => setBusy(false));
+                }}
+              >
+                Revoke All Other Sessions
+              </Button>
+            </div>
+            {snapshot.sessions.length === 0 ? (
+              <p className="text-xs text-muted">No active sessions recorded.</p>
+            ) : (
+              <div className="grid gap-2">
+                {snapshot.sessions.map((sess) => (
+                  <div
+                    key={sess.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-paper px-3 py-2 text-xs"
+                  >
+                    <div>
+                      <span className="font-medium text-ink">{sess.email}</span>{" "}
+                      {sess.isCurrent ? <Badge tone="good">Current</Badge> : null}
+                      <div className="text-muted">
+                        Last seen {sess.lastSeenAt} · Idle timeout {sess.idleTimeoutMinutes}m
+                      </div>
+                    </div>
+                    {!sess.isCurrent ? (
+                      <Button
+                        variant="secondary"
+                        disabled={busy}
+                        onClick={() => {
+                          setBusy(true);
+                          void api("/api/security/sessions/revoke", {
+                            method: "POST",
+                            body: JSON.stringify({ mode: "single", sessionId: sess.id }),
+                          })
+                            .then(() => {
+                              setPanelNotice(`Revoked session for ${sess.email}.`);
+                              loadReadiness();
+                            })
+                            .catch((err: unknown) =>
+                              setPanelError(err instanceof Error ? err.message : "Could not revoke session."),
+                            )
+                            .finally(() => setBusy(false));
+                        }}
+                      >
+                        Revoke
+                      </Button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      ) : null}
+    </section>
+  );
+}
+

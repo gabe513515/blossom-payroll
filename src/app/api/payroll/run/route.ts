@@ -1,5 +1,6 @@
 import { requireManager } from "@/lib/access";
 import { recordPayrollApproval, requirePayrollCertification } from "@/lib/compliance";
+import { extractIdempotencyKey, fingerprintPayload, withIdempotency } from "@/lib/idempotency";
 import { runPayrollForCompany } from "@/lib/payroll-run";
 import { requireStepUp } from "@/lib/step-up";
 import { writeSecurityEvent } from "@/lib/security-events";
@@ -21,25 +22,41 @@ export async function POST(request: Request) {
     const schedule = asPayFrequency(company.pay_schedule);
     const frequency = body.frequency == null ? schedule : payFrequency(body.frequency);
     const signOffName = requirePayrollCertification(body, manager.name);
-    const result = await runPayrollForCompany({
-      companyId: manager.companyId,
-      start,
-      end,
-      frequency,
-      actorSub: manager.sub,
-      actorEmail: manager.email,
+
+    const idemKey =
+      extractIdempotencyKey(request) ??
+      `run:${manager.companyId}:${start}:${end}:${frequency}:${fingerprintPayload({ signOffName })}`;
+
+    const execution = await withIdempotency({
+      scope: "payroll_run",
+      key: idemKey,
+      ttlMs: 120_000,
+      run: async () => {
+        const result = await runPayrollForCompany({
+          companyId: manager.companyId,
+          start,
+          end,
+          frequency,
+          actorSub: manager.sub,
+          actorEmail: manager.email,
+        });
+        await recordPayrollApproval({
+          viewer: manager,
+          payRunId: result.runId,
+          start,
+          end,
+          signOffName,
+          grossTotal: result.grossTotal,
+          netTotal: result.netTotal,
+        });
+        await writeSecurityEvent({ kind: "payroll_run", actorEmail: manager.email, request, detail: result });
+        return { status: 200, body: { ok: true, ...result } };
+      },
     });
-    await recordPayrollApproval({
-      viewer: manager,
-      payRunId: result.runId,
-      start,
-      end,
-      signOffName,
-      grossTotal: result.grossTotal,
-      netTotal: result.netTotal,
+    return Response.json(execution.body, {
+      status: execution.status,
+      headers: execution.replayed ? { "x-idempotent-replay": "true" } : undefined,
     });
-    await writeSecurityEvent({ kind: "payroll_run", actorEmail: manager.email, request, detail: result });
-    return Response.json({ ok: true, ...result });
   } catch (error) {
     return jsonError(error);
   }

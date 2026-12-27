@@ -1,5 +1,5 @@
 import { requireManager } from "@/lib/access";
-import { buildAccountingJournal } from "@/lib/accounting-journal";
+import { buildAccountingJournal, buildIifJournal, buildNetSuiteJournalCsv, buildQuickBooksCsv, buildXeroJournalCsv } from "@/lib/accounting-journal";
 import { sql } from "@/lib/db";
 import { HttpError, jsonError, requiredId } from "@/lib/validate";
 
@@ -68,6 +68,47 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       })),
     });
 
+    const format = new URL(request.url).searchParams.get("format")?.toLowerCase() ?? "csv";
+    if (format === "qbo-iif" || format === "iif") {
+      return new Response(buildIifJournal(journal), {
+        status: 200,
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          "content-disposition": `attachment; filename="blossom-qbo-journal-run-${run.id}.iif"`,
+          "cache-control": "private, no-store",
+        },
+      });
+    }
+    if (format === "qbo-csv") {
+      return new Response(buildQuickBooksCsv(journal), {
+        status: 200,
+        headers: {
+          "content-type": "text/csv; charset=utf-8",
+          "content-disposition": `attachment; filename="blossom-qbo-journal-run-${run.id}.csv"`,
+          "cache-control": "private, no-store",
+        },
+      });
+    }
+    if (format === "xero") {
+      return new Response(buildXeroJournalCsv(journal), {
+        status: 200,
+        headers: {
+          "content-type": "text/csv; charset=utf-8",
+          "content-disposition": `attachment; filename="blossom-xero-journal-run-${run.id}.csv"`,
+          "cache-control": "private, no-store",
+        },
+      });
+    }
+    if (format === "netsuite") {
+      return new Response(buildNetSuiteJournalCsv(journal), {
+        status: 200,
+        headers: {
+          "content-type": "text/csv; charset=utf-8",
+          "content-disposition": `attachment; filename="blossom-netsuite-journal-run-${run.id}.csv"`,
+          "cache-control": "private, no-store",
+        },
+      });
+    }
     return new Response(journal.csv, {
       status: 200,
       headers: {

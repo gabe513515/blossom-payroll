@@ -5,7 +5,6 @@ import { MobileStickySalesBar } from "@/components/MobileStickySalesBar";
 import Link from "next/link";
 import { useState } from "react";
 import { BillingIntervalToggle } from "@/components/BillingIntervalToggle";
-import { JsonLd } from "@/components/JsonLd";
 import { formatPriceForInterval, intervalSuffix, type BillingInterval } from "@/lib/billing-interval";
 import { OpsBonusCallout } from "@/components/OpsBonusCallout";
 import { PosBillCalculator } from "@/components/PosBillCalculator";
@@ -21,7 +20,6 @@ import {
   POS_FEATURES,
   POS_STEPS,
 } from "@/lib/pos-public";
-import { posJsonLd } from "@/lib/seo";
 
 export function PosPublicPage() {
   const totals = planPosTotals();
@@ -30,7 +28,6 @@ export function PosPublicPage() {
 
   return (
     <main className="min-h-screen overflow-x-hidden bg-paper">
-      <JsonLd data={posJsonLd()} />
       <header className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <Link href="/" className="flex min-h-11 items-center gap-3">
           <Image
