@@ -8,7 +8,7 @@ import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { ClockInTimesheetReview } from "@/components/ClockInTimesheetReview";
 import { TimesheetAttestation } from "@/components/TimesheetAttestation";
 import { useClockPunch } from "@/components/useClockPunch";
-import { Badge, Button, PageHeader } from "@/components/ui";
+import { Badge, Button } from "@/components/ui";
 import { api } from "@/lib/api";
 import { latestChangelogEntry } from "@/lib/changelog";
 import { formatLiveClock, punchTypeLabel } from "@/lib/clock-format";
@@ -121,24 +121,24 @@ export function ClockDesk() {
   const punchState = home?.state ?? clock.state;
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-5">
-      <PageHeader
-        eyebrow="Time clock"
-        title={`Welcome, ${greetingName}`}
-        description={
-          home?.employee
-            ? `${home.employee.role}${home.employee.departmentName ? ` · ${home.employee.departmentName}` : ""}. Clock in, take meals and breaks, and review today's shift.`
-            : "Clock in, take meals and breaks, and review today's punches."
-        }
-        actions={
-          <div className="rounded-3xl border border-line bg-card px-4 py-3 text-right">
-            <p className="text-xs uppercase tracking-[0.16em] text-copper">Company time</p>
-            <p className="font-display text-3xl text-pine-deep" aria-live="polite">
-              {liveTime}
-            </p>
-          </div>
-        }
-      />
+    <div className="mx-auto grid max-w-3xl gap-3 lg:gap-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Time clock</p>
+          <h1 className="mt-1 font-display text-2xl leading-tight text-pine-deep lg:text-4xl">Welcome, {greetingName}</h1>
+          <p className="mt-1 hidden text-sm leading-6 text-muted sm:block">
+            {home?.employee
+              ? `${home.employee.role}${home.employee.departmentName ? ` · ${home.employee.departmentName}` : ""}. Clock in, take meals and breaks, and review today's shift.`
+              : "Clock in, take meals and breaks, and review today's punches."}
+          </p>
+        </div>
+        <div className="shrink-0 rounded-2xl border border-line bg-card px-3 py-2 text-right lg:rounded-3xl lg:px-4 lg:py-3">
+          <p className="text-[10px] uppercase tracking-[0.14em] text-copper lg:text-xs lg:tracking-[0.16em]">Company time</p>
+          <p className="font-display text-xl text-pine-deep lg:text-3xl" aria-live="polite">
+            {liveTime}
+          </p>
+        </div>
+      </div>
       {home?.employee ? (
         <p className="-mt-3 text-sm">
           <EmployeeNameButton employeeId={home.employee.id}>Open pay breakdown</EmployeeNameButton>
@@ -147,7 +147,7 @@ export function ClockDesk() {
 
       {homeError ? <p className="text-sm text-alert">{homeError}</p> : null}
 
-      <section className="rounded-3xl border border-line bg-card p-4 sm:p-5">
+      <section className="rounded-3xl border border-line bg-card p-3.5 lg:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Current status</p>
@@ -157,10 +157,9 @@ export function ClockDesk() {
         </div>
 
         {clock.geofenceRequired && clock.linkedToEmployee ? (
-          <div className="mt-3 rounded-2xl bg-paper p-3 text-sm leading-6">
+          <div className="mt-3 rounded-2xl bg-paper p-2.5 text-xs leading-snug lg:p-3 lg:text-sm lg:leading-6">
             <p>
-              Location capture is on for this company. GPS coordinates are recorded at clock-in and clock-out for attendance
-              verification. Location is not collected to view pay stubs, schedules, or policies.
+              GPS is recorded at clock-in and clock-out for attendance. Pay, schedules, and policies do not use location.
             </p>
             {!clock.gpsNoticeAcknowledged ? (
               <label className="mt-2 flex items-start gap-3">
@@ -183,7 +182,7 @@ export function ClockDesk() {
           </div>
         ) : null}
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
           <Button
             variant="clockIn"
             className="min-h-14 text-base"
@@ -234,7 +233,9 @@ export function ClockDesk() {
           <span className="min-w-0 flex-1">
             <span className="block font-medium">Notices and updates</span>
             <span className="mt-0.5 block text-sm text-muted">
-              {notices.length === 0 ? "You are caught up." : `${notices.length} item${notices.length === 1 ? "" : "s"} need a look`}
+              {notices.length === 0
+                ? "You are caught up."
+                : `${notices.length} ${notices.length === 1 ? "item needs" : "items need"} a look`}
             </span>
             <Link href="/notifications" className="mt-1 inline-flex text-sm font-medium text-pine" onClick={(event) => event.stopPropagation()}>
               Open inbox
@@ -262,15 +263,15 @@ export function ClockDesk() {
         ) : null}
       </section>
 
-      <section className="rounded-3xl border border-line bg-card p-4 sm:p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
+      <section className="rounded-3xl border border-line bg-card p-3.5 lg:p-6">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Today</p>
-            <h2 className="mt-1 font-display text-2xl text-pine-deep">
+            <h2 className="mt-1 whitespace-nowrap font-display text-lg text-pine-deep lg:text-2xl">
               {home ? formatDayLabel(home.today) : "Today's shift"}
             </h2>
           </div>
-          <Link href="/schedule" className="inline-flex min-h-11 items-center text-sm font-medium text-pine">
+          <Link href="/schedule" className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-medium text-pine">
             Open schedule
           </Link>
         </div>
@@ -314,7 +315,7 @@ export function ClockDesk() {
         ) : null}
       </section>
 
-      <section className="rounded-3xl border border-line bg-card p-4">
+      <section className="rounded-3xl border border-line bg-card p-3.5 lg:p-6">
         <h2 className="mb-3 font-medium">Today&apos;s punches</h2>
         {!clock.linkedToEmployee ? <p className="text-sm text-muted">Punches appear here after this sign-in is linked to an employee record.</p> : null}
         {clock.linkedToEmployee && (home?.punches.length ?? 0) === 0 ? <p className="text-sm text-muted">No punches yet today.</p> : null}

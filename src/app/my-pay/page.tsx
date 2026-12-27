@@ -75,7 +75,7 @@ export default function MyPayPage() {
       />
       <ErrorBanner message={error} />
 
-      <nav aria-label="My Pay sections" className="mb-5 flex flex-wrap gap-2 print:hidden">
+      <nav aria-label="My Pay sections" className="mb-3 flex flex-wrap gap-2 print:hidden lg:mb-5">
         {(
           [
             ["job", "My Job Info"],
@@ -99,9 +99,9 @@ export default function MyPayPage() {
       </nav>
 
       {data ? (
-        <div className="grid gap-5">
+        <div className="grid gap-3 lg:gap-5">
           {/* 1. My Job Info Screen */}
-          <section id="job-info" className={`scroll-mt-24 rounded-3xl border border-line bg-white p-5 ${section === "job" ? "" : "hidden"}`}>
+          <section id="job-info" className={`scroll-mt-24 rounded-3xl border border-line bg-white p-3.5 lg:p-6 ${section === "job" ? "" : "hidden"}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">My Job Info</p>
@@ -196,7 +196,7 @@ export default function MyPayPage() {
           </section>
 
           {/* 2. Pay Stubs */}
-          <section id="paystubs" className={`scroll-mt-24 rounded-3xl border border-line bg-white p-5 ${section === "stubs" ? "" : "hidden"}`}>
+          <section id="paystubs" className={`scroll-mt-24 rounded-3xl border border-line bg-white p-3.5 lg:p-6 ${section === "stubs" ? "" : "hidden"}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Pay history</p>
@@ -236,7 +236,7 @@ export default function MyPayPage() {
           </section>
 
           {/* 3. W-2 & Tax Documents */}
-          <section id="w2" className={`scroll-mt-24 rounded-3xl border border-line bg-white p-5 ${section === "tax" ? "" : "hidden"}`}>
+          <section id="w2" className={`scroll-mt-24 rounded-3xl border border-line bg-white p-3.5 lg:p-6 ${section === "tax" ? "" : "hidden"}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Tax documents</p>
@@ -307,7 +307,7 @@ export default function MyPayPage() {
           </section>
 
           {/* 4. Company Documents */}
-          <section id="documents" className={`scroll-mt-24 rounded-3xl border border-line bg-white p-5 ${section === "documents" ? "" : "hidden"}`}>
+          <section id="documents" className={`scroll-mt-24 rounded-3xl border border-line bg-white p-3.5 lg:p-6 ${section === "documents" ? "" : "hidden"}`}>
             <h2 className="font-display text-2xl text-pine-deep">Company Documents</h2>
             {data.documents.length === 0 ? (
               <p className="mt-2 text-sm text-muted">No company documents uploaded yet.</p>

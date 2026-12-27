@@ -5,7 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AccessProvider, canRunPayroll, useAccess } from "@/components/AccessProvider";
+import { OPEN_FEEDBACK_EVENT } from "@/components/FeedbackBox";
 import { FeedbackLink } from "@/components/FeedbackLink";
+import { MessageCircleHeart } from "lucide-react";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { SuperAdminHeaderSwitcher, SuperAdminViewBar } from "@/components/SuperAdminViewBar";
 import { WhatsNewNotice } from "@/components/WhatsNewNotice";
@@ -13,6 +15,7 @@ import { api } from "@/lib/api";
 import { canRenderWithoutAccessCheck } from "@/lib/public-paths";
 import {
   Banknote,
+  LogOut,
   BarChart3,
   BookOpen,
   Briefcase,
@@ -195,14 +198,14 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         </div>
       ) : null}
       <div className="app-shell flex h-dvh overflow-hidden">
-      <aside data-app-side-nav className="flex h-full w-[96px] shrink-0 flex-col overflow-hidden border-r border-line bg-pine-deep text-white lg:w-[260px]">
-        <Link href="/" className="flex items-center justify-center gap-3 px-2 py-3 lg:justify-start lg:px-5 lg:py-6">
+      <aside data-app-side-nav className="flex h-full w-16 shrink-0 flex-col overflow-hidden border-r border-line bg-pine-deep text-white lg:w-[260px]">
+        <Link href="/" className="flex items-center justify-center gap-3 px-1.5 py-2.5 lg:justify-start lg:px-5 lg:py-6">
           <Image
             src="/blossom-logo.jpg"
             alt="Cherry blossom tree"
             width={56}
             height={56}
-            className="h-10 w-10 rounded-2xl object-cover lg:h-14 lg:w-14"
+            className="h-9 w-9 rounded-xl object-cover lg:h-14 lg:w-14"
           />
           <span className="hidden lg:block">
             <span className="block text-xs uppercase tracking-[0.16em] text-[#ffd0e0]">Blossom</span>
@@ -212,7 +215,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         <div className="hidden lg:block">
           <CompanyBadge />
         </div>
-        <nav className="grid min-h-0 flex-1 content-start gap-1 overflow-y-auto px-1.5 lg:px-3" aria-label="Main">
+        <nav className="grid min-h-0 flex-1 content-start gap-0.5 overflow-y-auto px-1 lg:gap-1 lg:px-3" aria-label="Main">
           {nav.map((item) => {
             const active = isActive(pathname, item.href);
             const Icon = item.icon;
@@ -220,7 +223,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.label}
                 href={item.href}
-                className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-center text-[10px] leading-tight lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-left lg:text-sm ${
+                className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1.5 text-center text-[10px] leading-tight lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-2xl lg:px-3 lg:py-2 lg:text-left lg:text-sm ${
                   active ? "bg-white text-pine-deep" : "text-white/80 hover:bg-white/10"
                 }`}
               >
@@ -231,7 +234,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
-        <div className="shrink-0 px-1.5 py-3 lg:px-6 lg:py-4">
+        <div className="shrink-0 px-1.5 pb-3 pt-2 lg:px-6 lg:py-4">
           <p className="hidden text-xs leading-5 text-white/50 lg:block">
             {access.role === "specialist"
               ? `${access.companyName} · payroll specialist. The company keeps ownership.`
@@ -246,20 +249,30 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           </Link>
           <button
             type="button"
-            className="mt-2 min-h-11 w-full rounded-full border border-white/20 px-1 text-[10px] text-white lg:mt-3 lg:w-auto lg:px-4 lg:text-sm"
+            aria-label="Feedback"
+            className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-white/20 text-white lg:hidden"
+            onClick={() => window.dispatchEvent(new Event(OPEN_FEEDBACK_EVENT))}
+          >
+            <MessageCircleHeart size={16} />
+          </button>
+          <button
+            type="button"
+            aria-label="Sign out"
+            className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-white/20 px-1 text-white lg:mt-3 lg:w-auto lg:px-4 lg:text-sm"
             onClick={() => {
               void fetch("/api/auth/logout", { method: "POST" }).then(() => {
                 window.location.href = "/signin";
               });
             }}
           >
-            Sign out
+            <LogOut size={16} className="lg:hidden" />
+            <span className="hidden lg:inline">Sign out</span>
           </button>
         </div>
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <main className="min-w-0 flex-1 overflow-y-auto px-3 py-4 lg:px-8 lg:py-8"><WhatsNewNotice />{children}</main>
+        <main className="min-w-0 flex-1 overflow-y-auto px-3 py-3 pb-20 lg:px-8 lg:py-8 lg:pb-8"><WhatsNewNotice />{children}</main>
         <InstallPrompt />
       </div>
     </div>

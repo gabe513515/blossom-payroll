@@ -114,14 +114,14 @@ export default function MyHrPage() {
         : "Clocked out";
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-5">
+    <div className="mx-auto grid max-w-3xl gap-3 lg:gap-5">
       <ErrorBanner message={error} />
 
       {data ? (
         <>
-          <section className="relative overflow-visible rounded-[2rem] bg-pine-deep px-5 pb-12 pt-6 text-white sm:px-7">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#ffd0e0]">Employee Space</p>
-            <h1 className="mt-2 max-w-xl font-display text-3xl leading-tight sm:text-4xl">
+          <section className="relative overflow-visible rounded-[2rem] bg-pine-deep px-4 pb-12 pt-5 text-white lg:px-7 lg:pt-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#dbeafe]">Employee Space</p>
+            <h1 className="mt-2 max-w-xl font-display text-2xl leading-tight lg:text-4xl">
               Welcome to My HR, {data.employee.firstName} {data.employee.lastName}!
             </h1>
             <p className="mt-2 text-sm text-white/75">
@@ -165,7 +165,7 @@ export default function MyHrPage() {
               </button>
             ))}
           </nav>
-          <section className={`rounded-3xl border border-line bg-card p-5 ${section === "personal" ? "" : "hidden"}`}>
+          <section className={`rounded-3xl border border-line bg-card p-3.5 lg:p-6 ${section === "personal" ? "" : "hidden"}`}>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Personal and job</p>
             <h2 className="mt-1 font-display text-3xl text-pine-deep">
               {data.employee.firstName} {data.employee.lastName}
@@ -183,7 +183,7 @@ export default function MyHrPage() {
             </dl>
           </section>
 
-          <section className={`rounded-3xl border border-line bg-white p-5 ${section === "pay" ? "" : "hidden"}`}>
+          <section className={`rounded-3xl border border-line bg-white p-3.5 lg:p-6 ${section === "pay" ? "" : "hidden"}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#e7f1ff] text-pine">
@@ -273,7 +273,7 @@ export default function MyHrPage() {
             </Link>
           </section>
 
-          <section className={`rounded-3xl border border-line bg-card p-5 ${section === "schedule" ? "" : "hidden"}`}>
+          <section className={`rounded-3xl border border-line bg-card p-3.5 lg:p-6 ${section === "schedule" ? "" : "hidden"}`}>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Time</p>
             <h2 className="mt-1 font-display text-2xl text-pine-deep">Schedule and hours</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -305,7 +305,7 @@ export default function MyHrPage() {
             </div>
           </section>
 
-          <section className={`rounded-3xl border border-line bg-card p-5 ${section === "standing" ? "" : "hidden"}`}>
+          <section className={`rounded-3xl border border-line bg-card p-3.5 lg:p-6 ${section === "standing" ? "" : "hidden"}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Workplace standing</p>
@@ -344,7 +344,7 @@ export default function MyHrPage() {
             </div>
           </section>
 
-          <section className={`rounded-3xl border border-line bg-card p-5 ${section === "benefits" ? "" : "hidden"}`}>
+          <section className={`rounded-3xl border border-line bg-card p-3.5 lg:p-6 ${section === "benefits" ? "" : "hidden"}`}>
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-display text-2xl text-pine-deep">Benefits</h2>
               <Link href="/benefits" className="text-sm font-medium text-pine">See all</Link>
@@ -366,7 +366,7 @@ export default function MyHrPage() {
             )}
           </section>
 
-          <section className={`rounded-3xl border border-line bg-card p-5 ${section === "team" ? "" : "hidden"}`}>
+          <section className={`rounded-3xl border border-line bg-card p-3.5 lg:p-6 ${section === "team" ? "" : "hidden"}`}>
             <h2 className="font-display text-2xl text-pine-deep">Your Team</h2>
             <p className="mt-1 text-sm text-muted">People on your team this week.</p>
             {team.length === 0 ? (
@@ -387,7 +387,7 @@ export default function MyHrPage() {
             )}
           </section>
 
-          <section className={`rounded-3xl border border-line bg-card p-5 ${section === "documents" ? "" : "hidden"}`}>
+          <section className={`rounded-3xl border border-line bg-card p-3.5 lg:p-6 ${section === "documents" ? "" : "hidden"}`}>
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-display text-2xl text-pine-deep">Documents and policies</h2>
               <Link href="/policies" className="text-sm font-medium text-pine">Open HR</Link>

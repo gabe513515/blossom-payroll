@@ -85,7 +85,7 @@ export function PayRingChart({
         <div className="absolute inset-0 grid place-items-center text-center">
           <div>
             <p className="font-display text-lg leading-tight text-pine-deep">{payDateLabel}</p>
-            <p className="text-[11px] uppercase tracking-[0.14em] text-muted">{centerCaption}</p>
+            <p className="max-w-[5.5rem] text-[9px] uppercase leading-tight tracking-[0.08em] text-muted lg:text-[11px] lg:tracking-[0.14em]">{centerCaption}</p>
           </div>
         </div>
       </div>

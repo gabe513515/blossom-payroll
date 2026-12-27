@@ -306,14 +306,15 @@ export function FeedbackBox() {
               : { touchAction: "none" }
           }
           className={
-            "feedback-launcher print-hidden fixed z-40 inline-flex min-h-12 select-none items-center gap-1.5 rounded-full bg-[#2563EB] py-0 pl-2.5 pr-4 text-sm font-semibold max-sm:min-h-11 max-sm:gap-1 max-sm:pl-2 max-sm:pr-3 max-sm:text-xs text-white shadow-lg ring-1 ring-white/40 transition-colors hover:bg-[#1D4ED8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] [-webkit-touch-callout:none] " +
+            "feedback-launcher print-hidden fixed z-40 inline-flex min-h-12 select-none items-center gap-1.5 rounded-full bg-[#2563EB] py-0 pl-2.5 pr-4 text-sm font-semibold max-sm:h-11 max-sm:min-h-11 max-sm:w-11 max-sm:justify-center max-sm:gap-0 max-sm:px-0 max-sm:text-xs text-white shadow-lg ring-1 ring-white/40 transition-colors hover:bg-[#1D4ED8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] [-webkit-touch-callout:none] " +
             (dragging ? "cursor-grabbing scale-[1.03] shadow-xl " : "cursor-grab ") +
+            "max-lg:hidden " +
             (position ? "" : "right-3 sm:right-5 " + launcherPosition)
           }
         >
-          <GripVertical size={16} aria-hidden="true" className="opacity-70" />
+          <GripVertical size={16} aria-hidden="true" className="opacity-70 max-sm:hidden" />
           <MessageCircleHeart size={18} aria-hidden="true" />
-          <span>Feedback</span>
+          <span className="max-sm:hidden">Feedback</span>
         </button>
       ) : null}
 

@@ -164,11 +164,11 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-3 flex flex-col gap-3 sm:mb-5 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">{eyebrow}</p>
-        <h1 className="mt-1 font-display text-3xl text-pine-deep sm:text-4xl">{title}</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">{description}</p>
+        <h1 className="mt-1 font-display text-2xl text-pine-deep sm:text-4xl">{title}</h1>
+        <p className="mt-1 max-w-2xl text-sm leading-6 text-muted sm:mt-2">{description}</p>
       </div>
       {actions ? <div className="flex min-w-0 max-w-full flex-wrap gap-2">{actions}</div> : null}
     </div>

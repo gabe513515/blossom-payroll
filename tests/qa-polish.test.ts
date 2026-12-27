@@ -30,7 +30,7 @@ describe("QA polish pass", () => {
     assert.match(box, /data-app-bottom-nav/);
     assert.match(box, /bottom-\[calc\(5\.25rem\+env\(safe-area-inset-bottom\)\)\] lg:bottom-5/);
     // The blue draggable launcher shows the word "Feedback" on desktop and phones.
-    assert.match(box, /<span>Feedback<\/span>/);
+    assert.match(box, /<span className="max-sm:hidden">Feedback<\/span>/);
     assert.doesNotMatch(box, /hideLauncher/);
   });
 

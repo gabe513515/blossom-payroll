@@ -615,7 +615,7 @@ export default function SchedulePage() {
             );
             if (scheduledOnly && shifts.length === 0) return null;
             return (
-              <article key={date} className={`rounded-3xl border border-line bg-card p-4 ${isToday ? "ring-2 ring-pine/30" : ""}`}>
+              <article key={date} className={`rounded-3xl border border-line bg-card p-3.5 lg:p-5 ${isToday ? "ring-2 ring-pine/30" : ""}`}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-medium text-pine-deep">{formatDayLabel(date)}</p>
