@@ -133,6 +133,23 @@ export async function runPayrollForCompany(input: {
     entityId: runId,
     newValues: { start: input.start, end: input.end, grossTotal, netTotal, source: input.source ?? "manual" },
   });
+  // Email every generated payroll report to the company owner's account email.
+  // Never let email problems fail or roll back a completed payroll run.
+  try {
+    const { sendOwnerPayrollReportsEmail } = await import("./owner-payroll-reports-email");
+    await sendOwnerPayrollReportsEmail({
+      companyId: input.companyId,
+      runId,
+      trigger: "automatic",
+      actorSub: input.actorSub,
+      actorEmail: input.actorEmail,
+    });
+  } catch (error) {
+    console.error("Owner payroll report email could not be sent", {
+      runId,
+      detail: error instanceof Error ? error.message.slice(0, 180) : "unknown",
+    });
+  }
   return { runId, grossTotal, netTotal };
 }
 
