@@ -33,7 +33,11 @@ export async function GET(request: Request) {
     await discardUnconfirmedPasswordAccounts(profile.email);
     const cookie = request.headers.get("cookie") ?? "";
     if (cookie.includes(`blossom_terms=${TERMS_VERSION}`)) {
-      await recordTermsConsent({ email: profile.email });
+      await recordTermsConsent({
+        email: profile.email,
+        userId: `google:${profile.sub}`,
+        userAgent: request.headers.get("user-agent") ?? "",
+      });
     }
     return redirectWithCookies(new URL(signedInHomePath(profile.email, true), appOrigin(request)), [
       await createSessionCookie(request, {

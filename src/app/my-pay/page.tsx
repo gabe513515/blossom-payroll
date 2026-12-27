@@ -6,8 +6,10 @@ import { api, hoursLabel, money } from "@/lib/api";
 import { formatDayLabel, formatRange, formatTime } from "@/lib/dates";
 import { payFrequencyLabel, asPayFrequency } from "@/lib/pay-schedule";
 import type { Employee } from "@/lib/types";
+import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { ErrorBanner, PageHeader } from "@/components/ui";
 import { ContractorW9Form } from "@/components/ContractorW9Form";
+import { TimesheetAttestation } from "@/components/TimesheetAttestation";
 import { useAccess } from "@/components/AccessProvider";
 
 type MyPay = {
@@ -48,6 +50,7 @@ export default function MyPayPage() {
   const linkedToEmployee = access.employeeId != null;
   const [data, setData] = useState<MyPay | null>(null);
   const [error, setError] = useState("");
+  const [section, setSection] = useState<"job" | "stubs" | "tax" | "documents" | "attestation">("job");
 
   useEffect(() => {
     if (!linkedToEmployee) {
@@ -72,36 +75,40 @@ export default function MyPayPage() {
       />
       <ErrorBanner message={error} />
 
-      <nav aria-label="Employee Portal sections" className="mb-5 flex flex-wrap gap-2 print:hidden">
-        <a href="#job-info" className="inline-flex min-h-10 items-center rounded-full border border-line bg-white px-4 text-sm font-medium text-pine-deep">
-          My Job Info
-        </a>
-        <a href="#paystubs" className="inline-flex min-h-10 items-center rounded-full border border-line bg-white px-4 text-sm font-medium text-pine-deep">
-          Pay Stubs
-        </a>
-        <a href="#w2" className="inline-flex min-h-10 items-center rounded-full border border-line bg-white px-4 text-sm font-medium text-pine-deep">
-          {taxFormLabel} &amp; Tax Docs
-        </a>
-        <Link href="/schedule" className="inline-flex min-h-10 items-center rounded-full border border-line bg-paper px-4 text-sm font-medium text-pine-deep">
-          My Schedule
-        </Link>
-        <Link href="/timesheets" className="inline-flex min-h-10 items-center rounded-full border border-line bg-paper px-4 text-sm font-medium text-pine-deep">
-          My Timesheets
-        </Link>
-        <Link href="/clock" className="inline-flex min-h-10 items-center rounded-full border border-line bg-paper px-4 text-sm font-medium text-pine-deep">
-          Time Clock
-        </Link>
+      <nav aria-label="My Pay sections" className="mb-3 flex flex-wrap gap-2 print:hidden lg:mb-5">
+        {(
+          [
+            ["job", "My Job Info"],
+            ["stubs", "Pay Stubs"],
+            ["tax", `${taxFormLabel} & Tax Docs`],
+            ["documents", "Documents"],
+            ["attestation", "Timesheet Attestation"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSection(id)}
+            className={`inline-flex min-h-10 items-center rounded-full px-4 text-sm font-medium ${
+              section === id ? "bg-pine text-white" : "border border-line bg-white text-pine-deep"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </nav>
 
       {data ? (
-        <div className="grid gap-5">
+        <div className="grid gap-3 lg:gap-5">
           {/* 1. My Job Info Screen */}
-          <section id="job-info" className="scroll-mt-24 rounded-3xl border border-line bg-white p-5">
+          <section id="job-info" className={`scroll-mt-24 rounded-3xl border border-line bg-white p-3.5 lg:p-6 ${section === "job" ? "" : "hidden"}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">My Job Info</p>
                 <h2 className="mt-1 font-display text-2xl text-pine-deep">
-                  {data.employee.firstName} {data.employee.lastName}
+                  <EmployeeNameButton employeeId={data.employee.id}>
+                    {data.employee.firstName} {data.employee.lastName}
+                  </EmployeeNameButton>
                 </h2>
                 <p className="mt-1 text-sm text-muted">
                   {data.employee.role}
@@ -189,7 +196,7 @@ export default function MyPayPage() {
           </section>
 
           {/* 2. Pay Stubs */}
-          <section id="paystubs" className="scroll-mt-24 rounded-3xl border border-line bg-white p-5">
+          <section id="paystubs" className={`scroll-mt-24 rounded-3xl border border-line bg-white p-3.5 lg:p-6 ${section === "stubs" ? "" : "hidden"}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Pay history</p>
@@ -229,7 +236,7 @@ export default function MyPayPage() {
           </section>
 
           {/* 3. W-2 & Tax Documents */}
-          <section id="w2" className="scroll-mt-24 rounded-3xl border border-line bg-white p-5">
+          <section id="w2" className={`scroll-mt-24 rounded-3xl border border-line bg-white p-3.5 lg:p-6 ${section === "tax" ? "" : "hidden"}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Tax documents</p>
@@ -305,7 +312,7 @@ export default function MyPayPage() {
           </section>
 
           {/* 4. Company Documents */}
-          <section id="documents" className="scroll-mt-24 rounded-3xl border border-line bg-white p-5">
+          <section id="documents" className={`scroll-mt-24 rounded-3xl border border-line bg-white p-3.5 lg:p-6 ${section === "documents" ? "" : "hidden"}`}>
             <h2 className="font-display text-2xl text-pine-deep">Company Documents</h2>
             {data.documents.length === 0 ? (
               <p className="mt-2 text-sm text-muted">No company documents uploaded yet.</p>
@@ -322,6 +329,10 @@ export default function MyPayPage() {
               </ul>
             )}
           </section>
+
+          <div className={section === "attestation" ? "" : "hidden"}>
+            <TimesheetAttestation />
+          </div>
         </div>
       ) : null}
     </div>

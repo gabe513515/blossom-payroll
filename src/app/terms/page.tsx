@@ -16,7 +16,8 @@ export default function TermsPage() {
       <div className="mx-auto max-w-3xl px-4 py-10">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Blossom Payroll</p>
         <h1 className="mt-2 font-display text-4xl text-pine-deep">Terms of Service</h1>
-        <p className="mt-3 text-sm text-muted">Last updated: December 24, 2026 · Version 2026-12-24-v4</p>
+        <p className="mt-3 text-sm text-muted">Last updated: December 27, 2026 · Version 2026-12-27-v5</p>
+        <p className="mt-2 text-xs text-muted">Admin note: this legal text should be reviewed by counsel before a live commercial launch.</p>
         <div className="mt-6 grid gap-4 text-sm leading-6 text-ink">
           <p>
             These Terms of Service govern use of the Blossom Payroll website, software, Point of Sale add-on, and related

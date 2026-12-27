@@ -63,6 +63,7 @@ export async function currentPunchState(companyId: number, employeeId: number) {
   const last = rows[0]?.punch_type ?? null;
   return {
     lastPunch: last,
+    lastPunchAt: rows[0]?.punched_at ?? null,
     clockedIn: last === "clock_in" || last === "meal_end" || last === "break_end",
     onMeal: last === "meal_start",
     onBreak: last === "break_start",

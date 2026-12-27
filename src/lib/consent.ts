@@ -1,7 +1,8 @@
 import { sql } from "./db";
+import { appendLegalAcceptance, PRIVACY_VERSION, TERMS_VERSION } from "./legal-acceptance";
 import { HttpError } from "./validate";
 
-export const TERMS_VERSION = "2026-12-22-v2";
+export { TERMS_VERSION };
 
 export function termsAccepted(value: unknown): boolean {
   return value === true || value === "true" || value === "on" || value === 1;
@@ -13,7 +14,12 @@ export function requireTermsAccepted(value: unknown): void {
   }
 }
 
-export async function recordTermsConsent(input: { accountId?: number | null; email: string }): Promise<void> {
+export async function recordTermsConsent(input: {
+  accountId?: number | null;
+  email: string;
+  userId?: string;
+  userAgent?: string;
+}): Promise<void> {
   const email = input.email.trim().toLowerCase();
   if (input.accountId) {
     await sql(
@@ -31,6 +37,21 @@ export async function recordTermsConsent(input: { accountId?: number | null; ema
        set terms_accepted_at = now(), terms_version = $2, updated_at = now()`,
     [email, TERMS_VERSION],
   );
+  const userId = input.userId || (input.accountId ? `password:${input.accountId}` : email);
+  await appendLegalAcceptance({
+    userId,
+    email,
+    documentType: "terms",
+    version: TERMS_VERSION,
+    userAgent: input.userAgent,
+  });
+  await appendLegalAcceptance({
+    userId,
+    email,
+    documentType: "privacy",
+    version: PRIVACY_VERSION,
+    userAgent: input.userAgent,
+  });
 }
 
 export async function termsConsentForEmail(email: string): Promise<{ acceptedAt: string | null; version: string }> {

@@ -1,16 +1,17 @@
 @import "tailwindcss";
 
 :root {
-  --paper: #f4f8ff;
+  /* Blue & White is the permanent logged-in theme. */
+  --paper: #f7faff;
   --card: #ffffff;
-  --ink: #10233f;
+  --ink: #0f2744;
   --muted: #5b6d86;
   --line: #d5e4f6;
-  --pine: #1a6fe0;
-  --pine-deep: #0d3f8f;
-  --copper: #e2558a;
-  --leaf: #1f8a5b;
-  --alert: #c23b45;
+  --pine: #1d4ed8;
+  --pine-deep: #1e3a8a;
+  --copper: #1d4ed8;
+  --leaf: #16a34a;
+  --alert: #991b1b;
   --gold: #c48a1a;
 }
 
@@ -42,8 +43,7 @@ body {
 body {
   margin: 0;
   background:
-    radial-gradient(900px 420px at 0% -10%, rgba(26, 111, 224, 0.16), transparent 55%),
-    radial-gradient(720px 380px at 100% 0%, rgba(226, 85, 138, 0.14), transparent 52%),
+    radial-gradient(900px 420px at 0% -10%, rgba(29, 78, 216, 0.12), transparent 55%),
     var(--paper);
   color: var(--ink);
   font-family: var(--font-outfit), sans-serif;
@@ -57,7 +57,7 @@ textarea {
 }
 
 :focus-visible {
-  outline: 2px solid var(--copper);
+  outline: 2px solid var(--pine);
   outline-offset: 2px;
 }
 

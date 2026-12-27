@@ -1,4 +1,5 @@
 import { requireManager } from "@/lib/access";
+import { recordPayrollApproval, requirePayrollCertification } from "@/lib/compliance";
 import { runPayrollForCompany } from "@/lib/payroll-run";
 import { requireStepUp } from "@/lib/step-up";
 import { writeSecurityEvent } from "@/lib/security-events";
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
     const company = await getCompanyProfile(manager.companyId);
     const schedule = asPayFrequency(company.pay_schedule);
     const frequency = body.frequency == null ? schedule : payFrequency(body.frequency);
+    const signOffName = requirePayrollCertification(body, manager.name);
     const result = await runPayrollForCompany({
       companyId: manager.companyId,
       start,
@@ -26,6 +28,15 @@ export async function POST(request: Request) {
       frequency,
       actorSub: manager.sub,
       actorEmail: manager.email,
+    });
+    await recordPayrollApproval({
+      viewer: manager,
+      payRunId: result.runId,
+      start,
+      end,
+      signOffName,
+      grossTotal: result.grossTotal,
+      netTotal: result.netTotal,
     });
     await writeSecurityEvent({ kind: "payroll_run", actorEmail: manager.email, request, detail: result });
     return Response.json({ ok: true, ...result });

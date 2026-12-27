@@ -21,18 +21,6 @@ create table if not exists security_events (
 );
 create index if not exists security_events_kind_idx on security_events (kind, created_at);
 
-create table if not exists punch_edit_audit (
-  id serial primary key,
-  company_id integer,
-  timesheet_id integer,
-  actor_sub text not null default '',
-  actor_email text not null default '',
-  action text not null,
-  old_values text not null default '{}',
-  new_values text not null default '{}',
-  created_at timestamptz not null default now()
-);
-
 alter table employees add column if not exists bank_verification_status text not null default 'unverified';
 alter table employees add column if not exists microdeposit_a text not null default '';
 alter table employees add column if not exists microdeposit_b text not null default '';

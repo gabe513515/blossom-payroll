@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import type { Benefit, BenefitEnrollment, Employee } from "@/lib/types";
 import { canRunPayroll, useAccess } from "@/components/AccessProvider";
+import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { CustomBenefits } from "@/components/CustomBenefits";
 import { DocumentDesk } from "@/components/DocumentDesk";
 import { Badge, Button, ErrorBanner, PageHeader } from "@/components/ui";
@@ -98,9 +98,9 @@ export default function BenefitsPage() {
           {employees.map((employee) => (
             <div key={employee.id} className="flex flex-col gap-2 rounded-2xl bg-paper px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <Link href={`/directory/${employee.id}`} className="font-medium text-pine">
+                <EmployeeNameButton employeeId={employee.id} className="font-medium text-pine">
                   {employee.firstName} {employee.lastName}
-                </Link>
+                </EmployeeNameButton>
                 <p className="text-xs text-muted">
                   {employee.retirementRate > 0
                     ? `Contributing ${(employee.retirementRate * 100).toFixed(0)}% · company adds 3%`

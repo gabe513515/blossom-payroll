@@ -702,7 +702,7 @@ export function SignInScreen({
                 return;
               }
               if (signup && termsAccepted) {
-                document.cookie = "blossom_terms=2026-12-22-v2; path=/; max-age=1800; samesite=lax";
+                document.cookie = "blossom_terms=2026-12-27-v5; path=/; max-age=1800; samesite=lax";
               }
             }}
             className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full border border-line bg-white px-4 text-sm font-medium text-ink hover:bg-paper"

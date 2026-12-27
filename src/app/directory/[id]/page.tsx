@@ -12,6 +12,7 @@ import type { TerminationType } from "@/lib/types";
 import { payFrequencyLabel } from "@/lib/pay-schedule";
 import type { Employee, OnboardingTask } from "@/lib/types";
 import { canManageHiring, useAccess } from "@/components/AccessProvider";
+import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { VerificationPanel } from "@/components/VerificationPanel";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
@@ -167,9 +168,24 @@ export default function EmployeeRecordPage() {
         title={data ? `${data.employee.firstName} ${data.employee.lastName}` : "Employee record"}
         description="Benefits, 401(k), pay stubs, and year-end totals for this person."
         actions={
-          <Link href={payroll ? "/directory" : "/"} className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm">
-            {payroll ? "Back to directory" : "Back home"}
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {data ? (
+              <EmployeeNameButton employeeId={data.employee.id} className="inline-flex min-h-11 items-center rounded-full bg-pine px-4 text-sm text-white no-underline hover:no-underline">
+                Pay breakdown
+              </EmployeeNameButton>
+            ) : null}
+            {data && canManageHiring(access) ? (
+              <Link
+                href={`/corrective-actions?employeeId=${data.employee.id}`}
+                className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm"
+              >
+                Write-up
+              </Link>
+            ) : null}
+            <Link href={payroll ? "/directory" : "/"} className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm">
+              {payroll ? "Back to directory" : "Back home"}
+            </Link>
+          </div>
         }
       />
       <ErrorBanner message={error} />

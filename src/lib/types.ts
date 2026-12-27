@@ -103,6 +103,8 @@ export type Shift = {
   role: string;
   departmentName: string;
   departmentColor: string;
+  shiftType?: "standard" | "on_call" | "open";
+  status?: "scheduled" | "absent" | "cancelled";
 };
 
 export type Timesheet = {

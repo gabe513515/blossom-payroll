@@ -98,7 +98,7 @@ describe("2. Complete Employee Portal & Job Info / W-2 screen", () => {
     assert.match(myPayApi, /medicare/);
     assert.match(myPayApi, /ptoRequests/);
 
-    assert.match(appShell, /Pay & W-2/);
+    assert.match(appShell, /My Pay/);
     assert.match(appShell, /My Schedule/);
   });
 });

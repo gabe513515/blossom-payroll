@@ -1,36 +1,92 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { canRunPayroll, useAccess } from "@/components/AccessProvider";
+import { Badge, Button, ErrorBanner, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
-import { ManagerOnly } from "@/components/AccessProvider";
-import { Button, ErrorBanner, PageHeader } from "@/components/ui";
+
+type CompanyRow = {
+  email: string;
+  name: string;
+  role: string;
+  termsVersion: string;
+  termsAcceptedAt: string | null;
+  privacyVersion: string;
+  privacyAcceptedAt: string | null;
+  current: boolean;
+};
 
 type QueueRow = { id: number; employee_name: string; hire_date: string; due_date: string; status: string; state: string };
 
 export default function CompliancePage() {
-  return (
-    <ManagerOnly>
-      <ComplianceDesk />
-    </ManagerOnly>
-  );
-}
-
-function ComplianceDesk() {
+  const access = useAccess();
+  const allowed = canRunPayroll(access);
+  const [rows, setRows] = useState<CompanyRow[]>([]);
   const [queue, setQueue] = useState<QueueRow[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    void api<{ queue: QueueRow[] }>("/api/new-hire")
+    if (!allowed) return;
+    api<{ company: CompanyRow[] }>("/api/legal-acceptance?company=1")
+      .then((result) => setRows(result.company ?? []))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load the legal acceptance audit."));
+    api<{ queue: QueueRow[] }>("/api/new-hire")
       .then((result) => setQueue(result.queue))
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load the new-hire queue."));
-  }, []);
+      .catch(() => setQueue([]));
+  }, [allowed]);
+
+  if (!allowed) {
+    return (
+      <div className="grid gap-4">
+        <PageHeader eyebrow="Compliance" title="Legal acceptance" description="Company admins and payroll specialists review Terms and Privacy acceptance." />
+        <p className="text-sm text-muted">This overview is limited to company admins and payroll specialists.</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="grid gap-6">
-      <PageHeader eyebrow="Payroll" title="Compliance" description="State new-hire reporting, workers' compensation payroll, and required customer agreements." />
-      {error ? <ErrorBanner message={error} /> : null}
+    <div className="grid gap-5">
+      <PageHeader
+        eyebrow="Compliance"
+        title="Compliance"
+        description="Legal acceptance, state new-hire reporting, workers' compensation payroll, and required customer agreements."
+      />
+      <ErrorBanner message={error} />
       {notice ? <p className="text-sm text-pine-deep">{notice}</p> : null}
+      <p className="text-sm text-muted">
+        Review the current <Link href="/terms" className="text-pine">Terms of Service</Link> and{" "}
+        <Link href="/privacy" className="text-pine">Privacy Policy</Link>. Legal text should be reviewed by counsel before a live commercial launch.
+      </p>
+      <section className="overflow-x-auto rounded-3xl border border-line bg-card">
+        <table className="min-w-[720px] w-full text-left text-sm">
+          <thead className="bg-paper text-xs uppercase tracking-wide text-muted">
+            <tr>
+              <th className="px-3 py-3">Person</th>
+              <th className="px-3 py-3">Terms</th>
+              <th className="px-3 py-3">Privacy</th>
+              <th className="px-3 py-3">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.email} className="border-t border-line">
+                <td className="px-3 py-3">
+                  <p className="font-medium text-pine-deep">{row.name}</p>
+                  <p className="text-xs text-muted">{row.email}</p>
+                </td>
+                <td className="px-3 py-3">{row.termsAcceptedAt ? `${row.termsVersion} · ${row.termsAcceptedAt}` : "Not recorded"}</td>
+                <td className="px-3 py-3">{row.privacyAcceptedAt ? `${row.privacyVersion} · ${row.privacyAcceptedAt}` : "Not recorded"}</td>
+                <td className="px-3 py-3">
+                  <Badge tone={row.current ? "good" : "warn"}>{row.current ? "Current" : "Needs acceptance"}</Badge>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {rows.length === 0 ? <p className="p-4 text-sm text-muted">No employee emails are on file yet.</p> : null}
+      </section>
       <section className="rounded-3xl border border-line bg-white p-5">
         <h2 className="font-display text-2xl text-pine-deep">New-hire reporting</h2>
         <p className="mt-2 text-sm text-muted">Reports are due within 20 days of the hire date. Download the state-standard file for your agency portal.</p>

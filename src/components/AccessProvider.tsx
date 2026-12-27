@@ -25,6 +25,15 @@ export type Access = {
   email: string;
   linked: boolean;
   emailVerified: boolean;
+  proxy?: {
+    grantId: number;
+    actorEmployeeId: number | null;
+    actorName: string;
+    targetEmployeeId: number;
+    targetName: string;
+    targetRole: string;
+    scopeNote: string;
+  } | null;
   superAdmin: boolean;
   adminViewMode?: "admin" | "manager" | "employee" | "public";
   billingActive: boolean;
