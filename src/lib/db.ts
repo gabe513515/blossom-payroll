@@ -134,7 +134,7 @@ export function toSqliteQuery(text: string): string {
     )
     .replace(/::\s*(text|int|integer|bigint|numeric|boolean|date|time|timestamptz|double precision)\b/g, "")
     .replace(/\bilike\b/gi, "like")
-    .replace(/\bnow\(\)\s*\+\s*interval\s*'(\d+)\s+(day|days|hour|hours)'/gi, "datetime('now', '+$1 $2')")
+    .replace(/\bnow\(\)\s*\+\s*interval\s*'(\d+)\s+(day|days|hour|hours|year|years)'/gi, "datetime('now', '+$1 $2')")
     .replace(/\bnow\(\)/gi, "CURRENT_TIMESTAMP");
 }
 
@@ -144,9 +144,16 @@ function splitStatements(sqlText: string): string[] {
   const statements: string[] = [];
   let current = "";
   let inString = false;
+  let inDollar = false;
   for (let i = 0; i < sqlText.length; i++) {
     const ch = sqlText[i];
-    if (!inString && ch === "-" && sqlText[i + 1] === "-") {
+    if (!inString && ch === "$" && sqlText[i + 1] === "$") {
+      inDollar = !inDollar;
+      current += "$$";
+      i++;
+      continue;
+    }
+    if (!inString && !inDollar && ch === "-" && sqlText[i + 1] === "-") {
       // skip "--" line comments (they may contain ";" or quotes)
       const nl = sqlText.indexOf("\n", i);
       i = nl === -1 ? sqlText.length : nl;
@@ -161,7 +168,7 @@ function splitStatements(sqlText: string): string[] {
       }
       inString = !inString;
     }
-    if (ch === ";" && !inString) {
+    if (ch === ";" && !inString && !inDollar) {
       statements.push(current);
       current = "";
       continue;
@@ -236,6 +243,23 @@ function runMigration(db: DatabaseSync, file: string, migration: string) {
     const statement = stripComments(raw);
     if (!statement) continue;
     if (/^select\s+setval\s*\(/i.test(statement)) continue;
+    if (/^create\s+(or\s+replace\s+)?function\b/i.test(statement)) continue;
+    if (/^drop\s+trigger\b/i.test(statement)) continue;
+    const trigger = statement.match(/^create\s+trigger\s+(\S+)\s+before\s+(update|delete)\s+on\s+(\S+)/i);
+    if (trigger) {
+      db.exec(
+        "create trigger if not exists " +
+          trigger[1] +
+          " before " +
+          trigger[2] +
+          " on " +
+          trigger[3] +
+          " begin select raise(abort, '" +
+          trigger[3] +
+          " is append-only'); end;",
+      );
+      continue;
+    }
     if (/^alter\s+table\s+\S+\s+drop\s+constraint/i.test(statement)) continue;
     if (/^alter\s+table\s+\S+\s+alter\s+column\s+\S+\s+(set|drop)\s+not\s+null/i.test(statement)) continue;
     const addCheck = statement.match(/^alter\s+table\s+\S+\s+add\s+constraint\s+\S+\s+check\b/i);

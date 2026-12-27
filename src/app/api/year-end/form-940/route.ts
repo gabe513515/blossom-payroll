@@ -12,6 +12,12 @@ export async function GET(request: Request) {
     const yearParam = url.searchParams.get("year") ?? "";
     if (!/^\d{4}$/.test(yearParam)) throw new HttpError(400, "Year must be a four-digit year.");
     const year = Number(yearParam);
+    if (url.searchParams.get("format") === "pdf") {
+      const { form940Pdf } = await import("@/lib/tax-forms-pdf");
+      const { pdfResponse } = await import("@/lib/pdf");
+      const worksheet = await calculateForm940(manager.companyId, year);
+      return pdfResponse(`form-940-${year}.pdf`, form940Pdf(worksheet, manager.companyName));
+    }
     if (url.searchParams.get("format") === "csv") {
       const csv = await form940Csv(manager.companyId, year);
       return new Response(csv, {

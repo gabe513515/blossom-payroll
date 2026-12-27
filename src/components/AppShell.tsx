@@ -9,6 +9,7 @@ import { FeedbackLink } from "@/components/FeedbackLink";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { SuperAdminHeaderSwitcher, SuperAdminViewBar } from "@/components/SuperAdminViewBar";
 import { WhatsNewNotice } from "@/components/WhatsNewNotice";
+import { MfaEnrollmentBanner } from "@/components/MfaEnrollmentBanner";
 import { api } from "@/lib/api";
 import { canRenderWithoutAccessCheck } from "@/lib/public-paths";
 import {
@@ -59,9 +60,11 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         { href: "/", label: "Home", icon: Home },
         ...(access.role === "admin" ? [{ href: "/billing", label: "Billing", icon: CreditCard }] : []),
         { href: "/schedule", label: "Schedule", icon: CalendarDays },
-        { href: "/timesheets", label: "Hours", icon: ClipboardCheck },
+        { href: "/timesheets", label: "Timesheet Manager", icon: ClipboardCheck },
         { href: "/pto", label: "PTO", icon: CalendarOff },
         { href: "/payroll", label: "Payroll", icon: Banknote },
+        { href: "/garnishments", label: "Garnishments", icon: Landmark },
+        { href: "/compliance", label: "Compliance", icon: ClipboardList },
         { href: "/pos", label: "POS & Inventory", icon: ShoppingBag },
         { href: "/templates", label: "Templates", icon: ClipboardList },
         { href: "/benefits#retirement", label: "401(k)", icon: Landmark },
@@ -80,7 +83,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
       ? [
           { href: "/", label: "Home", icon: Home },
           { href: "/schedule", label: "Schedule", icon: CalendarDays },
-          { href: "/timesheets", label: "Hours", icon: ClipboardCheck },
+          { href: "/timesheets", label: "Timesheet Manager", icon: ClipboardCheck },
           { href: "/pto", label: "PTO", icon: CalendarOff },
           { href: "/hiring", label: "Hiring", icon: UserPlus },
           { href: "/directory", label: "People", icon: Users },
@@ -115,7 +118,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
       ? [
           { href: "/", label: "Home", icon: Home },
           { href: "/schedule", label: "Schedule", icon: CalendarDays },
-          { href: "/timesheets", label: "Hours", icon: ClipboardCheck },
+          { href: "/timesheets", label: "Timesheet Manager", icon: ClipboardCheck },
           { href: "/pto", label: "PTO", icon: CalendarOff },
         ]
       : [
@@ -272,7 +275,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             Sign out
           </button>
         </header>
-        <main className="flex-1 px-4 py-5 pb-28 sm:px-6 lg:px-8 lg:py-8 lg:pb-8"><WhatsNewNotice />{children}</main>
+        <main className="flex-1 px-4 py-5 pb-28 sm:px-6 lg:px-8 lg:py-8 lg:pb-8"><WhatsNewNotice /><MfaEnrollmentBanner />{children}</main>
         {moreOpen ? (
           <div className="fixed inset-x-3 bottom-20 z-40 rounded-3xl border border-line bg-card p-3 shadow-xl lg:hidden">
             <div className="grid grid-cols-2 gap-2">

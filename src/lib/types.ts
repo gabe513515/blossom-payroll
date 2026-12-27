@@ -150,6 +150,17 @@ export type PayStub = {
   socialSecurity?: number;
   medicare?: number;
   additionalMedicare?: number;
+  localWithholding?: number;
+  sdiWithholding?: number;
+  pfmlWithholding?: number;
+  doubleTimeHours?: number;
+  doubleTimePay?: number;
+  bonusPay?: number;
+  commissionPay?: number;
+  reimbursementPay?: number;
+  garnishmentTotal?: number;
+  mealPenaltyPay?: number;
+  tipMakeupPay?: number;
   eligibleWages: number;
   retirementRate: number;
   retirementEmployee: number;

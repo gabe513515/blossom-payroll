@@ -1,6 +1,12 @@
 import { addDays } from "./dates";
 import { sql } from "./db";
+import { sickLeaveRuleFor } from "./sick-leave";
 import { HttpError } from "./validate";
+
+export function statutorySickLeaveNote(state: string): string {
+  const rule = sickLeaveRuleFor(state);
+  return rule ? `${rule.label}: accrue 1 hour per statutory hours-worked ratio, cap ${rule.annualCap || "none"} hours.` : "";
+}
 
 export type PtoPolicy = {
   annualHours: number;

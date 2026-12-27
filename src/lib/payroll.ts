@@ -1,5 +1,7 @@
 import { addDays, payPeriodFor, startOfWeek } from "./dates";
 import { roundHours, roundMoney } from "./labor";
+import { capElectiveDeferral } from "./benefits-caps";
+import { calculateGarnishments, disposableIncome, type GarnishmentOrder } from "./garnishments";
 import { calculatePayrollTax, MEDICARE_RATE, SOCIAL_SECURITY_RATE } from "./tax";
 import type { Employee, PayFrequency, PayStub, PayrollException, Timesheet } from "./types";
 import { HttpError } from "./validate";
@@ -13,6 +15,8 @@ export type CompanyDeduction = {
 export type OvertimeRules = {
   weeklyHours?: number;
   dailyHours?: number | null;
+  dailyDoubleHours?: number | null;
+  seventhDayOt?: boolean;
   multiplier?: number;
 };
 
@@ -60,9 +64,10 @@ export function splitOvertimeHours(
   dayHours: Array<{ date: string; hours: number }>,
   consumedBefore: Array<{ date: string; hours: number }>,
   rules: OvertimeRules = {},
-): { regularHours: number; overtimeHours: number } {
+): { regularHours: number; overtimeHours: number; doubleTimeHours: number } {
   const weeklyHours = rules.weeklyHours ?? 40;
   const dailyHours = rules.dailyHours ?? null;
+  const dailyDoubleHours = rules.dailyDoubleHours ?? null;
   const byWeek = new Map<string, Array<{ date: string; hours: number; paying: boolean }>>();
 
   function add(date: string, hours: number, paying: boolean) {
@@ -79,19 +84,29 @@ export function splitOvertimeHours(
 
   let regularHours = 0;
   let overtimeHours = 0;
+  let doubleTimeHours = 0;
   for (const rows of byWeek.values()) {
     const dates = [...new Set(rows.map((row) => row.date))].sort();
     let weekRegularPool = 0;
     let payingDailyOt = 0;
+    let payingDailyDt = 0;
     let payingStraight = 0;
+    const workedDates = dates.filter((date) => rows.filter((row) => row.date === date).reduce((sum, row) => sum + row.hours, 0) > 0);
     for (const date of dates) {
       const hours = rows.filter((row) => row.date === date).reduce((sum, row) => sum + row.hours, 0);
       const payingHours = rows.filter((row) => row.date === date && row.paying).reduce((sum, row) => sum + row.hours, 0);
-      const dailyOt = dailyHours != null && dailyHours > 0 ? Math.max(0, hours - dailyHours) : 0;
-      const straight = hours - dailyOt;
+      const seventh = Boolean(rules.seventhDayOt) && workedDates.length >= 7 && date === workedDates[6];
+      const dtThreshold = dailyDoubleHours != null && dailyDoubleHours > 0 ? dailyDoubleHours : null;
+      const dailyDt = dtThreshold != null ? Math.max(0, hours - dtThreshold) : seventh ? Math.max(0, hours - 8) : 0;
+      const otThreshold = seventh ? 0 : dailyHours;
+      const dailyOtBase = otThreshold != null && otThreshold > 0 ? Math.max(0, hours - otThreshold) : seventh ? Math.min(hours, 8) : 0;
+      const dailyOt = Math.max(0, dailyOtBase - dailyDt);
+      const straight = Math.max(0, hours - dailyOt - dailyDt);
       const payingDaily = hours > 0 ? dailyOt * (payingHours / hours) : 0;
-      const payingStraightDay = payingHours - payingDaily;
+      const payingDt = hours > 0 ? dailyDt * (payingHours / hours) : 0;
+      const payingStraightDay = payingHours - payingDaily - payingDt;
       payingDailyOt += payingDaily;
+      payingDailyDt += payingDt;
       payingStraight += payingStraightDay;
       weekRegularPool += straight;
     }
@@ -100,9 +115,22 @@ export function splitOvertimeHours(
     const payingRegular = Math.min(payingStraight, remainingRegular);
     regularHours += payingRegular;
     overtimeHours += payingDailyOt + Math.max(0, payingStraight - payingRegular);
+    doubleTimeHours += payingDailyDt;
   }
 
-  return { regularHours: roundHours(regularHours), overtimeHours: roundHours(overtimeHours) };
+  return {
+    regularHours: roundHours(regularHours),
+    overtimeHours: roundHours(overtimeHours),
+    doubleTimeHours: roundHours(doubleTimeHours),
+  };
+}
+
+export function splitStateOvertimeHours(
+  dayHours: Array<{ date: string; hours: number }>,
+  consumedBefore: Array<{ date: string; hours: number }>,
+  rules: OvertimeRules = {},
+) {
+  return splitOvertimeHours(dayHours, consumedBefore, rules);
 }
 
 export function buildPayStubs(
@@ -118,6 +146,8 @@ export function buildPayStubs(
     ytdMedicareWages?: Map<number, number>;
     overtime?: OvertimeRules;
     deductions?: CompanyDeduction[];
+    garnishments?: Map<number, GarnishmentOrder[]>;
+    extras?: Map<number, { bonus: number; commission: number; reimbursement: number; flat22: boolean }>;
   },
 ): PayStub[] {
   const approved = payable.filter(
@@ -162,16 +192,22 @@ export function buildPayStubs(
 
     const regularHours = split.regularHours;
     const overtimeHours = split.overtimeHours;
+    const doubleTimeHours = split.doubleTimeHours;
+    const extra = options?.extras?.get(employee.id);
     const regularPay = roundMoney(regularHours * employee.payRate);
     const overtimePay = roundMoney(overtimeHours * employee.payRate * multiplier);
+    const doubleTimePay = roundMoney(doubleTimeHours * employee.payRate * 2);
+    const bonusPay = roundMoney(extra?.bonus ?? 0);
+    const commissionPay = roundMoney(extra?.commission ?? 0);
+    const reimbursementPay = roundMoney(extra?.reimbursement ?? 0);
     const tipTotal = roundMoney(tips);
-    const grossPay = roundMoney(regularPay + overtimePay + tipTotal);
+    const grossPay = roundMoney(regularPay + overtimePay + doubleTimePay + tipTotal + bonusPay + commissionPay + reimbursementPay);
     const isContractor = employee.workerType === "1099";
-    const eligibleWages = isContractor ? 0 : roundMoney(regularPay + overtimePay);
-    const retirementEmployee = isContractor ? 0 : roundMoney(eligibleWages * employee.retirementRate);
-    const retirementEmployer = isContractor ? 0 : employee.retirementRate > 0 ? roundMoney(eligibleWages * 0.03) : 0;
+    const eligibleWages = isContractor ? 0 : roundMoney(regularPay + overtimePay + doubleTimePay + bonusPay + commissionPay);
+    const retirementEmployee = isContractor ? 0 : capElectiveDeferral(roundMoney(eligibleWages * employee.retirementRate), 0);
+    const retirementEmployer = isContractor ? 0 : employee.retirementRate > 0 ? roundMoney(Math.min(eligibleWages * 0.03, retirementEmployee)) : 0;
     const deducted = isContractor ? { pretax: 0, posttax: 0, total: 0 } : deductionAmount(grossPay, deductions);
-    const taxable = isContractor ? 0 : roundMoney(Math.max(0, grossPay - retirementEmployee - deducted.pretax));
+    const taxable = isContractor ? 0 : roundMoney(Math.max(0, grossPay - reimbursementPay - retirementEmployee - deducted.pretax));
     const filingStatus = employee.w4FilingStatus === "married_higher" ? "single" : employee.w4FilingStatus || "single";
     const tax = calculatePayrollTax({
       taxableWages: taxable,
@@ -194,7 +230,12 @@ export function buildPayStubs(
       medicareOverride: employee.medicareWithholdingOverride,
       legacyRate: employee.flatWithholdingOverride ? employee.withholdingRate : 0,
     });
-    const withholding = tax.total;
+    const federal = extra?.flat22 && bonusPay > 0 ? roundMoney(tax.federal - (taxable > 0 ? (bonusPay / Math.max(taxable, bonusPay)) * tax.federal : 0) + bonusPay * 0.22) : tax.federal;
+    const taxTotal = roundMoney(tax.total - tax.federal + federal);
+    const disposable = disposableIncome(grossPay, taxTotal);
+    const garnished = calculateGarnishments(options?.garnishments?.get(employee.id) ?? [], disposable);
+    const garnishmentTotal = roundMoney(garnished.reduce((sum, row) => sum + row.amount, 0));
+    const withholding = taxTotal;
 
     stubs.push({
       employeeId: employee.id,
@@ -204,24 +245,33 @@ export function buildPayStubs(
       departmentName: employee.departmentName,
       regularHours: roundHours(regularHours),
       overtimeHours: roundHours(overtimeHours),
+      doubleTimeHours: roundHours(doubleTimeHours),
+      doubleTimePay,
       payRate: employee.payRate,
       regularPay,
       overtimePay,
       tips: tipTotal,
+      bonusPay,
+      commissionPay,
+      reimbursementPay,
       grossPay,
       withholdingRate: employee.withholdingRate,
       withholding,
-      federalWithholding: tax.federal,
+      federalWithholding: federal,
       stateWithholding: tax.state,
+      localWithholding: tax.local,
+      sdiWithholding: tax.sdi,
+      pfmlWithholding: tax.pfml,
       socialSecurity: tax.socialSecurity,
       medicare: tax.medicare,
       additionalMedicare: tax.additionalMedicare,
+      garnishmentTotal,
       eligibleWages,
       retirementRate: employee.retirementRate,
       retirementEmployee,
       retirementEmployer,
       otherDeductions: deducted.total,
-      netPay: roundMoney(grossPay - withholding - retirementEmployee - deducted.total),
+      netPay: roundMoney(grossPay - withholding - retirementEmployee - deducted.total - garnishmentTotal),
     });
   }
 

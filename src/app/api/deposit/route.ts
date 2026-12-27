@@ -1,5 +1,8 @@
 import { requireCompany, viewerJson } from "@/lib/access";
 import { writeAudit } from "@/lib/audit";
+import { startMicrodepositVerification } from "@/lib/bank-verification";
+import { requireStepUp } from "@/lib/step-up";
+import { writeSecurityEvent } from "@/lib/security-events";
 import { decryptSecret, encryptSecret, last4 } from "@/lib/crypto-secret";
 import { sql } from "@/lib/db";
 import { getEmployee } from "@/lib/queries";
@@ -11,6 +14,7 @@ export async function PATCH(request: Request) {
   try {
     const viewer = await requireCompany(request);
     if (viewer instanceof Response) return viewer;
+    await requireStepUp(request);
     const body = asRecord(await request.json());
     const employeeId = requiredId(body.employeeId, "Employee");
     const payroll = viewer.role === "admin" || viewer.role === "specialist";
@@ -50,6 +54,7 @@ export async function PATCH(request: Request) {
            ach_authorized_at = case when $7 then ach_authorized_at else null end,
            ach_authorized_version = case when $7 then ach_authorized_version else null end,
            ach_authorized_ip = case when $7 then ach_authorized_ip else null end,
+           bank_verification_status = case when $7 then bank_verification_status else 'unverified' end,
            updated_at = now()
        where id = $5 and company_id = $6`,
       [encryptSecret(routing), encryptSecret(account), accountType, last4(account), employeeId, viewer.companyId, unchanged],
@@ -63,7 +68,9 @@ export async function PATCH(request: Request) {
       entityId: employeeId,
       newValues: { last4: account.slice(-4) },
     });
-    return viewerJson({ ok: true, bankAccountLast4: account.slice(-4) });
+    if (!unchanged) await startMicrodepositVerification(viewer.companyId, employeeId);
+    await writeSecurityEvent({ kind: "bank_account_change", actorEmail: viewer.email, request, detail: { employeeId, last4: account.slice(-4) } });
+    return viewerJson({ ok: true, bankAccountLast4: account.slice(-4), verification: unchanged ? "unchanged" : "pending_verification" });
   } catch (error) {
     return jsonError(error);
   }

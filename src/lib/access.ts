@@ -2,6 +2,9 @@ import { getIdentity } from "../../cursor/identity";
 import { passwordAccountForSub } from "./accounts";
 import { sql } from "./db";
 import { readAdminViewCookie, resolveAdminViewCompany, resolveAdminViewEmployee } from "./admin-view";
+import { guardMutation } from "./csrf";
+import { mfaEnrollmentRequired } from "./mfa-policy";
+import { clientKey, rateLimit } from "./rate-limit";
 import { readSession } from "./session";
 import { isSuperAdminEmail } from "./super-admin-emails";
 import type { Employee } from "./types";
@@ -218,15 +221,19 @@ async function firmCompany(identity: SignedIn): Promise<{ company_id: number; co
   return undefined;
 }
 
+function identityBypassAllowed(): boolean {
+  return process.env.NODE_ENV !== "production";
+}
+
 async function signedInPerson(request: Request): Promise<SignedIn | Response> {
-  const identity = await getIdentity(request);
+  const identity = identityBypassAllowed() ? await getIdentity(request) : null;
   // getIdentity falls back to the simulated dev viewer whenever CURSOR_APP_ID and
   // VERCEL are unset, which is also true on Render. Never trust that simulated
   // viewer in a production build: otherwise every anonymous visitor (and every
   // crawler) is treated as a signed-in payroll specialist and boots the database.
   const simulatedInProduction =
-    identity.verified && identity.simulated && process.env.NODE_ENV === "production";
-  if (identity.verified && !identity.simulated && !simulatedInProduction) {
+    Boolean(identity?.verified && identity.simulated && process.env.NODE_ENV === "production");
+  if (identity?.verified && !identity.simulated && !simulatedInProduction) {
     if (identity.kind !== "person") return accessDenied("This app is for signed-in people.");
     return {
       sub: identity.sub,
@@ -239,7 +246,7 @@ async function signedInPerson(request: Request): Promise<SignedIn | Response> {
   }
   const session = await readSession(request);
   if (!session) {
-    if (identity.verified && identity.simulated && !simulatedInProduction) {
+    if (identity?.verified && identity.simulated && !simulatedInProduction) {
       if (identity.kind !== "person") return accessDenied("This app is for signed-in people.");
       return {
         sub: identity.sub,
@@ -279,6 +286,17 @@ async function signedInPerson(request: Request): Promise<SignedIn | Response> {
 }
 
 export async function requireViewer(request: Request): Promise<Viewer | Response> {
+  try {
+    guardMutation(request);
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      if (!(await rateLimit(clientKey(request, "api-auth"), 300, 60 * 1000))) {
+        return Response.json({ error: "Too many requests. Try again in a minute." }, { status: 429, headers: privateHeaders });
+      }
+    }
+  } catch (error) {
+    if (error instanceof HttpError) return accessDenied(error.message, error.status);
+    throw error;
+  }
   const identity = await signedInPerson(request);
   if (identity instanceof Response) return identity;
 
@@ -498,6 +516,18 @@ export async function requireManager(request: Request): Promise<CompanyViewer | 
   if (viewer instanceof Response) return viewer;
   if (!runsPayroll(viewer.role)) {
     return accessDenied("Company admins and payroll specialists only.");
+  }
+  if (await mfaEnrollmentRequired(viewer)) {
+    return Response.json(
+      { error: "Turn on authenticator or email two-factor authentication before using payroll admin tools.", code: "mfa_required" },
+      { status: 403, headers: privateHeaders },
+    );
+  }
+  if (viewer.role === "admin" || viewer.role === "specialist") {
+    const session = await readSession(request);
+    if (session?.sid) {
+      await sql("update auth_sessions set idle_timeout_minutes = 30 where id = $1", [session.sid]).catch(() => undefined);
+    }
   }
   return viewer;
 }

@@ -1,5 +1,7 @@
 import { accountSub, signInPasswordAccount } from "@/lib/accounts";
+import { assertLoginAllowed, clearLoginFailures, recordLoginFailure } from "@/lib/login-lockout";
 import { accountKey, clientKey, rateLimit } from "@/lib/rate-limit";
+import { writeSecurityEvent } from "@/lib/security-events";
 import { createPendingTwoFactorCookie, createSessionCookie } from "@/lib/session";
 import { createLoginChallenge, twoFactorRequired, twoFactorState } from "@/lib/two-factor";
 import { asRecord, emailAddress, HttpError, jsonError } from "@/lib/validate";
@@ -16,7 +18,18 @@ export async function POST(request: Request) {
     if (email && !(await rateLimit(accountKey("signin", email), 8, 15 * 60 * 1000))) {
       throw new HttpError(429, "Too many sign-in attempts. Try again later.");
     }
-    const account = await signInPasswordAccount(body);
+    if (email) await assertLoginAllowed(email);
+    let account;
+    try {
+      account = await signInPasswordAccount(body);
+    } catch (error) {
+      if (email) {
+        await recordLoginFailure(email);
+        await writeSecurityEvent({ kind: "failed_login", actorEmail: email, request });
+      }
+      throw error;
+    }
+    if (email) await clearLoginFailures(email);
     const state = await twoFactorState(account.id);
     if (twoFactorRequired(state)) {
       const challenge = await createLoginChallenge({

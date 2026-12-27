@@ -1,6 +1,7 @@
 import { requireCompany, runsPayroll, viewerJson } from "@/lib/access";
 import { writeAudit } from "@/lib/audit";
 import { sql } from "@/lib/db";
+import { encryptDocumentPayload } from "@/lib/crypto-secret";
 import { checkUploadedDocument, MAX_DOCUMENT_BYTES, storeDocumentBytes } from "@/lib/storage";
 import { HttpError, jsonError } from "@/lib/validate";
 
@@ -61,7 +62,7 @@ export async function POST(request: Request) {
         bytes.length,
         stored.kind,
         stored.key,
-        stored.contentBase64,
+        stored.kind === "postgres" ? encryptDocumentPayload(stored.contentBase64) : stored.contentBase64,
         viewer.sub,
       ],
     );

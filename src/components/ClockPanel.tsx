@@ -147,8 +147,8 @@ export function ClockPanel({ large = false, onPunch }: { large?: boolean; onPunc
       {locationNote ? <p className="mt-2 text-sm text-muted">{locationNote}</p> : null}
       {error ? <p className="mt-2 text-sm text-alert">{error}</p> : null}
       <div className={`mt-3 flex flex-wrap gap-2 ${large ? "grid grid-cols-2" : ""}`}>
-        <Button className={large ? "min-h-14 text-base" : ""} disabled={busy || Boolean(state?.clockedIn)} onClick={() => void punch("clock_in")}>
-          Clock in
+        <Button className={`${large ? "min-h-14 text-base" : ""} !bg-[#16a34a] !text-white hover:!bg-[#15803d]`} disabled={busy || Boolean(state?.clockedIn)} onClick={() => void punch("clock_in")}>
+          Clock In
         </Button>
         <Button variant="secondary" disabled={busy || !state?.clockedIn || state.onMeal} onClick={() => void punch("meal_start")}>
           Start meal
@@ -162,8 +162,8 @@ export function ClockPanel({ large = false, onPunch }: { large?: boolean; onPunc
         <Button variant="secondary" disabled={busy || !state?.onBreak} onClick={() => void punch("break_end")}>
           End break
         </Button>
-        <Button className={large ? "min-h-14 text-base" : ""} disabled={busy || !state?.clockedIn} onClick={() => void punch("clock_out")}>
-          Clock out
+        <Button className={`${large ? "min-h-14 text-base" : ""} !bg-[#7f1d1d] !text-white hover:!bg-[#641616]`} disabled={busy || !state?.clockedIn} onClick={() => void punch("clock_out")}>
+          Clock Out
         </Button>
       </div>
     </section>

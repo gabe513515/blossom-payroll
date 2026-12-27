@@ -254,7 +254,12 @@ export default function MyPayPage() {
                   <div key={row.year} className="rounded-2xl border border-line/80 bg-paper p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-semibold text-pine-deep">Tax Year {row.year} ({taxFormLabel} Summary)</p>
-                      <span className="text-xs font-medium text-muted">Pulled from payroll records</span>
+                      <a
+                        href={`/api/payroll/w2-pdf?year=${row.year}`}
+                        className="text-xs font-semibold text-pine underline"
+                      >
+                        Download {taxFormLabel} PDF
+                      </a>
                     </div>
                     <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
                       <div className="rounded-xl bg-white p-3">

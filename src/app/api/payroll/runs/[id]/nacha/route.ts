@@ -1,7 +1,10 @@
 import { requireManager } from "@/lib/access";
+import { decryptSecret } from "@/lib/crypto-secret";
 import { decryptedBank } from "@/lib/queries";
 import { sql } from "@/lib/db";
 import { buildNachaFile, isValidAbaRouting, NachaError, normalizeEin, type NachaEntry } from "@/lib/nacha";
+import { requireStepUp } from "@/lib/step-up";
+import { writeSecurityEvent } from "@/lib/security-events";
 import { asPayFrequency } from "@/lib/pay-schedule";
 import { paydayFor } from "@/lib/payroll";
 import { HttpError, jsonError, requiredId } from "@/lib/validate";
@@ -27,6 +30,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   try {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
+    await requireStepUp(request);
     const rawId = (await context.params).id;
     if (!/^\d{1,10}$/.test(rawId)) throw new HttpError(404, "Pay run was not found.");
     const runId = requiredId(rawId, "Pay run");
@@ -51,7 +55,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     // Optional query overrides (not saved): ?routing=&ein=&bankName=&companyName=&effectiveDate=
     const url = new URL(request.url);
     const bankRouting = (url.searchParams.get("routing") ?? company.ach_bank_routing ?? "").replace(/\s/g, "");
-    const ein = normalizeEin(url.searchParams.get("ein") ?? company.ein ?? "");
+    const ein = normalizeEin(url.searchParams.get("ein") ?? decryptSecret(company.ein ?? ""));
     const bankName = url.searchParams.get("bankName") ?? company.ach_bank_name ?? "";
     const companyName = url.searchParams.get("companyName") ?? company.name;
 
@@ -104,6 +108,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       throw error;
     }
 
+    await writeSecurityEvent({ kind: "nacha_export", actorEmail: manager.email, request, detail: { runId } });
     return new Response(file.content, {
       headers: {
         "content-type": "text/plain; charset=utf-8",

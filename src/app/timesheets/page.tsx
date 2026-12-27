@@ -127,7 +127,7 @@ export default function TimesheetsPage() {
     <div>
       <PageHeader
         eyebrow="Timesheets"
-        title={approver ? "Pay period review" : "My hours"}
+        title={approver ? "Timesheet Manager" : "My hours"}
         description={
           manager
             ? "Adjust punches, leave a manager note, then approve or flag the entry before payroll closes."

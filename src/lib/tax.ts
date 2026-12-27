@@ -1,5 +1,7 @@
 import { roundMoney } from "./labor";
 import { periodsPerYear } from "./pay-schedule";
+import { calculateDisabilityWithholding } from "./suta";
+import { calculateLocalIncomeTax, calculateStateIncomeTax } from "./state-tax";
 import type { PayFrequency } from "./types";
 
 export const TAX_YEAR = 2026;
@@ -20,7 +22,9 @@ export type TaxInput = {
   filingStatus?: string;
   extraWithholding?: number;
   state?: string;
+  locality?: string;
   ytdSocialSecurityWages?: number;
+  ytdStateWages?: number;
   federalOverride?: number | null;
   stateOverride?: number | null;
   socialSecurityOverride?: number | null;
@@ -40,14 +44,19 @@ export type TaxBreakdown = {
   medicare: number;
   /** 0.9% Additional Medicare Tax on Medicare wages above $200,000 year to date. */
   additionalMedicare: number;
+  local?: number;
+  sdi?: number;
+  pfml?: number;
   total: number;
+  engine?: "blossom" | "check";
 };
 
-const STATE_RATES: Record<string, number> = {
-  AL: 0.05, AK: 0, AZ: 0.025, AR: 0.044, CA: 0.06, CO: 0.044, CT: 0.05, DE: 0.052,
-  DC: 0.06, FL: 0, GA: 0.0539, HI: 0.07, ID: 0.058, IL: 0.0495, IN: 0.03, IA: 0.038,
-  KS: 0.052, KY: 0.04, LA: 0.03, ME: 0.058, MD: 0.0475, MA: 0.05, MI: 0.0425, MN: 0.068,
-  MS: 0.047, MO: 0.047, MT: 0.059, NE: 0.052, NV: 0, NH: 0, NJ: 0.055, NM: 0.049,
+/** Kept for callers that still display a headline rate; withholding uses progressive brackets. */
+export const STATE_RATES: Record<string, number> = {
+  AL: 0.05, AK: 0, AZ: 0.025, AR: 0.039, CA: 0.06, CO: 0.044, CT: 0.05, DE: 0.052,
+  DC: 0.06, FL: 0, GA: 0.0519, HI: 0.07, ID: 0.05695, IL: 0.0495, IN: 0.03, IA: 0.038,
+  KS: 0.052, KY: 0.035, LA: 0.03, ME: 0.058, MD: 0.0475, MA: 0.05, MI: 0.0425, MN: 0.068,
+  MS: 0.044, MO: 0.047, MT: 0.059, NE: 0.052, NV: 0, NH: 0, NJ: 0.055, NM: 0.049,
   NY: 0.06, NC: 0.0425, ND: 0.0195, OH: 0.035, OK: 0.0475, OR: 0.08, PA: 0.0307,
   RI: 0.0475, SC: 0.062, SD: 0, TN: 0, TX: 0, UT: 0.0455, VT: 0.066, VA: 0.0575,
   WA: 0, WV: 0.0482, WI: 0.053, WY: 0,
@@ -79,9 +88,28 @@ export function calculatePayrollTax(input: TaxInput): TaxBreakdown {
   if (input.federalOverride != null) federal = roundMoney(Math.max(0, input.federalOverride));
 
   const stateCode = (input.state ?? "").trim().toUpperCase();
-  const stateRate = stateCode ? (STATE_RATES[stateCode] ?? 0.04) : 0;
-  let state = roundMoney(wages * stateRate);
+  let state = stateCode
+    ? calculateStateIncomeTax({
+        state: stateCode,
+        annualWages: wages * periods,
+        filingStatus,
+        periods,
+      })
+    : 0;
   if (input.stateOverride != null) state = roundMoney(Math.max(0, input.stateOverride));
+  const local = calculateLocalIncomeTax({
+    locality: input.locality ?? "",
+    annualWages: wages * periods,
+    filingStatus,
+    periods,
+    stateTaxAnnual: state * periods,
+  });
+  const disability = calculateDisabilityWithholding({
+    state: stateCode,
+    wages,
+    ytdWages: input.ytdStateWages ?? input.ytdSocialSecurityWages ?? 0,
+    workerType: input.workerType,
+  });
 
   const remainingSs = Math.max(0, SOCIAL_SECURITY_WAGE_BASE - Math.max(0, input.ytdSocialSecurityWages ?? 0));
   let socialSecurity = roundMoney(Math.min(wages, remainingSs) * SOCIAL_SECURITY_RATE);
@@ -105,7 +133,11 @@ export function calculatePayrollTax(input: TaxInput): TaxBreakdown {
     socialSecurity,
     medicare,
     additionalMedicare,
-    total: roundMoney(federal + state + socialSecurity + medicare + additionalMedicare),
+    local,
+    sdi: disability.sdi,
+    pfml: disability.pfml,
+    total: roundMoney(federal + state + local + disability.sdi + disability.pfml + socialSecurity + medicare + additionalMedicare),
+    engine: (process.env.CHECK_API_KEY?.trim() ?? "") !== "" ? "check" : "blossom",
   };
 }
 

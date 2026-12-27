@@ -263,3 +263,31 @@ export function buildAccountingJournal(input: {
     csv: csvRows.join("\n"),
   };
 }
+
+export function buildIifJournal(result: AccountingJournalResult): string {
+  const header = "!TRNS\tDATE\tACCNT\tAMOUNT\tMEMO\n!SPL\tDATE\tACCNT\tAMOUNT\tMEMO\n!ENDTRNS";
+  const rows: string[] = [header];
+  const byRef = new Map<string, JournalEntryLine[]>();
+  for (const line of result.lines) {
+    const list = byRef.get(line.reference) ?? [];
+    list.push(line);
+    byRef.set(line.reference, list);
+  }
+  for (const [reference, lines] of byRef) {
+    lines.forEach((line, index) => {
+      const amount = line.debit > 0 ? line.debit : -line.credit;
+      const kind = index === 0 ? "TRNS" : "SPL";
+      rows.push(`${kind}\t${line.date}\t${line.accountName}\t${amount.toFixed(2)}\t${reference} ${line.memo}`);
+    });
+    rows.push("ENDTRNS");
+  }
+  return rows.join("\n");
+}
+
+export const DEFAULT_ACCOUNT_MAP = {
+  wages: "6100",
+  employerTax: "6110",
+  cash: "1000",
+  federalPayable: "2100",
+  statePayable: "2110",
+};

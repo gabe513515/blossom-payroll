@@ -75,6 +75,19 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         JSON.stringify({ clockIn, clockOut, breakMinutes, status, managerNote, tips }),
       ],
     );
+    await sql(
+      `insert into punch_edit_audit (company_id, timesheet_id, actor_sub, actor_email, action, old_values, new_values)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [
+        manager.companyId,
+        id,
+        manager.sub,
+        manager.email,
+        "timesheet_edit",
+        JSON.stringify(existing),
+        JSON.stringify({ clockIn, clockOut, breakMinutes, status, managerNote, tips }),
+      ],
+    ).catch(() => undefined);
     await writeAudit({
       companyId: manager.companyId,
       actorSub: manager.sub,
