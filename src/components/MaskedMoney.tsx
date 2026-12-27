@@ -6,7 +6,7 @@ export function MaskedMoney({ value, visible, suffix = "" }: { value: number; vi
   if (!visible) {
     return (
       <span aria-label="Pay amount hidden" className="font-medium tracking-wide">
-        $***
+        ****
       </span>
     );
   }
@@ -15,5 +15,17 @@ export function MaskedMoney({ value, visible, suffix = "" }: { value: number; vi
       {money(value)}
       {suffix}
     </span>
+  );
+}
+
+export function PayRevealToggle({ visible, onToggle }: { visible: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      className="min-h-11 rounded-full border border-line bg-white px-3 text-sm text-pine-deep"
+      onClick={onToggle}
+    >
+      {visible ? "Hide pay" : "Show pay"}
+    </button>
   );
 }

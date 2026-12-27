@@ -2,6 +2,7 @@ import { requireManager } from "@/lib/access";
 import { decryptSecret, encryptSecret } from "@/lib/crypto-secret";
 import { sql } from "@/lib/db";
 import { isValidAbaRouting, normalizeEin } from "@/lib/nacha";
+import { requireStepUp } from "@/lib/step-up";
 import { asRecord, HttpError, jsonError, optionalString } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ async function loadSettings(companyId: number) {
   return {
     companyName: row.name,
     ein: decryptSecret(row.ein ?? ""),
-    bankRouting: row.ach_bank_routing ?? "",
+    bankRouting: decryptSecret(row.ach_bank_routing ?? ""),
     bankName: row.ach_bank_name ?? "",
   };
 }
@@ -38,6 +39,7 @@ export async function PUT(request: Request) {
   try {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
+    await requireStepUp(request);
     const body = asRecord(await request.json());
     const ein = normalizeEin(optionalString(body.ein, "EIN", 12));
     const bankRouting = optionalString(body.bankRouting, "Bank routing number", 9).replace(/\s/g, "");
@@ -48,7 +50,7 @@ export async function PUT(request: Request) {
     }
     await sql(
       "update companies set ein = $1, ach_bank_routing = $2, ach_bank_name = $3 where id = $4",
-      [ein ? encryptSecret(ein) : "", bankRouting, bankName, manager.companyId],
+      [ein ? encryptSecret(ein) : "", bankRouting ? encryptSecret(bankRouting) : "", bankName, manager.companyId],
     );
     return Response.json(await loadSettings(manager.companyId), { headers: { "cache-control": "private, no-store" } });
   } catch (error) {

@@ -36,6 +36,14 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       [rehiredAt, id, manager.companyId],
     );
 
+    const { enqueueNewHireReport } = await import("@/lib/new-hire");
+    await enqueueNewHireReport({
+      companyId: manager.companyId,
+      employeeId: id,
+      hireDate: rehiredAt,
+      state: existing.taxState || company.tax_state || "",
+    }).catch(() => undefined);
+
     await writeAudit({
       companyId: manager.companyId,
       actorSub: manager.sub,

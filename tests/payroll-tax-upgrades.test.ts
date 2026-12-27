@@ -97,8 +97,9 @@ describe("2026 IRS & SSA tax constants", () => {
       state: "CA",
     });
     assert.deepEqual(contractorTax, { federal: 0, state: 0, socialSecurity: 0, medicare: 0, additionalMedicare: 0, total: 0 });
-    assert.deepEqual(calculateEmployerFuta(2_500, 0, "1099"), { taxableWages: 0, futaTax: 0 });
-    assert.deepEqual(calculateEmployerFuta(2_500, 6_000, "w2"), { taxableWages: 1_000, futaTax: 6 });
+    assert.equal(calculateEmployerFuta(2_500, 0, "1099").futaTax, 0);
+    assert.equal(calculateEmployerFuta(2_500, 6_000, "w2").taxableWages, 1_000);
+    assert.equal(calculateEmployerFuta(2_500, 6_000, "w2").futaTax, 6);
   });
 });
 

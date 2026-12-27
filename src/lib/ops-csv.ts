@@ -1,8 +1,6 @@
-export function csvCell(value: string | number | null | undefined): string {
-  const text = value == null ? "" : String(value);
-  if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
-  return text;
-}
+import { csvCell } from "./csv";
+
+export { csvCell };
 
 export function toCsv(
   headers: Array<string | number>,

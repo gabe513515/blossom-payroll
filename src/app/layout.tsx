@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Fraunces, Outfit } from "next/font/google";
 import { AppShell } from "@/components/AppShell";
 import { FeedbackBox } from "@/components/FeedbackBox";
@@ -63,13 +64,14 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <html lang="en">
+    <html lang="en" data-csp-nonce={nonce}>
       <body className={`${outfit.variable} ${fraunces.variable} antialiased`}>
         <a
           href="#main-content"

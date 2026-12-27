@@ -1,12 +1,9 @@
 import { requireApprover } from "@/lib/access";
 import { listPunchEditAudit } from "@/lib/compliance";
+import { csvCell } from "@/lib/csv";
 import { jsonError } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
-
-function csvCell(value: string): string {
-  return `"${value.replaceAll('"', '""')}"`;
-}
 
 export async function GET(request: Request) {
   try {

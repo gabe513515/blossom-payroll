@@ -8,6 +8,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   try {
     const viewer = await requireManager(request);
     if (viewer instanceof Response) return viewer;
+    const { requireStepUp } = await import("@/lib/step-up");
+    await requireStepUp(request);
     if (viewer.proxy) throw new HttpError(400, "Stop proxying before changing delegate grants.");
     const id = requiredId((await context.params).id, "Grant");
     const body = asRecord(await request.json());

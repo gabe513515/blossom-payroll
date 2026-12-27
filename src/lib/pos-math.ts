@@ -1,3 +1,4 @@
+import { csvCell } from "./csv";
 import { businessDateOf } from "./dates";
 
 export type PosCartLineInput = {
@@ -331,7 +332,7 @@ export function restockSheetCsv(rows: RestockSuggestion[]): string {
       row.suggestedOrderQty,
       csvCell(row.supplierName),
       (row.estimatedRestockCostCents / 100).toFixed(2),
-      row.reason,
+      csvCell(row.reason),
     ].join(","),
   );
   return [header.join(","), ...lines].join("\n");
@@ -357,12 +358,6 @@ export function pnlCsv(summary: PosPnlSummary, periodLabel: string): string {
 
 function dollars(cents: number): string {
   return (cents / 100).toFixed(2);
-}
-
-function csvCell(value: string | number): string {
-  const text = String(value);
-  if (/[",\n]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
-  return text;
 }
 
 export const SAMPLE_POS_ITEMS = [

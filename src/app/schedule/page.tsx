@@ -25,6 +25,10 @@ type ScheduleResponse = {
   overtimeRisks: OvertimeRisk[];
   coverageRules?: Array<{ department: string; start: string; end: string; min: number }>;
   timeOff?: Array<{ employeeId: number; startsOn: string; endsOn: string }>;
+  scheduleChangeInbox?: {
+    unreadCount: number;
+    alerts: Array<{ id: number; employeeName?: string; detail: string; read: boolean; createdAt: string }>;
+  };
 };
 
 type Draft = {
@@ -73,7 +77,7 @@ const emptyDraft = (employeeId: number, date: string): Draft => ({
 
 export default function SchedulePage() {
   const access = useAccess();
-  const manager = access.level === "manager";
+  const manager = access.level === "manager" || access.role === "manager" || access.role === "admin" || access.role === "specialist";
   const canSeeTeam = manager || access.role === "manager" || access.role !== "employee" || access.employeeId != null;
   const [tab, setTab] = useState<"mine" | "team">(access.role === "employee" ? "mine" : "team");
   const [week, setWeek] = useState(startOfWeek(businessToday()));
@@ -268,9 +272,9 @@ export default function SchedulePage() {
           <div
             className={`min-w-[168px] rounded-3xl border px-4 py-2 text-right shadow-sm ${
               coverage.status === "Under"
-                ? "border-[#f0c2c6] bg-[#fff1f2]"
+                ? "border-[#c9daf8] bg-[#eef4ff]"
                 : coverage.status === "Over"
-                  ? "border-[#f0d7a2] bg-[#fff6e4]"
+                  ? "border-[#c9daf8] bg-white"
                   : "border-[#b7e0cc] bg-[#eef8f3]"
             }`}
           >
@@ -529,6 +533,26 @@ export default function SchedulePage() {
             </Button>
           </div>
         </Modal>
+      ) : null}
+
+      {tab === "team" && manager && (teamData?.scheduleChangeInbox?.unreadCount ?? 0) > 0 ? (
+        <section className="mb-4 rounded-3xl border border-line bg-white p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-medium text-pine-deep">Employee Schedule Change inbox</h2>
+            <Badge tone="warn">{teamData?.scheduleChangeInbox?.unreadCount} unread</Badge>
+          </div>
+          <ul className="mt-3 grid gap-2 text-sm">
+            {(teamData?.scheduleChangeInbox?.alerts ?? [])
+              .filter((alert) => !alert.read)
+              .slice(0, 8)
+              .map((alert) => (
+                <li key={alert.id} className="rounded-2xl bg-paper px-3 py-2">
+                  <p className="font-medium text-pine-deep">{alert.employeeName ?? "Employee"}</p>
+                  <p className="text-muted">{alert.detail}</p>
+                </li>
+              ))}
+          </ul>
+        </section>
       ) : null}
 
       {tab === "team" && manager ? <TimesheetManagerViewTabs view={managerView} onChange={setManagerView} /> : null}

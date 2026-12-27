@@ -9,6 +9,8 @@ export async function POST(request: Request) {
   try {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
+    const { requireStepUp } = await import("@/lib/step-up");
+    await requireStepUp(request);
     if (!isCheckConfigured()) {
       return viewerJson({ error: CHECK_SETUP_NOTE, code: "check_not_configured", configured: false }, 503);
     }

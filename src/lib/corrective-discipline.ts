@@ -74,7 +74,7 @@ export function isDisciplinaryLevel(value: unknown): value is DisciplinaryLevel 
 export function offenseTierLabel(tier: OffenseTier): string {
   if (tier === "regular") return "Regular";
   if (tier === "moderate") return "Moderate";
-  return "Serious offense";
+  return "Serious";
 }
 
 export function disciplinaryLevelLabel(level: DisciplinaryLevel): string {

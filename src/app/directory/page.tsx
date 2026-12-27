@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Download, Plus, Search, Upload } from "lucide-react";
 import { buildEmployeeCsvTemplate, parseEmployeeCsv, type EmployeeCsvParseResult } from "@/lib/employee-csv";
-import { api, money } from "@/lib/api";
+import { api } from "@/lib/api";
 import { businessToday } from "@/lib/dates";
 import { TEXAS_FINAL_PAY_NOTICE } from "@/lib/legal-disclosures";
-import { texasFinalPayDeadline } from "@/lib/termination";
+import { finalPayDeadline } from "@/lib/termination";
 import { asPayFrequency, payFrequencyLabel } from "@/lib/pay-schedule";
 import type { AccessLevel, Department, Employee, EmployeeStatus, JobRole, PayFrequency, TerminationType, WorkerType } from "@/lib/types";
 import { canManageHiring, canRunPayroll, useAccess } from "@/components/AccessProvider";
+import { MaskedMoney, PayRevealToggle } from "@/components/MaskedMoney";
 import {
   emptyOfferDraft,
   i9Label,
@@ -144,6 +145,7 @@ function DirectoryDesk() {
   const [departmentId, setDepartmentId] = useState("all");
   const [status, setStatus] = useState("all");
   const [error, setError] = useState("");
+  const [payVisible, setPayVisible] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   const [offerDraft, setOfferDraft] = useState<OfferDraft | null>(null);
@@ -318,6 +320,7 @@ function DirectoryDesk() {
         description="Search the roster, assign company roles, and keep pay rate and contact details current."
         actions={
           <>
+            <PayRevealToggle visible={payVisible} onToggle={() => setPayVisible((open) => !open)} />
             <Link href="/company" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm">
               Manage roles
             </Link>
@@ -482,7 +485,7 @@ function DirectoryDesk() {
             <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
               <div>
                 <dt className="text-xs text-muted">Pay rate</dt>
-                <dd>{money(employee.payRate)}/hr</dd>
+                <dd><MaskedMoney value={employee.payRate} visible={payVisible} suffix="/hr" /></dd>
               </div>
               <div>
                 <dt className="text-xs text-muted">Withholding</dt>
@@ -992,7 +995,8 @@ function DirectoryDesk() {
               <strong>Final paycheck timing:</strong> {TEXAS_FINAL_PAY_NOTICE}
             </p>
             {(() => {
-              const deadline = texasFinalPayDeadline({
+              const deadline = finalPayDeadline({
+                state: termTarget.taxState || "TX",
                 separation: termType === "voluntary" || termType === "involuntary" ? termType : "other",
                 separationDate: termDate || businessToday(),
                 payFrequency: paySchedule,

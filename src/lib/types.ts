@@ -70,6 +70,9 @@ export type Employee = {
   achAuthorizedAt?: string | null;
   achAuthorizedVersion?: string;
   taxState?: string;
+  locality?: string;
+  tipCredit?: boolean;
+  tippedWage?: number | null;
   federalWithholdingOverride?: number | null;
   stateWithholdingOverride?: number | null;
   ssWithholdingOverride?: number | null;
@@ -163,6 +166,7 @@ export type PayStub = {
   garnishmentTotal?: number;
   mealPenaltyPay?: number;
   tipMakeupPay?: number;
+  garnishmentLines?: Array<{ id: number; amount: number; payee: string }>;
   eligibleWages: number;
   retirementRate: number;
   retirementEmployee: number;

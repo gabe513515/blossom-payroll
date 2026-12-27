@@ -1,5 +1,7 @@
 import { requireManager } from "@/lib/access";
 import { csvCell } from "@/lib/csv";
+import { requireStepUp } from "@/lib/step-up";
+import { clientKey, rateLimit } from "@/lib/rate-limit";
 import { isIsoDate } from "@/lib/dates";
 import { loadPayroll } from "@/lib/payroll-data";
 import { contractor1099SummaryCsv, w2ReadinessChecklist, yearEndSummaryCsv } from "@/lib/year-end";
@@ -11,6 +13,10 @@ export async function GET(request: Request) {
   try {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
+    await requireStepUp(request);
+    if (!(await rateLimit(clientKey(request, "payroll-export"), 30, 15 * 60 * 1000))) {
+      throw new HttpError(429, "Too many payroll exports. Try again later.");
+    }
     const url = new URL(request.url);
     const year = url.searchParams.get("year");
     if (year) {

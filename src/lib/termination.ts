@@ -24,27 +24,69 @@ export function texasFinalPayDeadline(input: {
   payFrequency: PayFrequency;
   paydayOffsetDays?: number;
 }): FinalPayDeadline {
-  if (input.separation === "involuntary") {
+  return finalPayDeadline({ ...input, state: "TX" });
+}
+
+const FINAL_PAY_RULES: Record<string, { involuntaryDays: number | "immediate" | "payday"; voluntaryDays: number | "payday" | "72h"; cite: string }> = {
+  CA: { involuntaryDays: "immediate", voluntaryDays: "72h", cite: "Cal. Lab. Code §§ 201-202" },
+  CO: { involuntaryDays: "immediate", voluntaryDays: "payday", cite: "Colo. Rev. Stat. § 8-4-109" },
+  MA: { involuntaryDays: "immediate", voluntaryDays: "payday", cite: "Mass. Gen. Laws ch. 149, § 148" },
+  OR: { involuntaryDays: "immediate", voluntaryDays: 5, cite: "Or. Rev. Stat. §§ 652.140" },
+  AZ: { involuntaryDays: 7, voluntaryDays: "payday", cite: "Ariz. Rev. Stat. § 23-353" },
+  NV: { involuntaryDays: "immediate", voluntaryDays: 7, cite: "Nev. Rev. Stat. §§ 608.020-608.030" },
+  TX: { involuntaryDays: 6, voluntaryDays: "payday", cite: "Tex. Lab. Code § 61.014" },
+  NY: { involuntaryDays: "payday", voluntaryDays: "payday", cite: "N.Y. Lab. Law § 191" },
+  IL: { involuntaryDays: "payday", voluntaryDays: "payday", cite: "820 ILCS 115/5" },
+  WA: { involuntaryDays: "payday", voluntaryDays: "payday", cite: "Wash. Rev. Code § 49.48.010" },
+};
+
+export function finalPayDeadline(input: {
+  state: string;
+  separation: SeparationKind;
+  separationDate: string;
+  payFrequency: PayFrequency;
+  paydayOffsetDays?: number;
+}): FinalPayDeadline {
+  const state = input.state.trim().toUpperCase() || "TX";
+  const rule = FINAL_PAY_RULES[state] ?? { involuntaryDays: "payday" as const, voluntaryDays: "payday" as const, cite: `${state} final-pay timing; confirm the current state payday statute` };
+  if (input.separation === "other") {
     return {
-      separation: "involuntary",
-      deadline: addDays(input.separationDate, 6),
+      separation: "other",
+      deadline: null,
       estimated: false,
-      rule: "Involuntary discharge: final wages are due within 6 calendar days of the termination date (Tex. Lab. Code § 61.014).",
+      rule: `Record whether this separation was involuntary or voluntary. Final-pay timing follows ${rule.cite}.`,
     };
   }
-  if (input.separation === "voluntary") {
+  const kind = input.separation === "involuntary" ? rule.involuntaryDays : rule.voluntaryDays;
+  if (kind === "immediate") {
     return {
-      separation: "voluntary",
+      separation: input.separation,
+      deadline: input.separationDate,
+      estimated: false,
+      rule: `Final wages are due immediately on the separation date (${rule.cite}).`,
+    };
+  }
+  if (kind === "72h") {
+    return {
+      separation: input.separation,
+      deadline: addDays(input.separationDate, 3),
+      estimated: false,
+      rule: `Voluntary quit: final wages are due within 72 hours (${rule.cite}). If the employee gave 72 hours' notice, wages are due on the last day.`,
+    };
+  }
+  if (kind === "payday") {
+    return {
+      separation: input.separation,
       deadline: nextRegularPayday(input.separationDate, input.payFrequency, input.paydayOffsetDays ?? 5),
       estimated: true,
-      rule: "Voluntary resignation: final wages are due on the next regular payday (Tex. Lab. Code § 61.014). This date is estimated from the company pay schedule.",
+      rule: `Final wages are due on the next regular payday (${rule.cite}). This date is estimated from the company pay schedule.`,
     };
   }
   return {
-    separation: "other",
-    deadline: null,
+    separation: input.separation,
+    deadline: addDays(input.separationDate, kind),
     estimated: false,
-    rule: "Record whether this separation was involuntary (final wages within 6 calendar days) or voluntary (next regular payday) under Tex. Lab. Code § 61.014.",
+    rule: `Final wages are due within ${kind} calendar days of separation (${rule.cite}).`,
   };
 }
 

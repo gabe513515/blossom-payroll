@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { canRunPayroll, useAccess } from "@/components/AccessProvider";
 import { ClockPanel } from "@/components/ClockPanel";
+import { MaskedMoney, PayRevealToggle } from "@/components/MaskedMoney";
 import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { EmployerOnboardingChecklist } from "@/components/EmployerOnboardingChecklist";
 import { PayrollReminderBanner } from "@/components/PayrollReminderBanner";
@@ -59,6 +60,7 @@ type EmployeeDashboard = {
 
 export function HomeDashboard() {
   const access = useAccess();
+  const [payVisible, setPayVisible] = useState(false);
   const payroll = canRunPayroll(access);
   const team = access.role !== "employee";
   const [teamData, setTeamData] = useState<TeamDashboard | null>(null);
@@ -80,7 +82,10 @@ export function HomeDashboard() {
     return (
       <div>
         <section className="mb-5 rounded-[2rem] border border-line bg-white p-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Employee Portal</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Employee Portal</p>
+            <PayRevealToggle visible={payVisible} onToggle={() => setPayVisible((open) => !open)} />
+          </div>
           <h1 className="mt-2 font-display text-4xl text-pine-deep">
             Welcome,{" "}
             {access.employeeId ? <EmployeeNameButton employeeId={access.employeeId}>{access.name}</EmployeeNameButton> : access.name}
@@ -106,7 +111,7 @@ export function HomeDashboard() {
 
         <div className="mb-5 grid gap-3 sm:grid-cols-2">
           <Kpi label="Live clock" value={employeeData?.clock?.clockedIn ? "Clocked in" : "Clocked out"} hint="Today's punch status" />
-          <Kpi label="Current-period hours" value={hoursLabel(employeeData?.hours ?? 0)} hint={`Estimated earnings ${money(employeeData?.estimatedEarnings ?? 0)}`} />
+          <Kpi label="Current-period hours" value={hoursLabel(employeeData?.hours ?? 0)} hint={`Estimated earnings ${payVisible ? money(employeeData?.estimatedEarnings ?? 0) : "****"}`} />
           <Kpi label="Next payday" value={employeeData ? formatDayLabel(employeeData.payday) : "—"} hint="Company payday" />
           <Kpi
             label="Next shift"
@@ -117,7 +122,7 @@ export function HomeDashboard() {
           <Link href="/my-pay#paystubs" className="rounded-3xl border border-line bg-white p-4">
             <p className="text-xs uppercase tracking-wide text-muted">Latest net pay</p>
             <p className="mt-2 font-display text-3xl text-pine-deep">
-              {employeeData?.latestStub ? money(employeeData.latestStub.netPay) : "No stub yet"}
+              {employeeData?.latestStub ? <MaskedMoney value={employeeData.latestStub.netPay} visible={payVisible} /> : "No stub yet"}
             </p>
             <p className="mt-1 text-sm text-pine">Open Pay Stubs &amp; W-2</p>
           </Link>
@@ -142,7 +147,7 @@ export function HomeDashboard() {
               <div className="rounded-2xl bg-paper p-3">
                 <dt className="text-xs text-muted">Pay Rate &amp; Type</dt>
                 <dd className="mt-0.5 font-semibold text-pine-deep">
-                  {money(job.payRate)}/hr · {job.workerType === "1099" ? "1099 Contractor" : "W-2 Employee"}
+                  {payVisible ? `${money(job.payRate)}/hr` : "****"} · {job.workerType === "1099" ? "1099 Contractor" : "W-2 Employee"}
                 </dd>
               </div>
               <div className="rounded-2xl bg-paper p-3">

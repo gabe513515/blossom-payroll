@@ -20,12 +20,19 @@ export type GarnishmentOrder = {
 };
 
 const KIND_PRIORITY: Record<GarnishmentKind, number> = {
-  bankruptcy: 10,
-  child_support: 20,
+  child_support: 10,
+  bankruptcy: 20,
   tax_levy: 30,
   student_loan: 40,
   creditor: 50,
 };
+
+/** CCPA ordinary garnishment floor: 30 × federal minimum wage ($7.25) per workweek. */
+export const CCPA_WEEKLY_FLOOR = 30 * 7.25;
+
+export function ccpaProtectedEarnings(disposable: number, weeklyFloor = CCPA_WEEKLY_FLOOR): number {
+  return Math.max(0, roundMoney(disposable - weeklyFloor));
+}
 
 export function ccpaCapPercent(order: Pick<GarnishmentOrder, "kind" | "supportingOthers" | "arrearsOver12Weeks">): number {
   if (order.kind === "child_support") {
@@ -45,16 +52,24 @@ export function disposableIncome(gross: number, legallyRequired: number): number
 export function calculateGarnishments(
   orders: GarnishmentOrder[],
   disposable: number,
+  options?: { weeklyFloor?: number },
 ): Array<{ order: GarnishmentOrder; amount: number }> {
-  const active = orders.filter((order) => order.active).sort((a, b) => a.priority - b.priority || KIND_PRIORITY[a.kind] - KIND_PRIORITY[b.kind]);
+  const active = orders.filter((order) => order.active).sort((a, b) => KIND_PRIORITY[a.kind] - KIND_PRIORITY[b.kind] || a.priority - b.priority);
   let remaining = Math.max(0, disposable);
   const result: Array<{ order: GarnishmentOrder; amount: number }> = [];
+  const weeklyFloor = options?.weeklyFloor ?? CCPA_WEEKLY_FLOOR;
   for (const order of active) {
     if (remaining <= 0) {
       result.push({ order, amount: 0 });
       continue;
     }
-    const cap = roundMoney(disposable * ccpaCapPercent(order));
+    const percentCap = roundMoney(disposable * ccpaCapPercent(order));
+    const ordinaryHeadroom =
+      order.kind === "creditor" || order.kind === "student_loan"
+        ? Math.min(percentCap, ccpaProtectedEarnings(disposable, weeklyFloor))
+        : percentCap;
+    const alreadyTaken = roundMoney(disposable - remaining);
+    const cap = Math.max(0, roundMoney(ordinaryHeadroom - (order.kind === "creditor" ? alreadyTaken : 0)));
     const requested = order.amount > 0 ? order.amount : roundMoney(disposable * (order.percent > 1 ? order.percent / 100 : order.percent));
     let amount = Math.min(remaining, cap, requested > 0 ? requested : cap);
     if (order.remainingBalance != null) amount = Math.min(amount, Math.max(0, order.remainingBalance));
@@ -111,6 +126,8 @@ export async function listGarnishments(companyId: number, employeeId?: number): 
 export async function saveGarnishment(companyId: number, input: Partial<GarnishmentOrder> & { employeeId: number; kind: string }): Promise<GarnishmentOrder> {
   const kind = input.kind as GarnishmentKind;
   if (!KIND_PRIORITY[kind]) throw new HttpError(400, "Garnishment type is invalid.");
+  const { assertEmployeeInCompany } = await import("./tenant");
+  await assertEmployeeInCompany(companyId, input.employeeId);
   if (input.id) {
     await sql(
       `update wage_garnishments

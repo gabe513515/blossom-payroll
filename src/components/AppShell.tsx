@@ -136,7 +136,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
               className="h-12 w-12 rounded-2xl object-cover"
             />
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] uppercase tracking-[0.16em] text-copper">Blossom Payroll</p>
+              <p className="text-[11px] uppercase tracking-[0.16em] text-pine">Blossom Payroll</p>
               <div className="flex flex-wrap items-center gap-2">
                 <p className="font-display text-2xl text-pine-deep">Payroll</p>
                 <span className="rounded-full bg-[#e7f1ff] px-2.5 py-1 text-xs font-medium text-pine">Super Admin</span>
@@ -176,7 +176,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         <SuperAdminViewBar />
       ) : null}
       {access.proxy ? (
-        <div className="border-b border-[#f0d7a2] bg-[#fff6e4] px-4 py-3 text-sm text-ink">
+        <div className="border-b border-line bg-[#eef4ff] px-4 py-3 text-sm text-ink">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
             <p>
               Acting as <span className="font-semibold">{access.proxy.targetName}</span>
@@ -200,24 +200,24 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         </div>
       ) : null}
       <div className="app-shell flex h-dvh overflow-hidden">
-      <aside data-app-side-nav className="flex h-full w-16 shrink-0 flex-col overflow-hidden border-r border-line bg-pine-deep text-white lg:w-[260px]">
-        <Link href="/" className="flex items-center justify-center gap-3 px-1.5 py-2.5 lg:justify-start lg:px-5 lg:py-6">
+      <aside data-app-side-nav className="flex h-full w-[188px] shrink-0 flex-col overflow-hidden border-r border-line bg-pine-deep text-white lg:w-[260px]">
+        <Link href="/" className="flex items-center gap-3 px-3 py-4 lg:px-5 lg:py-6">
           <Image
             src="/blossom-logo.jpg"
             alt="Cherry blossom tree"
             width={56}
             height={56}
-            className="h-9 w-9 rounded-xl object-cover lg:h-14 lg:w-14"
+            className="h-10 w-10 rounded-xl object-cover lg:h-14 lg:w-14"
           />
-          <span className="hidden lg:block">
-            <span className="block text-xs uppercase tracking-[0.16em] text-[#ffd0e0]">Blossom</span>
-            <span className="mt-1 block font-display text-2xl leading-none">Payroll</span>
+          <span>
+            <span className="block text-[10px] uppercase tracking-[0.16em] text-[#d6e6ff] lg:text-xs">Blossom</span>
+            <span className="mt-1 block font-display text-lg leading-none lg:text-2xl">Payroll</span>
           </span>
         </Link>
-        <div className="hidden lg:block">
+        <div>
           <CompanyBadge />
         </div>
-        <nav className="grid min-h-0 flex-1 content-start gap-0.5 overflow-y-auto px-1 lg:gap-1 lg:px-3" aria-label="Main">
+        <nav className="grid min-h-0 flex-1 content-start gap-1 overflow-y-auto px-2 lg:px-3" aria-label="Main">
           {nav.map((item) => {
             const active = isActive(pathname, item.href);
             const Icon = item.icon;
@@ -225,19 +225,18 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.label}
                 href={item.href}
-                className={`flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1.5 text-center text-[10px] leading-tight lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-2xl lg:px-3 lg:py-2 lg:text-left lg:text-sm ${
+                className={`flex min-h-11 items-center gap-2 rounded-2xl px-2 py-2 text-left text-sm lg:gap-3 lg:px-3 ${
                   active ? "bg-white text-pine-deep" : "text-white/80 hover:bg-white/10"
                 }`}
               >
                 <Icon size={18} />
-                <span className="lg:hidden">{item.shortLabel ?? item.label}</span>
-                <span className="hidden lg:inline">{item.label}</span>
+                <span>{item.label}</span>
               </Link>
             );
           })}
         </nav>
-        <div className="shrink-0 px-1.5 pb-3 pt-2 lg:px-6 lg:py-4">
-          <p className="hidden text-xs leading-5 text-white/50 lg:block">
+        <div className="shrink-0 px-3 pb-3 pt-2 lg:px-6 lg:py-4">
+          <p className="text-xs leading-5 text-white/50">
             {access.role === "specialist"
               ? `${access.companyName} · payroll specialist. The company keeps ownership.`
               : access.role === "admin"
@@ -246,29 +245,30 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
                   ? `${access.name} · manager`
                   : `${access.name} · personal access`}
           </p>
-          <Link href="/whats-new" className="mt-2 hidden text-xs text-white/70 underline hover:text-white lg:block">
+          <Link href="/whats-new" className="mt-2 block text-xs text-white/70 underline hover:text-white">
             What&apos;s new
           </Link>
           <button
             type="button"
             aria-label="Feedback"
-            className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-white/20 text-white lg:hidden"
+            className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-white/20 px-3 text-sm text-white lg:hidden"
             onClick={() => window.dispatchEvent(new Event(OPEN_FEEDBACK_EVENT))}
           >
             <MessageCircleHeart size={16} />
+            Feedback
           </button>
           <button
             type="button"
             aria-label="Sign out"
-            className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-white/20 px-1 text-white lg:mt-3 lg:w-auto lg:px-4 lg:text-sm"
+            className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-white/20 px-3 text-sm text-white lg:mt-3 lg:w-auto lg:px-4"
             onClick={() => {
               void fetch("/api/auth/logout", { method: "POST" }).then(() => {
                 window.location.href = "/signin";
               });
             }}
           >
-            <LogOut size={16} className="lg:hidden" />
-            <span className="hidden lg:inline">Sign out</span>
+            <LogOut size={16} />
+            Sign out
           </button>
         </div>
       </aside>

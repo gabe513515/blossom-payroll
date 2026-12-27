@@ -7,6 +7,8 @@ import { asPayFrequency } from "./pay-schedule";
 import { sendPaydayEmails } from "./payday-mail";
 import { assertPayWindow } from "./payroll";
 import { previewPayroll } from "./payroll-data";
+import { attachSupplementalToRun } from "./payroll-extras";
+import { recordGarnishmentRemittances } from "./garnishments";
 import { getCompanyProfile } from "./queries";
 import type { PayFrequency } from "./types";
 import { HttpError } from "./validate";
@@ -45,6 +47,15 @@ export async function runPayrollForCompany(input: {
   }
   const stubs = preview.stubs;
   if (stubs.length === 0) throw new HttpError(400, "There are no approved hours in this period.");
+  if (stubs.some((stub) => stub.netPay < 0)) {
+    throw new HttpError(400, "Payroll cannot run while any net pay is negative.");
+  }
+  if (company.require_2fa_payroll) {
+    const { viewerHasMfa } = await import("./mfa-policy");
+    if (!(await viewerHasMfa(input.actorSub))) {
+      throw new HttpError(403, "This company requires two-factor authentication before payroll can run.");
+    }
+  }
 
   const grossTotal = roundMoney(stubs.reduce((sum, stub) => sum + stub.grossPay, 0));
   const netTotal = roundMoney(stubs.reduce((sum, stub) => sum + stub.netPay, 0));
@@ -57,7 +68,7 @@ export async function runPayrollForCompany(input: {
   const runId = inserted[0].id;
   const values: unknown[] = [];
   const placeholders = stubs.map((stub, index) => {
-    const offset = index * 21;
+    const offset = index * 32;
     values.push(
       runId,
       stub.employeeId,
@@ -80,15 +91,31 @@ export async function runPayrollForCompany(input: {
       stub.medicare ?? 0,
       stub.otherDeductions ?? 0,
       stub.additionalMedicare ?? 0,
+      stub.localWithholding ?? 0,
+      stub.sdiWithholding ?? 0,
+      stub.pfmlWithholding ?? 0,
+      stub.doubleTimeHours ?? 0,
+      stub.doubleTimePay ?? 0,
+      stub.bonusPay ?? 0,
+      stub.commissionPay ?? 0,
+      stub.reimbursementPay ?? 0,
+      stub.garnishmentTotal ?? 0,
+      stub.mealPenaltyPay ?? 0,
+      stub.tipMakeupPay ?? 0,
     );
-    return `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9}, $${offset + 10}, $${offset + 11}, $${offset + 12}, $${offset + 13}, $${offset + 14}, $${offset + 15}, $${offset + 16}, $${offset + 17}, $${offset + 18}, $${offset + 19}, $${offset + 20}, $${offset + 21})`;
+    return `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9}, $${offset + 10}, $${offset + 11}, $${offset + 12}, $${offset + 13}, $${offset + 14}, $${offset + 15}, $${offset + 16}, $${offset + 17}, $${offset + 18}, $${offset + 19}, $${offset + 20}, $${offset + 21}, $${offset + 22}, $${offset + 23}, $${offset + 24}, $${offset + 25}, $${offset + 26}, $${offset + 27}, $${offset + 28}, $${offset + 29}, $${offset + 30}, $${offset + 31}, $${offset + 32})`;
   });
   await sql(
     `insert into pay_stubs
-      (pay_run_id, employee_id, regular_hours, overtime_hours, pay_rate, regular_pay, overtime_pay, tips, gross_pay, withholding, net_pay, eligible_wages, retirement_rate, retirement_employee, retirement_employer, federal_withholding, state_withholding, social_security, medicare, other_deductions, additional_medicare)
+      (pay_run_id, employee_id, regular_hours, overtime_hours, pay_rate, regular_pay, overtime_pay, tips, gross_pay, withholding, net_pay, eligible_wages, retirement_rate, retirement_employee, retirement_employer, federal_withholding, state_withholding, social_security, medicare, other_deductions, additional_medicare, local_withholding, sdi_withholding, pfml_withholding, double_time_hours, double_time_pay, bonus_pay, commission_pay, reimbursement_pay, garnishment_total, meal_penalty_pay, tip_makeup_pay)
      values ${placeholders.join(", ")}`,
     values,
   );
+  await attachSupplementalToRun(input.companyId, runId).catch(() => undefined);
+  const remittances = stubs.flatMap((stub) =>
+    (stub.garnishmentLines ?? []).map((line) => ({ garnishmentId: line.id, amount: line.amount, agency: line.payee })),
+  );
+  await recordGarnishmentRemittances(input.companyId, runId, remittances).catch(() => undefined);
   // Clear include_in_final_pay for any terminated employees who just received their final pay stub.
   const paidEmployeeIds = stubs.map((stub) => stub.employeeId);
   for (const empId of paidEmployeeIds) {

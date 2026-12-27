@@ -1,5 +1,6 @@
 import { discardUnconfirmedPasswordAccounts } from "@/lib/accounts";
 import { grantedDirectoryRole, recordDirectoryGrant, requireManager } from "@/lib/access";
+import { requireStepUp } from "@/lib/step-up";
 import { sql } from "@/lib/db";
 import { revokeSessionsForEmail } from "@/lib/session";
 import { writeAudit } from "@/lib/audit";
@@ -60,6 +61,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const frequency = body.payFrequency == null ? existing.payFrequency : payFrequency(body.payFrequency);
     const grantedRole =
       body.appRole == null ? (existing.appRole === "manager" ? "manager" : "employee") : grantedDirectoryRole(body.appRole, manager.role);
+    if (body.appRole != null && grantedRole !== (existing.appRole === "manager" ? "manager" : "employee")) {
+      await requireStepUp(request);
+    }
     const appRole = grantedRole === "manager" ? "manager" : "employee";
     const level = appRole === "manager" ? "manager" : body.accessLevel == null ? existing.accessLevel : accessLevel(body.accessLevel);
     const empWorkerType = body.workerType == null ? (existing.workerType ?? "w2") : workerType(body.workerType);

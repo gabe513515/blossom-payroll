@@ -51,6 +51,8 @@ export async function POST(request: Request) {
   try {
     const viewer = await requireManager(request);
     if (viewer instanceof Response) return viewer;
+    const { requireStepUp } = await import("@/lib/step-up");
+    await requireStepUp(request);
     if (viewer.proxy) throw new HttpError(400, "Stop proxying before changing delegate grants.");
     const body = asRecord(await request.json());
     const id = await saveProxyGrant(viewer, {

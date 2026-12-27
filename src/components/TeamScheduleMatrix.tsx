@@ -116,6 +116,22 @@ export function TeamScheduleMatrix({
               );
             })}
           </tr>
+          <tr className="border-t border-line bg-white">
+            <th className="sticky left-0 z-10 bg-white px-3 py-3 text-left font-medium text-pine-deep">Week totals</th>
+            <td className="px-3 py-3 text-sm text-pine-deep" colSpan={days.length}>
+              {(() => {
+                let under = 0;
+                let over = 0;
+                for (const date of days) {
+                  const dayShifts = employees.flatMap((employee) => employee.shifts.filter((shift) => shift.date === date));
+                  const scheduled = new Set(dayShifts.map((shift) => shift.employeeId)).size;
+                  if (scheduled < required) under += 1;
+                  if (scheduled > required) over += 1;
+                }
+                return `Over coverage days: ${over} · Under coverage days: ${under}`;
+              })()}
+            </td>
+          </tr>
         </tfoot>
       </table>
     </div>
@@ -151,8 +167,8 @@ function GroupRows({
 }) {
   return (
     <>
-      <tr className="border-b border-line bg-[#f7f4ee]">
-        <td className="sticky left-0 z-10 bg-[#f7f4ee] px-3 py-2 text-xs font-semibold uppercase tracking-wide text-copper" colSpan={days.length + 1}>
+      <tr className="border-b border-line bg-[#eef4ff]">
+        <td className="sticky left-0 z-10 bg-[#eef4ff] px-3 py-2 text-xs font-semibold uppercase tracking-wide text-pine-deep" colSpan={days.length + 1}>
           {departmentName}
         </td>
       </tr>

@@ -2,7 +2,7 @@ import { accessDenied, requireCompany, runsPayroll, viewerJson } from "@/lib/acc
 import { sql } from "@/lib/db";
 import { employeeRecord } from "@/lib/people";
 import { getCompanyProfile, withBankDetails } from "@/lib/queries";
-import { texasFinalPayDeadline } from "@/lib/termination";
+import { finalPayDeadline } from "@/lib/termination";
 import { asPayFrequency } from "@/lib/pay-schedule";
 import { HttpError, jsonError, requiredId } from "@/lib/validate";
 
@@ -41,7 +41,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     if (runsPayroll(viewer.role) && record.employee.status === "terminated" && record.employee.terminatedAt) {
       const company = await getCompanyProfile(viewer.companyId);
       const kind = record.employee.terminationType;
-      finalPay = texasFinalPayDeadline({
+      finalPay = finalPayDeadline({
+        state: record.employee.taxState || company.tax_state || "TX",
         separation: kind === "voluntary" || kind === "involuntary" ? kind : "other",
         separationDate: record.employee.terminatedAt,
         payFrequency: asPayFrequency(company.pay_schedule),

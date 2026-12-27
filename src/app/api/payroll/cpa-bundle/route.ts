@@ -144,6 +144,8 @@ export async function GET(request: Request) {
   try {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
+    const { requireStepUp } = await import("@/lib/step-up");
+    await requireStepUp(request);
     const url = new URL(request.url);
     const runIdParam = url.searchParams.get("runId");
     let runs: RunRow[] = [];

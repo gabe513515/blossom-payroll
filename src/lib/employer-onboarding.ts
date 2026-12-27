@@ -106,7 +106,7 @@ export async function loadEmployerOnboardingChecklist(companyId: number): Promis
   return buildEmployerOnboardingChecklist({
     employeeCount,
     hasPaySchedule: Boolean(company?.pay_schedule?.trim()),
-    hasBankAch: Boolean(company?.ach_bank_routing?.trim() && decryptSecret(company?.ein ?? "").trim()),
+    hasBankAch: Boolean(decryptSecret(company?.ach_bank_routing ?? "").trim() && decryptSecret(company?.ein ?? "").trim()),
     payRunCount,
     hasPayoutExport: paidRunCount > 0 || exportCount > 0,
   });

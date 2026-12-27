@@ -4,7 +4,8 @@ import { businessToday } from "@/lib/dates";
 import { sql } from "@/lib/db";
 import { getCompanyProfile, getEmployee } from "@/lib/queries";
 import { revokeSessionsForEmail } from "@/lib/session";
-import { terminationEmail, texasFinalPayDeadline } from "@/lib/termination";
+import { requireStepUp } from "@/lib/step-up";
+import { terminationEmail, finalPayDeadline } from "@/lib/termination";
 import { sendMail } from "@/lib/mail";
 import { asPayFrequency } from "@/lib/pay-schedule";
 import {
@@ -23,6 +24,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   try {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
+    await requireStepUp(request);
     const id = requiredId((await context.params).id, "Employee");
     const existing = await getEmployee(manager.companyId, id);
     if (!existing) throw new HttpError(404, "Employee was not found.");
@@ -82,7 +84,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       },
     });
 
-    const finalPay = texasFinalPayDeadline({
+    const finalPay = finalPayDeadline({
+      state: existing.taxState || company.tax_state || "TX",
       separation: type,
       separationDate: terminatedAt,
       payFrequency: asPayFrequency(company.pay_schedule),
