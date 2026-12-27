@@ -38,6 +38,15 @@ export type PrintableStub = {
   retirementEmployee: number;
   retirementEmployer: number;
   otherDeductions: number;
+  localWithholding: number;
+  sdiWithholding: number;
+  pfmlWithholding: number;
+  doubleTimeHours: number;
+  doubleTimePay: number;
+  garnishmentTotal: number;
+  mealPenaltyPay: number;
+  sickLeaveBalance: number;
+  employerAddress: string;
   netPay: number;
   ytd: {
     grossPay: number;
@@ -95,12 +104,20 @@ export async function loadPrintableStub(companyId: number, runId: number, employ
       retirement_employer: string | number;
       other_deductions: string | number;
       net_pay: string | number;
+      local_withholding?: string | number | null;
+      sdi_withholding?: string | number | null;
+      pfml_withholding?: string | number | null;
+      double_time_hours?: string | number | null;
+      double_time_pay?: string | number | null;
+      garnishment_total?: string | number | null;
+      meal_penalty_pay?: string | number | null;
     }>(
       `select r.id as run_id, s.employee_id, e.first_name || ' ' || e.last_name as employee_name, e.role,
               d.name as department_name, r.period_start::text as period_start, r.period_end::text as period_end,
               r.paid_at::text as paid_at, r.status, s.regular_hours, s.overtime_hours, s.pay_rate, s.regular_pay,
               s.overtime_pay, s.tips, s.gross_pay, s.withholding, s.federal_withholding, s.state_withholding,
-              s.social_security, s.medicare, s.additional_medicare, s.retirement_employee, s.retirement_employer, s.other_deductions, s.net_pay
+              s.social_security, s.medicare, s.additional_medicare, s.retirement_employee, s.retirement_employer, s.other_deductions, s.net_pay,
+              s.local_withholding, s.sdi_withholding, s.pfml_withholding, s.double_time_hours, s.double_time_pay, s.garnishment_total, s.meal_penalty_pay
        from pay_stubs s
        join pay_runs r on r.id = s.pay_run_id
        join employees e on e.id = s.employee_id
@@ -185,6 +202,15 @@ export async function loadPrintableStub(companyId: number, runId: number, employ
     retirementEmployee: num(row.retirement_employee),
     retirementEmployer: num(row.retirement_employer),
     otherDeductions: num(row.other_deductions),
+    localWithholding: num(row.local_withholding),
+    sdiWithholding: num(row.sdi_withholding),
+    pfmlWithholding: num(row.pfml_withholding),
+    doubleTimeHours: num(row.double_time_hours),
+    doubleTimePay: num(row.double_time_pay),
+    garnishmentTotal: num(row.garnishment_total),
+    mealPenaltyPay: num(row.meal_penalty_pay),
+    sickLeaveBalance: 0,
+    employerAddress: "",
     netPay: num(row.net_pay),
     ytd,
   };

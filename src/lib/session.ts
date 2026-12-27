@@ -145,9 +145,21 @@ export function clearCookieHeader(request: Request, name: string): string {
 export async function createSessionCookie(request: Request, user: Omit<SessionUser, "exp" | "sid">): Promise<string> {
   const sid = randomToken();
   const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
+  let sessionVersion = 1;
+  if (user.sub.startsWith("password:")) {
+    const accountId = Number(user.sub.slice("password:".length));
+    if (Number.isFinite(accountId)) {
+      const versions = await sql<{ session_version: number | string }>(
+        "select session_version from password_accounts where id = $1",
+        [accountId],
+      );
+      sessionVersion = Number(versions[0]?.session_version ?? 1);
+    }
+  }
   await sql(
-    `insert into auth_sessions (id, sub, email, expires_at, last_seen_at) values ($1, $2, $3, $4, $5)`,
-    [sid, user.sub, user.email, new Date(exp * 1000).toISOString(), new Date().toISOString()],
+    `insert into auth_sessions (id, sub, email, expires_at, last_seen_at, idle_timeout_minutes, session_version)
+     values ($1, $2, $3, $4, $5, 30, $6)`,
+    [sid, user.sub, user.email, new Date(exp * 1000).toISOString(), new Date().toISOString(), sessionVersion],
   );
   const session: SessionUser = { ...user, sid, exp };
   return cookieHeader(request, SESSION_COOKIE, seal(session), SESSION_TTL_SECONDS);
@@ -167,13 +179,33 @@ export async function readSession(request: Request): Promise<SessionUser | null>
   const session = unseal<SessionUser>(readCookie(request, SESSION_COOKIE));
   if (!session?.sub || !session.email || session.exp * 1000 <= Date.now()) return null;
   if (session.sid) {
-    const rows = await sql<{ id: string; revoked_at: string | null; expires_at: string; last_seen_at: string | null; idle_timeout_minutes: number | string | null }>(
-      "select id, revoked_at::text as revoked_at, expires_at::text as expires_at, last_seen_at::text as last_seen_at, idle_timeout_minutes from auth_sessions where id = $1 and sub = $2",
+    const rows = await sql<{
+      id: string;
+      revoked_at: string | null;
+      expires_at: string;
+      last_seen_at: string | null;
+      idle_timeout_minutes: number | string | null;
+      session_version: number | string | null;
+    }>(
+      "select id, revoked_at::text as revoked_at, expires_at::text as expires_at, last_seen_at::text as last_seen_at, idle_timeout_minutes, session_version from auth_sessions where id = $1 and sub = $2",
       [session.sid, session.sub],
     );
     const row = rows[0];
     if (!row || row.revoked_at || new Date(row.expires_at).getTime() <= Date.now()) return null;
-    const idleMinutes = Number(row.idle_timeout_minutes ?? 0);
+    if (session.sub.startsWith("password:")) {
+      const accountId = Number(session.sub.slice("password:".length));
+      if (Number.isFinite(accountId)) {
+        const versions = await sql<{ session_version: number | string }>(
+          "select session_version from password_accounts where id = $1",
+          [accountId],
+        );
+        if (Number(versions[0]?.session_version ?? 1) !== Number(row.session_version ?? 1)) {
+          await sql("update auth_sessions set revoked_at = now() where id = $1", [session.sid]);
+          return null;
+        }
+      }
+    }
+    const idleMinutes = Number(row.idle_timeout_minutes ?? 30) || 30;
     if (idleMinutes > 0 && row.last_seen_at) {
       const idleMs = Date.now() - new Date(row.last_seen_at).getTime();
       if (idleMs > idleMinutes * 60 * 1000) {

@@ -7,6 +7,7 @@ import { formatDayLabel, formatRange, formatTime } from "@/lib/dates";
 import { payFrequencyLabel, asPayFrequency } from "@/lib/pay-schedule";
 import type { Employee } from "@/lib/types";
 import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
+import { MaskedMoney, PayRevealToggle } from "@/components/MaskedMoney";
 import { ErrorBanner, PageHeader } from "@/components/ui";
 import { ContractorW9Form } from "@/components/ContractorW9Form";
 import { TimesheetAttestation } from "@/components/TimesheetAttestation";
@@ -51,6 +52,7 @@ export default function MyPayPage() {
   const [data, setData] = useState<MyPay | null>(null);
   const [error, setError] = useState("");
   const [section, setSection] = useState<"job" | "stubs" | "tax" | "documents" | "attestation">("job");
+  const [payVisible, setPayVisible] = useState(false);
 
   useEffect(() => {
     if (!linkedToEmployee) {
@@ -72,6 +74,7 @@ export default function MyPayPage() {
         eyebrow="Employee Portal"
         title="My Job Info, Pay Stubs & W-2"
         description="Everything from your job in one place: job details, pay stubs, year-to-date W-2 & tax totals, PTO, and company documents."
+        actions={<PayRevealToggle visible={payVisible} onToggle={() => setPayVisible((open) => !open)} />}
       />
       <ErrorBanner message={error} />
 
@@ -127,7 +130,7 @@ export default function MyPayPage() {
               <InfoItem label="Department" value={data.employee.departmentName || "—"} />
               <InfoItem
                 label="Pay Rate & Schedule"
-                value={`${money(data.employee.payRate)}/hr · ${payFrequencyLabel(asPayFrequency(data.employee.payFrequency || data.payFrequency || "biweekly"))}`}
+                value={`${payVisible ? `${money(data.employee.payRate)}/hr` : "****"} · ${payFrequencyLabel(asPayFrequency(data.employee.payFrequency || data.payFrequency || "biweekly"))}`}
               />
               <InfoItem label="Hire / Start Date" value={data.employee.hireDate ? formatDayLabel(data.employee.hireDate) : "Not listed"} />
               <InfoItem label="Next Payday" value={formatDayLabel(data.payday)} />
@@ -151,7 +154,7 @@ export default function MyPayPage() {
               />
               <InfoItem
                 label="Current Period Hours"
-                value={`${hoursLabel(data.hours)} · est. ${money(data.estimatedEarnings)}`}
+                value={`${hoursLabel(data.hours)} · est. ${payVisible ? money(data.estimatedEarnings) : "****"}`}
               />
               <InfoItem
                 label="PTO Balance"
@@ -217,13 +220,15 @@ export default function MyPayPage() {
                       <div>
                         <p className="font-semibold text-pine-deep">{formatRange(stub.start, stub.end)}</p>
                         <p className="text-xs text-muted">
-                          {stub.grossPay != null ? `Gross ${money(stub.grossPay)}` : ""}
-                          {stub.withholding != null ? ` · Taxes/Deductions ${money(stub.withholding)}` : ""}
+                          {stub.grossPay != null ? `Gross ${payVisible ? money(stub.grossPay) : "****"}` : ""}
+                          {stub.withholding != null ? ` · Taxes/Deductions ${payVisible ? money(stub.withholding) : "****"}` : ""}
                           {` · Status: ${stub.status}`}
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="font-display text-xl text-pine-deep">{money(stub.netPay)}</span>
+                        <span className="font-display text-xl text-pine-deep">
+                          <MaskedMoney value={stub.netPay} visible={payVisible} />
+                        </span>
                         <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-pine border border-line">
                           Open &amp; Print
                         </span>
@@ -271,28 +276,28 @@ export default function MyPayPage() {
                     <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
                       <div className="rounded-xl bg-white p-3">
                         <dt className="text-xs text-muted">Gross Wages</dt>
-                        <dd className="mt-0.5 font-semibold text-pine-deep">{money(row.wages)}</dd>
+                        <dd className="mt-0.5 font-semibold text-pine-deep"><MaskedMoney value={row.wages} visible={payVisible} /></dd>
                       </div>
                       <div className="rounded-xl bg-white p-3">
                         <dt className="text-xs text-muted">Federal Income Tax</dt>
-                        <dd className="mt-0.5 font-semibold text-pine-deep">{money(row.federalWithholding ?? 0)}</dd>
+                        <dd className="mt-0.5 font-semibold text-pine-deep"><MaskedMoney value={row.federalWithholding ?? 0} visible={payVisible} /></dd>
                       </div>
                       <div className="rounded-xl bg-white p-3">
                         <dt className="text-xs text-muted">Social Security Tax</dt>
-                        <dd className="mt-0.5 font-semibold text-pine-deep">{money(row.socialSecurity ?? 0)}</dd>
+                        <dd className="mt-0.5 font-semibold text-pine-deep"><MaskedMoney value={row.socialSecurity ?? 0} visible={payVisible} /></dd>
                       </div>
                       <div className="rounded-xl bg-white p-3">
                         <dt className="text-xs text-muted">Medicare Tax</dt>
-                        <dd className="mt-0.5 font-semibold text-pine-deep">{money(row.medicare ?? 0)}</dd>
+                        <dd className="mt-0.5 font-semibold text-pine-deep"><MaskedMoney value={row.medicare ?? 0} visible={payVisible} /></dd>
                       </div>
                       <div className="rounded-xl bg-white p-3">
                         <dt className="text-xs text-muted">State Tax Withheld</dt>
-                        <dd className="mt-0.5 font-semibold text-pine-deep">{money(row.stateWithholding ?? 0)}</dd>
+                        <dd className="mt-0.5 font-semibold text-pine-deep"><MaskedMoney value={row.stateWithholding ?? 0} visible={payVisible} /></dd>
                       </div>
                       <div className="rounded-xl bg-white p-3">
                         <dt className="text-xs text-muted">Total Withheld / Net Paid</dt>
                         <dd className="mt-0.5 font-semibold text-pine-deep">
-                          {money(row.withheld)} / {money(row.netPay ?? Math.max(0, row.wages - row.withheld))}
+                          <MaskedMoney value={row.withheld} visible={payVisible} /> / <MaskedMoney value={row.netPay ?? Math.max(0, row.wages - row.withheld)} visible={payVisible} />
                         </dd>
                       </div>
                     </dl>

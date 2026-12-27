@@ -54,7 +54,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
 
     // Optional query overrides (not saved): ?routing=&ein=&bankName=&companyName=&effectiveDate=
     const url = new URL(request.url);
-    const bankRouting = (url.searchParams.get("routing") ?? company.ach_bank_routing ?? "").replace(/\s/g, "");
+    const bankRouting = (url.searchParams.get("routing") ?? decryptSecret(company.ach_bank_routing ?? "")).replace(/\s/g, "");
     const ein = normalizeEin(url.searchParams.get("ein") ?? decryptSecret(company.ein ?? ""));
     const bankName = url.searchParams.get("bankName") ?? company.ach_bank_name ?? "";
     const companyName = url.searchParams.get("companyName") ?? company.name;

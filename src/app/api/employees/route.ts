@@ -149,7 +149,7 @@ export async function POST(request: Request) {
       companyId: manager.companyId,
       employeeId: inserted[0].id,
       hireDate: requiredDate(body.hireDate, "Hire date"),
-      state: company.tax_state ?? "",
+      state: (typeof body.taxState === "string" && body.taxState.trim()) || company.tax_state || "",
     }).catch(() => undefined);
     await discardUnconfirmedPasswordAccounts(email);
     await recordDirectoryGrant(manager.companyId, email, grantedRole, manager.sub);

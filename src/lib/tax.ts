@@ -12,6 +12,11 @@ export const ADDITIONAL_MEDICARE_THRESHOLD = 200_000;
 export const SOCIAL_SECURITY_WAGE_BASE = 184_500;
 export const FUTA_WAGE_BASE = 7_000;
 export const FUTA_NET_RATE = 0.006;
+/** DOL credit-reduction add-on when a state has an outstanding Title XII loan. Updated when DOL publishes the annual list. */
+export const FUTA_CREDIT_REDUCTION_2026: Record<string, number> = {
+  CA: 0.012,
+  NY: 0.012,
+};
 
 export type TaxInput = {
   taxableWages: number;
@@ -141,18 +146,28 @@ export function calculatePayrollTax(input: TaxInput): TaxBreakdown {
   };
 }
 
+export function futaRateForState(state?: string, override?: number | null): number {
+  if (override != null && Number.isFinite(override) && override >= 0) return override;
+  const extra = FUTA_CREDIT_REDUCTION_2026[(state ?? "").trim().toUpperCase()] ?? 0;
+  return FUTA_NET_RATE + extra;
+}
+
 export function calculateEmployerFuta(
   wages: number,
   ytdFutaWages: number,
   workerType?: "w2" | "1099",
-): { taxableWages: number; futaTax: number } {
-  if (workerType === "1099") return { taxableWages: 0, futaTax: 0 };
+  state?: string,
+  creditReduction?: number | null,
+): { taxableWages: number; futaTax: number; rate: number } {
+  if (workerType === "1099") return { taxableWages: 0, futaTax: 0, rate: 0 };
   const cleanWages = Math.max(0, wages);
   const remaining = Math.max(0, FUTA_WAGE_BASE - Math.max(0, ytdFutaWages));
   const taxableWages = roundMoney(Math.min(cleanWages, remaining));
+  const rate = futaRateForState(state, creditReduction);
   return {
     taxableWages,
-    futaTax: roundMoney(taxableWages * FUTA_NET_RATE),
+    futaTax: roundMoney(taxableWages * rate),
+    rate,
   };
 }
 

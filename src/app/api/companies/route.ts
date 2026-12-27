@@ -3,6 +3,7 @@ import { accessDenied, emailBelongsToEmployee, requireViewer, viewerJson } from 
 import { createCompany } from "@/lib/companies";
 import { sql } from "@/lib/db";
 import { parseIndustry } from "@/lib/industries";
+import { listSpecialistCompanies } from "@/lib/tenant";
 import { asRecord, emailAddress, jsonError, payFrequency, requiredString } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -65,7 +66,7 @@ export async function GET(request: Request) {
       if (viewer.companyId == null) return viewerJson({ companies: [] });
       return viewerJson({ companies: [{ id: viewer.companyId, name: viewer.companyName }] });
     }
-    const companies = await sql<{ id: number; name: string }>("select id, name from companies where deleted_at is null order by name");
+    const companies = await listSpecialistCompanies(viewer.sub, viewer.email);
     return viewerJson({ companies, activeCompanyId: viewer.companyId });
   } catch (error) {
     return jsonError(error);

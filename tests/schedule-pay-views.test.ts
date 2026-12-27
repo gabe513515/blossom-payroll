@@ -97,7 +97,7 @@ describe("schedule and pay view source", () => {
     assert.match(schedule, /view=team/);
     assert.match(drawer, /Show pay/);
     assert.match(drawer, /Hide pay/);
-    assert.match(masked, /\$\*\*\*/);
+    assert.match(masked, /\*\*\*\*/);
     assert.match(drawer, /Federal withholding/);
   });
 });

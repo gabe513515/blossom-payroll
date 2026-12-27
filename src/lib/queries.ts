@@ -49,6 +49,9 @@ type EmployeeRow = {
   bank_account_type: string;
   bank_last4: string;
   tax_state: string;
+  locality?: string | null;
+  tip_credit?: boolean | number | null;
+  tipped_wage?: string | number | null;
   federal_withholding_override: string | number | null;
   state_withholding_override: string | number | null;
   ss_withholding_override: string | number | null;
@@ -160,6 +163,9 @@ export function mapEmployee(row: EmployeeRow): Employee {
     priorYtdStateWithholding: row.prior_ytd_state_withholding == null ? 0 : num(row.prior_ytd_state_withholding),
     bankAccountLast4: row.bank_last4 || last4(row.bank_account) || "",
     taxState: row.tax_state ?? "",
+    locality: row.locality ?? "",
+    tipCredit: row.tip_credit === true || row.tip_credit === 1,
+    tippedWage: row.tipped_wage == null || row.tipped_wage === "" ? null : num(row.tipped_wage),
     federalWithholdingOverride: row.federal_withholding_override == null ? null : num(row.federal_withholding_override),
     stateWithholdingOverride: row.state_withholding_override == null ? null : num(row.state_withholding_override),
     ssWithholdingOverride: row.ss_withholding_override == null ? null : num(row.ss_withholding_override),
@@ -258,7 +264,7 @@ const employeeSelect = `
   select e.id, e.first_name, e.last_name, e.role, e.role_id, e.department_id,
          d.name as department_name, d.color as department_color,
          e.pay_rate, e.withholding_rate, e.retirement_rate, e.pay_frequency, e.access_level, e.app_role, e.phone, e.email, e.hire_date::text as hire_date, e.status, e.terminated_at::text as terminated_at, e.termination_type, e.termination_reason, e.include_in_final_pay, e.rehired_at::text as rehired_at, e.worker_type, e.prior_ytd_year, e.prior_ytd_gross, e.prior_ytd_ss_wages, e.prior_ytd_futa_wages, e.prior_ytd_fed_withholding, e.prior_ytd_state_withholding,
-         e.bank_routing, e.bank_account, e.bank_account_type, e.bank_last4, e.tax_state,
+         e.bank_routing, e.bank_account, e.bank_account_type, e.bank_last4, e.tax_state, e.locality, e.tip_credit, e.tipped_wage,
          e.federal_withholding_override, e.state_withholding_override, e.ss_withholding_override, e.medicare_withholding_override,
          e.permission_role_id, e.worksite_id, e.flat_withholding_override,
          o.w4_filing_status, o.w4_extra_withholding, o.w4_multiple_jobs, o.w4_dependents_amount,

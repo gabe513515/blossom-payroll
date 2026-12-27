@@ -2,6 +2,8 @@ import { addDays, payPeriodFor, startOfWeek } from "./dates";
 import { roundHours, roundMoney } from "./labor";
 import { capElectiveDeferral } from "./benefits-caps";
 import { calculateGarnishments, disposableIncome, type GarnishmentOrder } from "./garnishments";
+import { supplementalFederalTax } from "./payroll-extras";
+import { mealPenaltyHours, tipMakeupPay } from "./state-labor";
 import { calculatePayrollTax, MEDICARE_RATE, SOCIAL_SECURITY_RATE } from "./tax";
 import type { Employee, PayFrequency, PayStub, PayrollException, Timesheet } from "./types";
 import { HttpError } from "./validate";
@@ -148,6 +150,9 @@ export function buildPayStubs(
     deductions?: CompanyDeduction[];
     garnishments?: Map<number, GarnishmentOrder[]>;
     extras?: Map<number, { bonus: number; commission: number; reimbursement: number; flat22: boolean }>;
+    ytdRetirement?: Map<number, number>;
+    ytdSupplemental?: Map<number, number>;
+    companyLocality?: string;
   },
 ): PayStub[] {
   const approved = payable.filter(
@@ -194,17 +199,43 @@ export function buildPayStubs(
     const overtimeHours = split.overtimeHours;
     const doubleTimeHours = split.doubleTimeHours;
     const extra = options?.extras?.get(employee.id);
-    const regularPay = roundMoney(regularHours * employee.payRate);
-    const overtimePay = roundMoney(overtimeHours * employee.payRate * multiplier);
-    const doubleTimePay = roundMoney(doubleTimeHours * employee.payRate * 2);
     const bonusPay = roundMoney(extra?.bonus ?? 0);
     const commissionPay = roundMoney(extra?.commission ?? 0);
     const reimbursementPay = roundMoney(extra?.reimbursement ?? 0);
     const tipTotal = roundMoney(tips);
-    const grossPay = roundMoney(regularPay + overtimePay + doubleTimePay + tipTotal + bonusPay + commissionPay + reimbursementPay);
+    const straightEarnings = rows.reduce((sum, row) => sum + row.paidHours * (row.payRate || employee.payRate), 0);
+    const paidHoursTotal = regularHours + overtimeHours + doubleTimeHours;
+    const blendedRate =
+      paidHoursTotal > 0
+        ? (straightEarnings + bonusPay + commissionPay) / paidHoursTotal
+        : employee.payRate;
+    const regularPay = roundMoney(regularHours * blendedRate);
+    const overtimePay = roundMoney(overtimeHours * blendedRate * multiplier);
+    const doubleTimePay = roundMoney(doubleTimeHours * blendedRate * 2);
+    const workState = employee.taxState || options?.companyTaxState || "";
+    const missedMealHours = employee.workerType === "1099"
+      ? 0
+      : rows.reduce(
+          (sum, row) => sum + mealPenaltyHours(row.paidHours, row.breakMinutes >= 30, workState),
+          0,
+        );
+    const mealPenaltyPay = roundMoney(missedMealHours * blendedRate);
+    const tipMakeup = employee.tipCredit
+      ? tipMakeupPay({
+          hours: paidHoursTotal,
+          cashWage: employee.tippedWage ?? employee.payRate,
+          tips: tipTotal,
+          state: workState,
+        })
+      : 0;
+    const grossPay = roundMoney(
+      regularPay + overtimePay + doubleTimePay + tipTotal + bonusPay + commissionPay + reimbursementPay + mealPenaltyPay + tipMakeup,
+    );
     const isContractor = employee.workerType === "1099";
-    const eligibleWages = isContractor ? 0 : roundMoney(regularPay + overtimePay + doubleTimePay + bonusPay + commissionPay);
-    const retirementEmployee = isContractor ? 0 : capElectiveDeferral(roundMoney(eligibleWages * employee.retirementRate), 0);
+    const eligibleWages = isContractor ? 0 : roundMoney(regularPay + overtimePay + doubleTimePay + bonusPay + commissionPay + mealPenaltyPay);
+    const retirementEmployee = isContractor
+      ? 0
+      : capElectiveDeferral(roundMoney(eligibleWages * employee.retirementRate), options?.ytdRetirement?.get(employee.id) ?? 0);
     const retirementEmployer = isContractor ? 0 : employee.retirementRate > 0 ? roundMoney(Math.min(eligibleWages * 0.03, retirementEmployee)) : 0;
     const deducted = isContractor ? { pretax: 0, posttax: 0, total: 0 } : deductionAmount(grossPay, deductions);
     const taxable = isContractor ? 0 : roundMoney(Math.max(0, grossPay - reimbursementPay - retirementEmployee - deducted.pretax));
@@ -220,7 +251,8 @@ export function buildPayStubs(
       otherIncome: employee.w4OtherIncome ?? 0,
       deductions: employee.w4Deductions ?? 0,
       exempt: Boolean(employee.w4Exempt),
-      state: employee.taxState || options?.companyTaxState || "",
+      state: workState,
+      locality: employee.locality || options?.companyLocality || "",
       ytdSocialSecurityWages: options?.ytdSocialSecurityWages?.get(employee.id) ?? 0,
       ytdMedicareWages:
         options?.ytdMedicareWages?.get(employee.id) ?? options?.ytdSocialSecurityWages?.get(employee.id) ?? 0,
@@ -230,9 +262,16 @@ export function buildPayStubs(
       medicareOverride: employee.medicareWithholdingOverride,
       legacyRate: employee.flatWithholdingOverride ? employee.withholdingRate : 0,
     });
-    const federal = extra?.flat22 && bonusPay > 0 ? roundMoney(tax.federal - (taxable > 0 ? (bonusPay / Math.max(taxable, bonusPay)) * tax.federal : 0) + bonusPay * 0.22) : tax.federal;
+    const federal =
+      extra?.flat22 && bonusPay > 0
+        ? roundMoney(
+            tax.federal -
+              (taxable > 0 ? (bonusPay / Math.max(taxable, bonusPay)) * tax.federal : 0) +
+              supplementalFederalTax(bonusPay, true, 0, options?.ytdSupplemental?.get(employee.id) ?? 0),
+          )
+        : tax.federal;
     const taxTotal = roundMoney(tax.total - tax.federal + federal);
-    const disposable = disposableIncome(grossPay, taxTotal);
+    const disposable = disposableIncome(grossPay, taxTotal + retirementEmployee + deducted.pretax);
     const garnished = calculateGarnishments(options?.garnishments?.get(employee.id) ?? [], disposable);
     const garnishmentTotal = roundMoney(garnished.reduce((sum, row) => sum + row.amount, 0));
     const withholding = taxTotal;
@@ -247,13 +286,15 @@ export function buildPayStubs(
       overtimeHours: roundHours(overtimeHours),
       doubleTimeHours: roundHours(doubleTimeHours),
       doubleTimePay,
-      payRate: employee.payRate,
+      payRate: roundMoney(blendedRate),
       regularPay,
       overtimePay,
       tips: tipTotal,
       bonusPay,
       commissionPay,
       reimbursementPay,
+      mealPenaltyPay,
+      tipMakeupPay: tipMakeup,
       grossPay,
       withholdingRate: employee.withholdingRate,
       withholding,
@@ -272,6 +313,7 @@ export function buildPayStubs(
       retirementEmployer,
       otherDeductions: deducted.total,
       netPay: roundMoney(grossPay - withholding - retirementEmployee - deducted.total - garnishmentTotal),
+      garnishmentLines: garnished.map((row) => ({ id: row.order.id, amount: row.amount, payee: row.order.payee })),
     });
   }
 

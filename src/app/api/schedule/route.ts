@@ -2,6 +2,7 @@ import { hideEmployeePay, requireCompany, runsPayroll, seesTeam, viewerJson } fr
 import { businessToday, isIsoDate, startOfWeek, weekDays } from "@/lib/dates";
 import { coverageRulesFor, findCoverageGaps, overtimeFromHours, roundHours, scheduledHoursByEmployee } from "@/lib/labor";
 import { sql } from "@/lib/db";
+import { listCompanyScheduleAlerts } from "@/lib/employee-alerts";
 import { getCompanyProfile, listDepartments, listEmployees, listShifts } from "@/lib/queries";
 import { HttpError, jsonError } from "@/lib/validate";
 
@@ -62,6 +63,7 @@ export async function GET(request: Request) {
         : [],
       overtimeRisks: payroll ? overtimeFromHours(employees, hours, "scheduled") : [],
       coverageRules: seesTeam(viewer.role) ? coverageRulesFor(company.industry, departments) : [],
+      scheduleChangeInbox: seesTeam(viewer.role) ? await listCompanyScheduleAlerts(viewer.companyId).catch(() => ({ unreadCount: 0, alerts: [] })) : { unreadCount: 0, alerts: [] },
       timeOff: timeOff
         .filter((row) => team || row.employee_id === viewer.employeeId)
         .map((row) => ({

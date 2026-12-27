@@ -7,6 +7,8 @@ import {
   enableEmailTwoFactor,
   twoFactorState,
 } from "@/lib/two-factor";
+import { requireStepUp } from "@/lib/step-up";
+import { accountKey, clientKey, rateLimit } from "@/lib/rate-limit";
 import { asRecord, HttpError, jsonError } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +29,12 @@ export async function POST(request: Request) {
   try {
     const viewer = await requireViewer(request);
     if (viewer instanceof Response) return viewer;
+    if (!(await rateLimit(clientKey(request, "2fa"), 20, 15 * 60 * 1000))) {
+      throw new HttpError(429, "Too many two-factor attempts. Try again later.");
+    }
+    if (!(await rateLimit(accountKey("2fa", viewer.email), 10, 15 * 60 * 1000))) {
+      throw new HttpError(429, "Too many two-factor attempts. Try again later.");
+    }
     const account = await passwordAccountForSub(viewer.sub);
     if (!account) throw new HttpError(400, "Two-factor authentication is available for email and password accounts.");
     const body = asRecord(await request.json());
@@ -43,6 +51,7 @@ export async function POST(request: Request) {
       return viewerJson({ ok: true });
     }
     if (action === "disable") {
+      await requireStepUp(request);
       await disableTwoFactor(account.id);
       return viewerJson({ ok: true });
     }

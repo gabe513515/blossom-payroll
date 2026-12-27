@@ -531,6 +531,22 @@ function PayrollRegister() {
               </Button>
             ) : null}
             {currentRun ? (
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  if (!window.confirm("Void this payroll run? Hours can be paid again after the void.")) return;
+                  setBusy(true);
+                  void api("/api/payroll/off-cycle", { method: "PUT", body: JSON.stringify({ runId: currentRun.id }) })
+                    .then(() => load())
+                    .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not void this payroll."))
+                    .finally(() => setBusy(false));
+                }}
+              >
+                Void payroll
+              </Button>
+            ) : null}
+            {currentRun ? (
               <Button variant="secondary" onClick={() => void downloadAch()} disabled={achBusy}>
                 <Landmark size={16} />
                 {achBusy ? "Preparing…" : "Download Bank ACH File (.ach)"}
@@ -655,9 +671,38 @@ function PayrollRegister() {
             <Kpi label="Tips" value={money(data.totals.tips)} hint="Included in gross pay" />
           </div>
 
+          <section className="mb-4 rounded-3xl border border-line bg-card p-4">
+            <h2 className="mb-2 font-medium">Off-cycle / supplemental earnings</h2>
+            <p className="mb-3 text-sm text-muted">Add a bonus, commission, or reimbursement before the next payroll run. Bonuses use the 22% supplemental federal rate, or 37% above $1 million year to date.</p>
+            <form
+              className="grid gap-2 sm:grid-cols-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const employeeId = Number((form.elements.namedItem("employeeId") as HTMLInputElement).value);
+                const kind = (form.elements.namedItem("kind") as HTMLSelectElement).value;
+                const amount = Number((form.elements.namedItem("amount") as HTMLInputElement).value);
+                setBusy(true);
+                void api("/api/payroll/off-cycle", { method: "POST", body: JSON.stringify({ employeeId, kind, amount, flat22: kind === "bonus" }) })
+                  .then(() => load())
+                  .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not add that supplemental earning."))
+                  .finally(() => setBusy(false));
+              }}
+            >
+              <input className="min-h-11 rounded-2xl border border-line px-3 text-sm" name="employeeId" type="number" min={1} placeholder="Employee ID" required />
+              <select className="min-h-11 rounded-2xl border border-line px-3 text-sm" name="kind" defaultValue="bonus">
+                <option value="bonus">Bonus</option>
+                <option value="commission">Commission</option>
+                <option value="reimbursement">Reimbursement</option>
+              </select>
+              <input className="min-h-11 rounded-2xl border border-line px-3 text-sm" name="amount" type="number" min={0.01} step="0.01" placeholder="Amount" required />
+              <Button type="submit" disabled={busy}>Add earning</Button>
+            </form>
+          </section>
+
           {data.warnings && data.warnings.length > 0 ? (
             <section className="mb-4 rounded-3xl border border-line bg-card p-4">
-              <h2 className="mb-2 font-medium">Payroll warnings</h2>
+              <h2 className="mb-2 font-medium">Payroll warnings and variance checks</h2>
               <ul className="grid gap-2 text-sm">
                 {data.warnings.map((warning) => (
                   <li key={`${warning.employeeId}-${warning.detail}`}>

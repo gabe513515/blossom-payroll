@@ -59,12 +59,23 @@ type StubRow = {
   medicare?: string | number;
   additional_medicare?: string | number | null;
   other_deductions?: string | number;
+  local_withholding?: string | number | null;
+  sdi_withholding?: string | number | null;
+  pfml_withholding?: string | number | null;
+  double_time_hours?: string | number | null;
+  double_time_pay?: string | number | null;
+  bonus_pay?: string | number | null;
+  commission_pay?: string | number | null;
+  reimbursement_pay?: string | number | null;
+  garnishment_total?: string | number | null;
+  meal_penalty_pay?: string | number | null;
+  tip_makeup_pay?: string | number | null;
 };
 
 export type PayrollWarning = {
   employeeId: number;
   employeeName: string;
-  kind: "direct_deposit" | "w4" | "geofence" | "tax_state";
+  kind: "direct_deposit" | "w4" | "geofence" | "tax_state" | "variance" | "negative_net" | "zero_hours" | "unknown_state";
   detail: string;
   href: string;
 };
@@ -156,6 +167,16 @@ export async function previewPayroll(companyId: number, start: string, end: stri
   // prior-provider gross wages (when recorded for this year) plus earlier Blossom runs.
   const ytdMedicareWages = new Map<number, number>();
   const ytdGrossWages = new Map<number, number>();
+  const ytdRetirement = new Map<number, number>();
+  const retirementRows = await sql<{ employee_id: number; deferred: string | number }>(
+    `select s.employee_id, coalesce(sum(s.retirement_employee), 0) as deferred
+     from pay_stubs s
+     join pay_runs r on r.id = s.pay_run_id
+     where r.company_id = $1 and r.status <> 'voided' and r.period_end >= $2 and r.period_end < $3
+     group by s.employee_id`,
+    [companyId, `${year}-01-01`, start],
+  ).catch(() => []);
+  for (const row of retirementRows) ytdRetirement.set(row.employee_id, num(row.deferred));
   for (const employee of employees) {
     if (employee.priorYtdYear === yearNum && (employee.priorYtdGross ?? 0) > 0) {
       ytdMedicareWages.set(employee.id, employee.priorYtdGross ?? 0);
@@ -233,6 +254,8 @@ export async function previewPayroll(companyId: number, start: string, end: stri
     deductions,
     garnishments,
     extras,
+    ytdRetirement,
+    companyLocality: (company as { locality?: string }).locality ?? "",
   });
   return { employees: included, exceptions, stubs, alreadyPaid, timesheets: unpaidRows };
 }
@@ -274,6 +297,34 @@ async function payrollWarnings(
         kind: "w4",
         detail: "W-4 filing status is missing.",
         href: `/directory/${employee.id}`,
+      });
+    }
+    const state = (employee.taxState || taxState || "").trim().toUpperCase();
+    if (state && !/^[A-Z]{2}$/.test(state)) {
+      warnings.push({
+        employeeId: employee.id,
+        employeeName: stub.employeeName,
+        kind: "unknown_state",
+        detail: "Tax state is not a valid 2-letter code.",
+        href: `/directory/${employee.id}`,
+      });
+    }
+    if (stub.netPay < 0) {
+      warnings.push({
+        employeeId: employee.id,
+        employeeName: stub.employeeName,
+        kind: "negative_net",
+        detail: "Net pay is negative. Fix deductions or garnishments before running payroll.",
+        href: "/payroll",
+      });
+    }
+    if ((employee.payFrequency === "weekly" || employee.payFrequency === "biweekly") && stub.regularHours + stub.overtimeHours === 0 && (stub.grossPay ?? 0) > 0 && employee.workerType !== "1099") {
+      warnings.push({
+        employeeId: employee.id,
+        employeeName: stub.employeeName,
+        kind: "zero_hours",
+        detail: "This check has pay but zero hours. Confirm salaried or supplemental earnings.",
+        href: "/payroll",
       });
     }
   }
@@ -357,7 +408,9 @@ export async function loadPayroll(companyId: number, start: string, end: string,
               d.name as department_name, s.regular_hours, s.overtime_hours, s.pay_rate,
               s.regular_pay, s.overtime_pay, s.tips, s.gross_pay, s.withholding, s.net_pay,
               e.withholding_rate, s.eligible_wages, s.retirement_rate, s.retirement_employee, s.retirement_employer,
-              s.federal_withholding, s.state_withholding, s.social_security, s.medicare, s.additional_medicare, s.other_deductions
+              s.federal_withholding, s.state_withholding, s.social_security, s.medicare, s.additional_medicare, s.other_deductions,
+              s.local_withholding, s.sdi_withholding, s.pfml_withholding, s.double_time_hours, s.double_time_pay,
+              s.bonus_pay, s.commission_pay, s.reimbursement_pay, s.garnishment_total, s.meal_penalty_pay, s.tip_makeup_pay
        from pay_stubs s
        join employees e on e.id = s.employee_id
        join departments d on d.id = e.department_id
@@ -390,6 +443,17 @@ export async function loadPayroll(companyId: number, start: string, end: string,
       retirementEmployee: num(row.retirement_employee),
       retirementEmployer: num(row.retirement_employer),
       otherDeductions: num(row.other_deductions ?? 0),
+      localWithholding: num(row.local_withholding ?? 0),
+      sdiWithholding: num(row.sdi_withholding ?? 0),
+      pfmlWithholding: num(row.pfml_withholding ?? 0),
+      doubleTimeHours: num(row.double_time_hours ?? 0),
+      doubleTimePay: num(row.double_time_pay ?? 0),
+      bonusPay: num(row.bonus_pay ?? 0),
+      commissionPay: num(row.commission_pay ?? 0),
+      reimbursementPay: num(row.reimbursement_pay ?? 0),
+      garnishmentTotal: num(row.garnishment_total ?? 0),
+      mealPenaltyPay: num(row.meal_penalty_pay ?? 0),
+      tipMakeupPay: num(row.tip_makeup_pay ?? 0),
       netPay: num(row.net_pay),
     }));
     exceptions = [];
@@ -404,7 +468,23 @@ export async function loadPayroll(companyId: number, start: string, end: string,
   const employerTaxes = employerTaxTotals(stubs);
   const suta = await sutaEstimateForPeriod(companyId, start, stubs);
   const warnings = await payrollWarnings(companyId, stubs, periodTimesheets, company.tax_state ?? "");
-
+  const priorRows = await sql<{ gross_total: string | number }>(
+    `select gross_total from pay_runs
+     where company_id = $1 and status in ('processed', 'paid') and period_end < $2
+     order by period_end desc limit 1`,
+    [companyId, start],
+  ).catch(() => []);
+  const prior = priorRows[0] ? num(priorRows[0].gross_total) : 0;
+  const currentGross = stubs.reduce((sum, stub) => sum + stub.grossPay, 0);
+  if (prior > 0 && Math.abs(currentGross - prior) / prior > 0.25) {
+    warnings.push({
+      employeeId: 0,
+      employeeName: "Company",
+      kind: "variance",
+      detail: `Gross pay moved more than 25% versus the prior period (${roundMoney(prior)} → ${roundMoney(currentGross)}).`,
+      href: "/payroll",
+    });
+  }
   return {
     start,
     end,
@@ -418,7 +498,7 @@ export async function loadPayroll(companyId: number, start: string, end: string,
       "Federal, state, Social Security (6.2%), and Medicare (1.45%) amounts are payroll withholding estimates. Blossom does not file or pay payroll taxes. Your business or your CPA files and pays them.",
     status: run?.status ?? "preview",
     runId: run?.id ?? null,
-    canRun: !run && exceptions.length === 0 && stubs.length > 0 && end < businessToday(company.timezone) && activeFrequency === schedule,
+    canRun: !run && exceptions.length === 0 && stubs.length > 0 && end < businessToday(company.timezone) && activeFrequency === schedule && !stubs.some((stub) => stub.netPay < 0),
     canMarkPaid: run?.status === "processed",
     exceptions,
     warnings,

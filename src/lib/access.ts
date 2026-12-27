@@ -117,7 +117,7 @@ export async function requireOpsTemplates(request: Request): Promise<CompanyView
 }
 
 async function isFirmMember(identity: SignedIn): Promise<boolean> {
-  if (identity.teamAdmin) {
+  if (identity.teamAdmin && identityBypassAllowed()) {
     await sql(
       `insert into firm_members (sub, email) values ($1, $2)
        on conflict (sub) do update set email = excluded.email`,
@@ -220,9 +220,12 @@ async function firmCompany(identity: SignedIn): Promise<{ company_id: number; co
       `select c.id as company_id, c.name as company_name
        from firm_active_company a
        join companies c on c.id = a.company_id
+       join company_specialists s on s.company_id = c.id
        where c.deleted_at is null
          and (a.sub = $1
           or a.sub in (select sub from firm_members where $2 <> '' and lower(email) = $2))
+         and (s.sub = $1
+          or s.sub in (select sub from firm_members where $2 <> '' and lower(email) = $2))
        order by case when a.sub = $1 then 0 else 1 end
        limit 1`,
       [identity.sub, email],
@@ -526,6 +529,16 @@ export async function requireCompany(request: Request): Promise<CompanyViewer | 
       { error: billingRequiredMessage(), code: "payment_required" },
       { status: 402, headers: privateHeaders },
     );
+  }
+  if ((viewer.role === "admin" || viewer.role === "specialist") && (await mfaEnrollmentRequired(viewer))) {
+    return Response.json(
+      { error: "Turn on authenticator or email two-factor authentication before using payroll admin tools.", code: "mfa_required" },
+      { status: 403, headers: privateHeaders },
+    );
+  }
+  const session = await readSession(request);
+  if (session?.sid) {
+    await sql("update auth_sessions set idle_timeout_minutes = 30 where id = $1 and idle_timeout_minutes < 30", [session.sid]).catch(() => undefined);
   }
   return viewer;
 }

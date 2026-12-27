@@ -11,6 +11,10 @@ export async function GET(request: Request) {
   try {
     const viewer = await requireCompany(request);
     if (viewer instanceof Response) return viewer;
+    if (viewer.role === "admin" || viewer.role === "specialist") {
+      const { requireStepUp } = await import("@/lib/step-up");
+      await requireStepUp(request);
+    }
     const url = new URL(request.url);
     const year = Number(url.searchParams.get("year") ?? new Date().getUTCFullYear());
     const employeeId = url.searchParams.get("employeeId")

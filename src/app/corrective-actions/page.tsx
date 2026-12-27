@@ -207,7 +207,7 @@ function CorrectiveActionsDesk() {
             >
               <option value="regular">Regular — accumulates one level at a time</option>
               <option value="moderate">Moderate — at least Level 2</option>
-              <option value="serious">Serious / Severe — Level 3</option>
+              <option value="serious">Serious — Level 3</option>
             </select>
           </Field>
           <fieldset className="grid gap-2">

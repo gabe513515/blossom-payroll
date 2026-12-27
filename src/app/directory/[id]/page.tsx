@@ -6,12 +6,13 @@ import { useEffect, useState } from "react";
 import { api, hoursLabel, money } from "@/lib/api";
 import { businessToday, formatRange } from "@/lib/dates";
 import { TEXAS_FINAL_PAY_NOTICE } from "@/lib/legal-disclosures";
-import { texasFinalPayDeadline, type FinalPayDeadline } from "@/lib/termination";
+import { finalPayDeadline, type FinalPayDeadline } from "@/lib/termination";
 import { asPayFrequency } from "@/lib/pay-schedule";
 import type { TerminationType } from "@/lib/types";
 import { payFrequencyLabel } from "@/lib/pay-schedule";
 import type { Employee, OnboardingTask } from "@/lib/types";
 import { canManageHiring, useAccess } from "@/components/AccessProvider";
+import { MaskedMoney, PayRevealToggle } from "@/components/MaskedMoney";
 import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { VerificationPanel } from "@/components/VerificationPanel";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
@@ -60,6 +61,7 @@ export default function EmployeeRecordPage() {
   const params = useParams<{ id: string }>();
   const [data, setData] = useState<RecordResponse | null>(null);
   const [error, setError] = useState("");
+  const [payVisible, setPayVisible] = useState(false);
   const [stubIndex, setStubIndex] = useState(0);
   const [routing, setRouting] = useState("");
   const [account, setAccount] = useState("");
@@ -169,6 +171,7 @@ export default function EmployeeRecordPage() {
         description="Benefits, 401(k), pay stubs, and year-end totals for this person."
         actions={
           <div className="flex flex-wrap gap-2">
+            <PayRevealToggle visible={payVisible} onToggle={() => setPayVisible((open) => !open)} />
             {data ? (
               <EmployeeNameButton employeeId={data.employee.id} className="inline-flex min-h-11 items-center rounded-full bg-pine px-4 text-sm text-white no-underline hover:no-underline">
                 Pay breakdown
@@ -290,7 +293,8 @@ export default function EmployeeRecordPage() {
                   <textarea className={inputClass} rows={3} maxLength={500} value={termReason} onChange={(event) => setTermReason(event.target.value)} placeholder="Included in the termination notice email" />
                 </Field>
                 {(() => {
-                  const deadline = texasFinalPayDeadline({
+                  const deadline = finalPayDeadline({
+                    state: data.employee.taxState || "TX",
                     separation: termType === "voluntary" || termType === "involuntary" ? termType : "other",
                     separationDate: termDate || businessToday(),
                     payFrequency: schedule.frequency,
@@ -328,7 +332,7 @@ export default function EmployeeRecordPage() {
 
           <section className="rounded-3xl border border-line bg-card p-4">
             <p className="text-sm text-muted">
-              {data.employee.role} · {data.employee.departmentName} · {money(data.employee.payRate)}/hr
+              {data.employee.role} · {data.employee.departmentName} · <MaskedMoney value={data.employee.payRate} visible={payVisible} suffix="/hr" />
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
               <span>Worker classification:</span>
@@ -547,12 +551,12 @@ export default function EmployeeRecordPage() {
                     <Row label="Status" value={stub.status} />
                     <Row label="Regular hours" value={hoursLabel(stub.regularHours)} />
                     <Row label="Overtime hours" value={hoursLabel(stub.overtimeHours)} />
-                    <Row label="Tips" value={money(stub.tips)} />
-                    <Row label="Gross pay" value={money(stub.grossPay)} />
-                    <Row label="401(k) employee" value={money(stub.retirementEmployee)} />
-                    <Row label="401(k) company 3%" value={money(stub.retirementEmployer)} />
-                    <Row label="Withholding" value={money(stub.withholding)} />
-                    <Row label="Net pay" value={money(stub.netPay)} />
+                    <Row label="Tips" value={payVisible ? money(stub.tips) : "****"} />
+                    <Row label="Gross pay" value={payVisible ? money(stub.grossPay) : "****"} />
+                    <Row label="401(k) employee" value={payVisible ? money(stub.retirementEmployee) : "****"} />
+                    <Row label="401(k) company 3%" value={payVisible ? money(stub.retirementEmployer) : "****"} />
+                    <Row label="Withholding" value={payVisible ? money(stub.withholding) : "****"} />
+                    <Row label="Net pay" value={payVisible ? money(stub.netPay) : "****"} />
                   </dl>
                 ) : null}
               </>
@@ -575,11 +579,11 @@ export default function EmployeeRecordPage() {
               Built from {data.w2.periods} processed or paid payroll {data.w2.periods === 1 ? "period" : "periods"}.
             </p>
             <dl className="mt-3 grid gap-2 text-sm">
-              <Row label="Wages, tips, other compensation" value={money(data.w2.wages)} />
-              <Row label="Income tax withheld" value={money(data.w2.withheld)} />
-              <Row label="Social security tips" value={money(data.w2.tips)} />
-              <Row label="401(k) deferrals" value={money(data.w2.deferrals)} />
-              <Row label="Company 401(k) contribution" value={money(data.w2.employerRetirement)} />
+              <Row label="Wages, tips, other compensation" value={payVisible ? money(data.w2.wages) : "****"} />
+              <Row label="Income tax withheld" value={payVisible ? money(data.w2.withheld) : "****"} />
+              <Row label="Social security tips" value={payVisible ? money(data.w2.tips) : "****"} />
+              <Row label="401(k) deferrals" value={payVisible ? money(data.w2.deferrals) : "****"} />
+              <Row label="Company 401(k) contribution" value={payVisible ? money(data.w2.employerRetirement) : "****"} />
             </dl>
           </section>
 

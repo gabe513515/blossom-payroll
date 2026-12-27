@@ -1,7 +1,7 @@
 import { requireManager, viewerJson } from "@/lib/access";
 import { writeAudit } from "@/lib/audit";
 import { sql } from "@/lib/db";
-import { addSupplemental } from "@/lib/payroll-extras";
+import { addSupplemental, releaseSupplementalFromRun } from "@/lib/payroll-extras";
 import { requireStepUp } from "@/lib/step-up";
 import { asRecord, HttpError, jsonError, requiredId } from "@/lib/validate";
 
@@ -50,6 +50,7 @@ export async function PUT(request: Request) {
       runId,
       `void-${runId}`,
     ]);
+    await releaseSupplementalFromRun(manager.companyId, runId).catch(() => undefined);
     await writeAudit({
       companyId: manager.companyId,
       actorSub: manager.sub,

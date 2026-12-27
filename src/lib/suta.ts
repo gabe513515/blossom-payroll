@@ -84,7 +84,11 @@ export const DISABILITY_RULES: Record<string, DisabilityRule> = {
   OR: { sdiRate: 0, sdiWageBase: null, pfmlRate: 0.006, pfmlWageBase: 176100, label: "OR Paid Leave" },
   CT: { sdiRate: 0, sdiWageBase: null, pfmlRate: 0.005, pfmlWageBase: 176100, label: "CT PFML" },
   RI: { sdiRate: 0.013, sdiWageBase: 87000, pfmlRate: 0, pfmlWageBase: null, label: "RI TDI" },
-  HI: { sdiRate: 0.005, sdiWageBase: 0, pfmlRate: 0, pfmlWageBase: null, label: "HI TDI" },
+  HI: { sdiRate: 0.005, sdiWageBase: 74041, pfmlRate: 0, pfmlWageBase: null, label: "HI TDI" },
+  DE: { sdiRate: 0, sdiWageBase: null, pfmlRate: 0.008, pfmlWageBase: 176100, label: "DE PFML" },
+  MD: { sdiRate: 0, sdiWageBase: null, pfmlRate: 0.009, pfmlWageBase: 176100, label: "MD FAMLI" },
+  MN: { sdiRate: 0, sdiWageBase: null, pfmlRate: 0.007, pfmlWageBase: 176100, label: "MN Paid Leave" },
+  ME: { sdiRate: 0, sdiWageBase: null, pfmlRate: 0.005, pfmlWageBase: 176100, label: "ME PFML" },
 };
 
 export function normalizeSutaRate(value: unknown, fallback = TEXAS_NEW_EMPLOYER_SUTA_RATE): number {
@@ -94,7 +98,9 @@ export function normalizeSutaRate(value: unknown, fallback = TEXAS_NEW_EMPLOYER_
 }
 
 export function sutaRuleFor(state: string): SutaStateRule {
-  return SUTA_RULES[state.trim().toUpperCase()] ?? SUTA_RULES.TX;
+  const code = state.trim().toUpperCase();
+  if (SUTA_RULES[code]) return SUTA_RULES[code];
+  return { wageBase: 0, newEmployerRate: 0 };
 }
 
 export type SutaEmployeeInput = {
@@ -143,7 +149,7 @@ export function estimateTexasSuta(employees: SutaEmployeeInput[], ratePercent: n
 
 function cappedWage(wages: number, ytd: number, base: number | null): number {
   if (base == null) return Math.max(0, wages);
-  if (base === 0) return Math.max(0, wages);
+  if (base === 0) return 0;
   const remaining = Math.max(0, base - Math.max(0, ytd));
   return Math.min(Math.max(0, wages), remaining);
 }

@@ -1,3 +1,4 @@
+import { csvCell } from "./csv";
 import { addDays, DEFAULT_COMPANY_TIMEZONE, parseIsoDate } from "./dates";
 
 export const BIN_LOOKBACK_OPTIONS = [14, 28, 56] as const;
@@ -587,12 +588,6 @@ export function computeFoodCostVariance(input: {
     netProfitAfterWasteCents: posRevenueCents - actualFoodCostCents,
     topWasteItems,
   };
-}
-
-function csvCell(value: string | number): string {
-  const text = String(value);
-  if (/[",\n]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
-  return text;
 }
 
 export function binChartCsv(chart: HourlyBinChart): string {

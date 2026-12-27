@@ -11,6 +11,10 @@ export async function GET(request: Request) {
   try {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
+    const { clientKey, rateLimit } = await import("@/lib/rate-limit");
+    if (!(await rateLimit(clientKey(request, "timesheet-export"), 40, 15 * 60 * 1000))) {
+      throw new HttpError(429, "Too many timesheet exports. Try again later.");
+    }
     const url = new URL(request.url);
     const company = await getCompanyProfile(manager.companyId);
     const fallback = payPeriodFor(businessToday(), asPayFrequency(company.pay_schedule));

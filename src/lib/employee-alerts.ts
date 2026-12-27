@@ -71,6 +71,25 @@ export function scheduleChangeDetail(input: {
   return `Shift changed from ${previous} to ${when}.`;
 }
 
+export async function listCompanyScheduleAlerts(companyId: number) {
+  const rows = await sql<AlertRow & { employee_name: string }>(
+    `select a.id, a.employee_id, a.from_name, a.subject, a.alert_type, a.detail,
+            a.read_at::text as read_at, a.created_at::text as created_at,
+            e.first_name || ' ' || e.last_name as employee_name
+     from employee_alerts a
+     join employees e on e.id = a.employee_id
+     where a.company_id = $1 and a.dismissed_at is null and a.subject = 'Employee Schedule Change'
+     order by a.created_at desc, a.id desc
+     limit 50`,
+    [companyId],
+  );
+  const alerts = rows.map((row) => ({ ...mapAlert(row), employeeName: row.employee_name }));
+  return {
+    unreadCount: alerts.filter((alert) => !alert.read).length,
+    alerts,
+  };
+}
+
 export async function listEmployeeAlerts(companyId: number, employeeId: number) {
   const rows = await sql<AlertRow>(
     `select id, employee_id, from_name, subject, alert_type, detail,

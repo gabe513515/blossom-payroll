@@ -1,4 +1,5 @@
 import { requireManager, viewerJson } from "@/lib/access";
+import { requireStepUp } from "@/lib/step-up";
 import { calculateForm940, form940Csv } from "@/lib/year-end";
 import { HttpError, jsonError } from "@/lib/validate";
 
@@ -8,6 +9,7 @@ export async function GET(request: Request) {
   try {
     const manager = await requireManager(request);
     if (manager instanceof Response) return manager;
+    await requireStepUp(request);
     const url = new URL(request.url);
     const yearParam = url.searchParams.get("year") ?? "";
     if (!/^\d{4}$/.test(yearParam)) throw new HttpError(400, "Year must be a four-digit year.");
