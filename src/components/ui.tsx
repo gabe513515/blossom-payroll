@@ -15,7 +15,7 @@ export function Button({
   children: React.ReactNode;
   onClick?: () => void;
   type?: "button" | "submit";
-  variant?: "primary" | "secondary" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "clockIn" | "clockOut";
   disabled?: boolean;
   className?: string;
   "aria-label"?: string;
@@ -25,6 +25,8 @@ export function Button({
     secondary: "bg-white text-ink border border-line hover:bg-paper",
     ghost: "bg-transparent text-pine hover:bg-white/70",
     danger: "bg-alert text-white hover:bg-[#7e2f28]",
+    clockIn: "bg-[#1f8a5b] text-white hover:bg-[#176b46] active:bg-[#125738] disabled:bg-[#1f8a5b] disabled:text-white",
+    clockOut: "bg-[#d32f2f] text-white hover:bg-[#b71c1c] active:bg-[#8e1616] disabled:bg-[#d32f2f] disabled:text-white",
   }[variant];
   return (
     <button

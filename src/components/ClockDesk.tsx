@@ -181,10 +181,20 @@ export function ClockDesk() {
         ) : null}
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <Button className="min-h-14 text-base" disabled={!canClockIn} onClick={() => void clock.punch("clock_in")}>
+          <Button
+            variant="clockIn"
+            className="min-h-14 text-base"
+            disabled={!canClockIn}
+            onClick={() => void clock.punch("clock_in")}
+          >
             {clock.busy && !status.on ? "Clocking in…" : "Clock in"}
           </Button>
-          <Button variant="danger" className="min-h-14 text-base" disabled={!canClockOut} onClick={() => void clock.punch("clock_out")}>
+          <Button
+            variant="clockOut"
+            className="min-h-14 text-base"
+            disabled={!canClockOut}
+            onClick={() => void clock.punch("clock_out")}
+          >
             {clock.busy && status.on ? "Clocking out…" : "Clock out"}
           </Button>
         </div>
