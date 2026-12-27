@@ -1,5 +1,6 @@
 import type { CompanyViewer } from "./access";
 import { loadClockHome } from "./clock-home";
+import { loadOwnCorrectiveRecord } from "./corrective-actions";
 import { loadPayBreakdown } from "./pay-breakdown";
 import { listBenefits, listEnrollments } from "./people";
 import { ensurePtoBalance } from "./pto";
@@ -21,13 +22,14 @@ export async function loadMyHr(viewer: CompanyViewer) {
   const period = payPeriodFor(today, asPayFrequency(company.pay_schedule));
   const payday = paydayFor(period.end, asPayFrequency(company.pay_schedule), Number(company.payday_offset_days ?? 5));
 
-  const [pay, clock, ptoBalance, policies, benefits, enrollments, documents] = await Promise.all([
+  const [pay, clock, ptoBalance, policies, benefits, enrollments, corrective, documents] = await Promise.all([
     loadPayBreakdown(viewer, viewer.employeeId),
     loadClockHome(viewer),
     ensurePtoBalance(viewer.companyId, viewer.employeeId),
     listPolicies(viewer.companyId),
     listBenefits(viewer.companyId),
     listEnrollments(viewer.companyId),
+    loadOwnCorrectiveRecord(viewer),
     sql<{ id: number; title: string; category: string; requiresAck: boolean | number; acknowledged: boolean | number }>(
       `select d.id, d.title, d.category, d.requires_ack as "requiresAck",
               exists(select 1 from document_acknowledgments a where a.document_id = d.id and a.employee_id = $2) as acknowledged
@@ -83,5 +85,10 @@ export async function loadMyHr(viewer: CompanyViewer) {
       requiresAck: Boolean(doc.requiresAck),
       acknowledged: Boolean(doc.acknowledged),
     })),
+    corrective: {
+      standing: corrective.standing,
+      standingLabel: corrective.standingLabel,
+      actions: corrective.actions,
+    },
   };
 }

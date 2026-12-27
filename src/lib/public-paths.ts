@@ -38,6 +38,7 @@ const KNOWN_EXACT = new Set([
   "/clients",
   "/clock",
   "/company",
+  "/corrective-actions",
   "/directory",
   "/hiring",
   "/invites",
@@ -50,6 +51,7 @@ const KNOWN_EXACT = new Set([
   "/schedule",
   "/security",
   "/stats",
+  "/timesheet-analytics",
   "/timesheets",
 ]);
 

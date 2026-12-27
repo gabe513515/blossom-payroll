@@ -119,9 +119,14 @@ function ManagerRoster() {
               <Badge tone={statusTone(employee.onboardingStatus)}>{onboardingLabel(employee.onboardingStatus)}</Badge>
               <Badge tone={statusTone(employee.i9Status)}>I-9 {i9Label(employee.i9Status)}</Badge>
             </div>
-            <Link href={`/directory/${employee.id}`} className="mt-3 inline-flex min-h-11 items-center text-sm text-pine">
-              Review verification
-            </Link>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <Link href={`/directory/${employee.id}`} className="inline-flex min-h-11 items-center text-sm text-pine">
+                Review verification
+              </Link>
+              <Link href={`/corrective-actions?employeeId=${employee.id}`} className="inline-flex min-h-11 items-center text-sm text-pine">
+                Write-up
+              </Link>
+            </div>
           </article>
         ))}
       </div>
@@ -513,6 +518,9 @@ function DirectoryDesk() {
             <div className="mt-3 flex flex-wrap gap-2">
               <Link href={`/directory/${employee.id}`} className="inline-flex min-h-11 items-center rounded-full bg-pine px-4 text-sm text-white">
                 View record
+              </Link>
+              <Link href={`/corrective-actions?employeeId=${employee.id}`} className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm">
+                Write-up
               </Link>
               {employee.offerId ? (
                 <button

@@ -4,10 +4,12 @@ import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAccess } from "@/components/AccessProvider";
+import { CorrectiveActionList, type CorrectiveActionView } from "@/components/CorrectiveActionList";
 import { MaskedMoney } from "@/components/MaskedMoney";
 import { PayRingChart } from "@/components/PayRingChart";
 import { Badge, Button, ErrorBanner, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
+import type { DisciplinaryLevel } from "@/lib/corrective-discipline";
 import { formatDayLabel, formatTime } from "@/lib/dates";
 import { asPayFrequency, payFrequencyLabel } from "@/lib/pay-schedule";
 
@@ -71,6 +73,11 @@ type MyHr = {
   benefits: Array<{ id: number; name: string; category: string; summary: string; status: string }>;
   policies: Array<{ id: number; title: string; category: string; summary: string }>;
   documents: Array<{ id: number; title: string; category: string; requiresAck: boolean; acknowledged: boolean }>;
+  corrective: {
+    standing: DisciplinaryLevel;
+    standingLabel: string;
+    actions: CorrectiveActionView[];
+  };
 };
 
 export default function MyHrPage() {
@@ -79,17 +86,18 @@ export default function MyHrPage() {
   const [error, setError] = useState("");
   const [payVisible, setPayVisible] = useState(false);
 
+  async function reload() {
+    const result = await api<MyHr>("/api/my-hr");
+    setData(result);
+    setError("");
+  }
+
   useEffect(() => {
     if (access.employeeId == null) {
       setError("Link your staff record to open My HR.");
       return;
     }
-    api<MyHr>("/api/my-hr")
-      .then((result) => {
-        setData(result);
-        setError("");
-      })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load My HR."));
+    reload().catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load My HR."));
   }, [access.employeeId]);
 
   const clockLabel = data?.clock.status?.onMeal
@@ -161,7 +169,7 @@ export default function MyHrPage() {
                 <Link href="/my-pay" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium text-pine-deep">
                   View more
                 </Link>
-                <Button variant="secondary" onClick={() => setPayVisible((open) => !open)} aria-pressed={payVisible}>
+                <Button variant="secondary" className="shrink-0 whitespace-nowrap" onClick={() => setPayVisible((open) => !open)} aria-pressed={payVisible}>
                   {payVisible ? <EyeOff size={16} /> : <Eye size={16} />}
                   {payVisible ? "Hide pay" : "Show pay"}
                 </Button>
@@ -265,6 +273,42 @@ export default function MyHrPage() {
               <Link href="/schedule" className="font-medium text-pine">Open schedule</Link>
               <Link href="/timesheets" className="font-medium text-pine">Open timesheets</Link>
               <Link href="/pto" className="font-medium text-pine">Open PTO</Link>
+            </div>
+          </section>
+
+          <section className="rounded-3xl border border-line bg-card p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Workplace standing</p>
+                <h2 className="mt-1 font-display text-2xl text-pine-deep">Corrective actions</h2>
+              </div>
+              <Badge
+                tone={
+                  data.corrective.standing === "level_0"
+                    ? "good"
+                    : data.corrective.standing === "level_1"
+                      ? "pine"
+                      : data.corrective.standing === "level_2"
+                        ? "warn"
+                        : "bad"
+                }
+              >
+                {data.corrective.standingLabel}
+              </Badge>
+            </div>
+            <p className="mt-2 text-sm text-muted">
+              Active write-ups set your current standing. Expired actions stay in the history table.
+            </p>
+            <div className="mt-4">
+              <CorrectiveActionList
+                actions={data.corrective.actions}
+                emptyTitle="No active corrective actions"
+                onAcknowledge={(id) => {
+                  void api(`/api/corrective-actions/${id}/acknowledge`, { method: "POST" })
+                    .then(() => reload())
+                    .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not acknowledge this write-up."));
+                }}
+              />
             </div>
           </section>
 

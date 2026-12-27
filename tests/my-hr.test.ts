@@ -38,6 +38,7 @@ describe("My HR self-service hub", () => {
       benefits: unknown[];
       policies: unknown[];
       payday: string;
+      corrective: { standing: string; actions: unknown[] };
     };
     assert.equal(body.employee.firstName, "Hana");
     assert.equal(body.employee.lastName, "Kim");
@@ -45,6 +46,8 @@ describe("My HR self-service hub", () => {
     assert.equal(Array.isArray(body.benefits), true);
     assert.equal(Array.isArray(body.policies), true);
     assert.match(body.payday, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(typeof body.corrective.standing, "string");
+    assert.equal(Array.isArray(body.corrective.actions), true);
   });
 
   it("adds My HR to employee navigation and keeps pay masked on the hub", async () => {
@@ -56,6 +59,8 @@ describe("My HR self-service hub", () => {
     assert.match(page, /Show pay/);
     assert.match(page, /Your team/);
     assert.match(page, /PayRingChart/);
+    assert.match(page, /Corrective actions/);
+    assert.match(page, /No active corrective actions/);
     assert.match(ring, /Take-home/);
     assert.match(ring, /Taxes/);
   });

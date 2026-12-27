@@ -38,6 +38,8 @@ export default function robots(): MetadataRoute.Robots {
         "/my-pay",
         "/schedule",
         "/clock",
+        "/timesheet-analytics",
+        "/corrective-actions",
         "/timesheets",
         "/pto",
         "/employees",

@@ -174,6 +174,14 @@ export default function EmployeeRecordPage() {
                 Pay breakdown
               </EmployeeNameButton>
             ) : null}
+            {data && canManageHiring(access) ? (
+              <Link
+                href={`/corrective-actions?employeeId=${data.employee.id}`}
+                className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm"
+              >
+                Write-up
+              </Link>
+            ) : null}
             <Link href={payroll ? "/directory" : "/"} className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm">
               {payroll ? "Back to directory" : "Back home"}
             </Link>

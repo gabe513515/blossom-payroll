@@ -2,6 +2,7 @@
 
 import { Eye, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { canRunPayroll, useAccess } from "@/components/AccessProvider";
 import { MaskedMoney } from "@/components/MaskedMoney";
 import { PayRingChart } from "@/components/PayRingChart";
@@ -96,7 +97,9 @@ export function EmployeeNameButton({
       >
         {children}
       </button>
-      {open ? <PayBreakdownDrawer employeeId={employeeId} onClose={() => setOpen(false)} /> : null}
+      {open && typeof document !== "undefined"
+        ? createPortal(<PayBreakdownDrawer employeeId={employeeId} onClose={() => setOpen(false)} />, document.body)
+        : null}
     </>
   );
 }
@@ -125,7 +128,7 @@ export function PayBreakdownDrawer({ employeeId, onClose }: { employeeId: number
     <Modal title={data ? `${data.employee.firstName} ${data.employee.lastName}` : "Pay breakdown"} onClose={onClose}>
       <div className="mb-4 flex items-center justify-between gap-3">
         <p className="text-sm text-muted">Pay amounts stay hidden until you choose to show them.</p>
-        <Button variant="secondary" onClick={() => setVisible((open) => !open)} aria-pressed={visible}>
+        <Button variant="secondary" className="shrink-0 whitespace-nowrap" onClick={() => setVisible((open) => !open)} aria-pressed={visible}>
           {visible ? <EyeOff size={16} /> : <Eye size={16} />}
           {visible ? "Hide pay" : "Show pay"}
         </Button>
