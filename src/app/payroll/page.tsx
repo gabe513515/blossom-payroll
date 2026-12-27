@@ -5,7 +5,7 @@ import { ContractorW9Status } from "@/components/ContractorW9Status";
 import { PlanCapacityBanner } from "@/components/PlanCapacityBanner";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Copy, Download, FileSpreadsheet, Landmark, Printer, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Download, FileSpreadsheet, Landmark, Mail, Printer, Search } from "lucide-react";
 import { api, hoursLabel, money } from "@/lib/api";
 import { businessToday, formatDayLabel, formatRange, lastClosedPayPeriod, shiftPayPeriod } from "@/lib/dates";
 import { payFrequencyLabel } from "@/lib/pay-schedule";
@@ -97,6 +97,9 @@ function PayrollRegister() {
   const [achBusy, setAchBusy] = useState(false);
   const [achError, setAchError] = useState("");
   const [achNote, setAchNote] = useState("");
+  const [emailReportsBusy, setEmailReportsBusy] = useState<number | null>(null);
+  const [emailReportsMessage, setEmailReportsMessage] = useState("");
+  const [emailReportsError, setEmailReportsError] = useState("");
   const [deposit, setDeposit] = useState<DepositSummary | null>(null);
   const [taxYear, setTaxYear] = useState(() => businessToday().slice(0, 4));
   const [taxQuarter, setTaxQuarter] = useState<1 | 2 | 3 | 4>(() => {
@@ -247,6 +250,27 @@ function PayrollRegister() {
       setAchError("Could not create the bank ACH file.");
     } finally {
       setAchBusy(false);
+    }
+  }
+
+  async function emailReportsToOwner(runId: number) {
+    setEmailReportsBusy(runId);
+    setEmailReportsMessage("");
+    setEmailReportsError("");
+    try {
+      const result = await api<{ recipient: string; attachments: string[]; achIncluded: boolean; achNote: string }>(
+        `/api/payroll/runs/${runId}/email-reports`,
+        { method: "POST" },
+      );
+      const count = result.attachments.length;
+      setEmailReportsMessage(
+        `All ${count} payroll report${count === 1 ? "" : "s"} for this run were emailed to ${result.recipient}.` +
+          (result.achIncluded ? "" : ` ${result.achNote}`),
+      );
+    } catch (err) {
+      setEmailReportsError(err instanceof Error ? err.message : "Could not email the payroll reports.");
+    } finally {
+      setEmailReportsBusy(null);
     }
   }
 
@@ -553,6 +577,16 @@ function PayrollRegister() {
               </Button>
             ) : null}
             {currentRun ? (
+              <Button
+                variant="secondary"
+                onClick={() => void emailReportsToOwner(currentRun.id)}
+                disabled={emailReportsBusy !== null}
+              >
+                <Mail size={16} />
+                {emailReportsBusy === currentRun.id ? "Emailing…" : "Email Reports to Owner"}
+              </Button>
+            ) : null}
+            {currentRun ? (
               <a
                 href={`/api/payroll/runs/${currentRun.id}/checks`}
                 target="_blank"
@@ -614,6 +648,16 @@ function PayrollRegister() {
             </p>
           ) : null}
           {achNote ? <p className="mb-4 text-sm text-muted">{achNote}</p> : null}
+          {emailReportsMessage ? (
+            <p role="status" className="mb-4 rounded-2xl border border-pine/25 bg-[#f4f8ff] px-4 py-3 text-sm text-pine-deep">
+              {emailReportsMessage}
+            </p>
+          ) : null}
+          {emailReportsError ? (
+            <p role="alert" className="mb-4 text-sm text-red-700">
+              {emailReportsError}
+            </p>
+          ) : null}
 
           {currentRun && deposit ? (
             <section className="mb-4 rounded-3xl border border-line bg-card p-4" aria-labelledby="eftps-deposit-title">
@@ -963,6 +1007,17 @@ function PayrollRegister() {
                       <FileSpreadsheet size={14} />
                       Journal CSV
                     </a>
+                    {item.status !== "voided" ? (
+                      <button
+                        type="button"
+                        onClick={() => void emailReportsToOwner(item.id)}
+                        disabled={emailReportsBusy !== null}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-xs font-medium text-pine-deep disabled:opacity-60"
+                      >
+                        <Mail size={14} />
+                        {emailReportsBusy === item.id ? "Emailing…" : "Email Reports to Owner"}
+                      </button>
+                    ) : null}
                   </li>
                 ))}
               </ul>
