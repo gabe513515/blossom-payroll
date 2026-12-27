@@ -23,6 +23,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const id = requiredId((await context.params).id, "Timesheet");
     const existing = await getTimesheet(manager.companyId, id);
     if (!existing) throw new HttpError(404, "Timesheet was not found.");
+    const locked = await sql<{ authorization_status: string }>(
+      "select coalesce(authorization_status, 'pending') as authorization_status from timesheets where id = $1",
+      [id],
+    );
+    if (locked[0]?.authorization_status === "locked") {
+      throw new HttpError(400, "This timesheet is locked. Unauthorize it before editing.");
+    }
     const body = asRecord(await request.json());
     if (
       manager.employeeId != null &&

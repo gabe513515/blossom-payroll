@@ -1,6 +1,7 @@
 import { hideEmployeePay, requireCompany, runsPayroll, seesTeam, viewerJson } from "@/lib/access";
 import { businessToday, isIsoDate, startOfWeek, weekDays } from "@/lib/dates";
 import { coverageRulesFor, findCoverageGaps, overtimeFromHours, roundHours, scheduledHoursByEmployee } from "@/lib/labor";
+import { sql } from "@/lib/db";
 import { getCompanyProfile, listDepartments, listEmployees, listShifts } from "@/lib/queries";
 import { HttpError, jsonError } from "@/lib/validate";
 
@@ -16,11 +17,17 @@ export async function GET(request: Request) {
     const weekStart = startOfWeek(weekParam);
     const days = weekDays(weekStart);
     const weekEnd = days[6];
-    const [company, departments, employees, shifts] = await Promise.all([
+    const [company, departments, employees, shifts, timeOff] = await Promise.all([
       getCompanyProfile(viewer.companyId),
       listDepartments(viewer.companyId),
       listEmployees(viewer.companyId),
       listShifts(viewer.companyId, weekStart, weekEnd),
+      sql<{ employee_id: number; starts_on: string; ends_on: string; status: string }>(
+        `select employee_id, starts_on::text as starts_on, ends_on::text as ends_on, status
+         from pto_requests
+         where company_id = $1 and status = 'approved' and starts_on <= $3 and ends_on >= $2`,
+        [viewer.companyId, weekStart, weekEnd],
+      ),
     ]);
     const hours = scheduledHoursByEmployee(shifts);
     const teamRequested = url.searchParams.get("view") === "team";
@@ -48,6 +55,14 @@ export async function GET(request: Request) {
       shifts: visibleShifts,
       gaps: seesTeam(viewer.role) ? findCoverageGaps(shifts, days, coverageRulesFor(company.industry, departments)) : [],
       overtimeRisks: payroll ? overtimeFromHours(employees, hours, "scheduled") : [],
+      coverageRules: seesTeam(viewer.role) ? coverageRulesFor(company.industry, departments) : [],
+      timeOff: timeOff
+        .filter((row) => team || row.employee_id === viewer.employeeId)
+        .map((row) => ({
+          employeeId: Number(row.employee_id),
+          startsOn: String(row.starts_on).slice(0, 10),
+          endsOn: String(row.ends_on).slice(0, 10),
+        })),
     });
   } catch (error) {
     return jsonError(error);

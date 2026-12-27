@@ -80,6 +80,7 @@ describe("schedule and pay view source", () => {
     const masked = await read("src/components/MaskedMoney.tsx");
     assert.match(schedule, /My schedule/);
     assert.match(schedule, /Team schedule/);
+    assert.match(schedule, /TeamScheduleMatrix/);
     assert.match(schedule, /No shift/);
     assert.match(schedule, /Today/);
     assert.match(schedule, /view=team/);

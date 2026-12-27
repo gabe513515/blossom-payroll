@@ -1,49 +1,55 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { canManageHiring, useAccess } from "@/components/AccessProvider";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 import { api, hoursLabel } from "@/lib/api";
 import { formatDayLabel, formatRange, formatTime, shiftPayPeriod } from "@/lib/dates";
-import type { PayFrequency, TimesheetStatus } from "@/lib/types";
+import type { PayFrequency } from "@/lib/types";
+
+type TeamRow = {
+  id: number;
+  name: string;
+  role: string;
+  departmentName: string;
+  days: Array<{ date: string; hours: number }>;
+  codes: { reg: number; ot: number; meal: number; pto: number };
+  exceptions: string[];
+  authorization: string;
+  timesheetIds: number[];
+  punches: Array<{ date: string; type: string; at: string }>;
+  workDetails: Array<{
+    timesheetId: number;
+    date: string;
+    start: string;
+    end: string;
+    timeCode: string;
+    hourType: string;
+    department: string;
+    hours: number;
+  }>;
+  edits: Array<{ id: number; timesheetId: number; actorEmail: string; reason: string; createdAt: string; viaProxy: boolean }>;
+  comments: Array<{ date: string; comment: string; absent: boolean }>;
+};
 
 type Desk = {
   start: string;
   end: string;
   paySchedule: PayFrequency;
+  team: TeamRow[];
   timesheets: Array<{
     id: number;
     employeeId: number;
     employeeName: string;
-    departmentName: string;
-    role: string;
     workDate: string;
     clockIn: string;
     clockOut: string;
     breakMinutes: number;
-    paidHours: number;
-    status: TimesheetStatus;
     managerNote: string;
-    missedPunch: boolean;
   }>;
-  coverage: Array<{
-    date: string;
-    shiftCount: number;
-    headcount: number;
-    scheduledHours: number;
-    gapCount: number;
-    shifts: Array<{ id: number; employeeName: string; departmentName: string; startTime: string; endTime: string; role: string }>;
-  }>;
-  gaps: Array<{ date: string; department: string; startTime: string; endTime: string; scheduled: number; required: number }>;
-  totals: {
-    scheduledHours: number;
-    shiftCount: number;
-    gapCount: number;
-    pendingTimesheets: number;
-    coveredDays: number;
-    openDays: number;
-  };
+  coverage: Array<{ date: string; headcount: number; scheduledHours: number; gapCount: number }>;
+  totals: { scheduledHours: number; gapCount: number; pendingTimesheets: number };
 };
 
 export default function MaintenancePage() {
@@ -51,12 +57,17 @@ export default function MaintenancePage() {
   const allowed = canManageHiring(access);
   const [data, setData] = useState<Desk | null>(null);
   const [error, setError] = useState("");
+  const [tab, setTab] = useState<"summary" | "coverage">("summary");
+  const [selected, setSelected] = useState<number[]>([]);
+  const [expanded, setExpanded] = useState<number | null>(null);
+  const [showEdits, setShowEdits] = useState(false);
   const [editing, setEditing] = useState<Desk["timesheets"][number] | null>(null);
   const [clockIn, setClockIn] = useState("");
   const [clockOut, setClockOut] = useState("");
   const [breakMinutes, setBreakMinutes] = useState("0");
   const [reason, setReason] = useState("");
-  const [note, setNote] = useState("");
+  const [comment, setComment] = useState("");
+  const [commentDate, setCommentDate] = useState("");
   const [saving, setSaving] = useState(false);
 
   async function load(start?: string, end?: string) {
@@ -73,6 +84,12 @@ export default function MaintenancePage() {
     load().catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load the timesheet manager."));
   }, [allowed]);
 
+  const days = data?.team[0]?.days.map((day) => day.date) ?? [];
+  const selectedTimesheetIds = useMemo(() => {
+    if (!data) return [];
+    return data.team.filter((row) => selected.includes(row.id)).flatMap((row) => row.timesheetIds);
+  }, [data, selected]);
+
   if (!allowed) {
     return (
       <div className="grid gap-5">
@@ -82,10 +99,7 @@ export default function MaintenancePage() {
           description="Timesheet editing stays with managers, company admins, and people an admin has authorized to proxy as a manager."
         />
         <section className="rounded-3xl border border-line bg-card p-5">
-          <p className="text-sm leading-6 text-muted">
-            You do not currently have timesheet manager access. If a company admin granted you proxy rights, open Proxy and delegates and become that manager.
-          </p>
-          <Link href="/maintenance/proxy" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-pine px-4 text-sm font-medium text-white">
+          <Link href="/maintenance/proxy" className="inline-flex min-h-11 items-center rounded-full bg-pine px-4 text-sm font-medium text-white">
             Open Proxy and delegates
           </Link>
         </section>
@@ -99,7 +113,17 @@ export default function MaintenancePage() {
     void load(next.start, next.end).catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not switch pay periods."));
   }
 
-  async function save() {
+  async function authorize(timesheetIds: number[], action: "authorize" | "unauthorize" | "reject" | "lock") {
+    if (timesheetIds.length === 0) return;
+    try {
+      await api("/api/maintenance/authorize", { method: "POST", body: JSON.stringify({ timesheetIds, action }) });
+      if (data) await load(data.start, data.end);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update authorization.");
+    }
+  }
+
+  async function savePunch() {
     if (!editing) return;
     setSaving(true);
     try {
@@ -109,16 +133,29 @@ export default function MaintenancePage() {
           clockIn,
           clockOut,
           breakMinutes: Number(breakMinutes),
-          managerNote: note,
           correctionReason: reason || "Timesheet manager correction",
         }),
       });
       setEditing(null);
       if (data) await load(data.start, data.end);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update the timesheet.");
+      setError(err instanceof Error ? err.message : "Could not update the punch.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function saveDayFlag(employeeId: number, absent: boolean) {
+    if (!data) return;
+    try {
+      await api("/api/maintenance/day", {
+        method: "POST",
+        body: JSON.stringify({ employeeId, workDate: commentDate || data.start, absent, comment }),
+      });
+      setComment("");
+      await load(data.start, data.end);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save the day note.");
     }
   }
 
@@ -127,7 +164,7 @@ export default function MaintenancePage() {
       <PageHeader
         eyebrow="Maintenance"
         title="Timesheet manager"
-        description="Review and edit punches for the active pay period, and check scheduled coverage before payroll closes."
+        description="Review team hours, authorize timesheets, and inspect punches, work details, and edits for the pay period."
         actions={
           <Link href="/maintenance/proxy" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium">
             Proxy and delegates
@@ -142,134 +179,218 @@ export default function MaintenancePage() {
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Pay period</p>
             <p className="mt-1 font-display text-2xl text-pine-deep">{data ? formatRange(data.start, data.end) : "Loading…"}</p>
           </div>
-          <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => shiftPeriod(-1)} aria-label="Previous pay period">
-              Previous
-            </Button>
-            <Button variant="secondary" onClick={() => shiftPeriod(1)} aria-label="Next pay period">
-              Next
-            </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => shiftPeriod(-1)}>Previous</Button>
+            <Button variant="secondary" onClick={() => shiftPeriod(1)}>Next</Button>
           </div>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button type="button" onClick={() => setTab("summary")} className={`min-h-11 rounded-full px-4 text-sm ${tab === "summary" ? "bg-pine text-white" : "border border-line bg-white"}`}>
+            My Team Summary
+          </button>
+          <button type="button" onClick={() => setTab("coverage")} className={`min-h-11 rounded-full px-4 text-sm ${tab === "coverage" ? "bg-pine text-white" : "border border-line bg-white"}`}>
+            Pay-period coverage
+          </button>
         </div>
       </section>
 
-      {data ? (
-        <>
-          <section className="rounded-3xl border border-line bg-card p-5">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Pay period coverage</p>
-            <h2 className="mt-1 font-display text-2xl text-pine-deep">Scheduled coverage</h2>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <Stat label="Scheduled hours" value={hoursLabel(data.totals.scheduledHours)} />
-              <Stat label="Shifts" value={String(data.totals.shiftCount)} />
-              <Stat label="Covered days" value={String(data.totals.coveredDays)} />
-              <Stat label="Open gaps" value={String(data.totals.gapCount)} />
-            </div>
-            <div className="mt-4 grid gap-3">
-              {data.coverage.map((day) => (
-                <article key={day.date} className="rounded-2xl bg-paper p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-medium text-pine-deep">{formatDayLabel(day.date)}</p>
-                    <Badge tone={day.gapCount > 0 || day.shiftCount === 0 ? "warn" : "good"}>
-                      {day.shiftCount === 0 ? "No shifts" : day.gapCount > 0 ? `${day.gapCount} gaps` : "Covered"}
-                    </Badge>
-                  </div>
-                  <p className="mt-1 text-sm text-muted">
-                    {day.headcount} people · {hoursLabel(day.scheduledHours)} scheduled
-                  </p>
-                  {day.shifts.length > 0 ? (
-                    <ul className="mt-2 grid gap-1 text-sm">
-                      {day.shifts.map((shift) => (
-                        <li key={shift.id}>
-                          {shift.employeeName} · {shift.departmentName} · {formatTime(shift.startTime)} – {formatTime(shift.endTime)}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-2 text-sm text-muted">No scheduled shifts this day.</p>
-                  )}
-                </article>
-              ))}
-            </div>
-            {data.gaps.length > 0 ? (
-              <div className="mt-4">
-                <p className="text-sm font-medium text-pine-deep">Uncovered hours</p>
-                <ul className="mt-2 grid gap-1 text-sm text-muted">
-                  {data.gaps.map((gap) => (
-                    <li key={`${gap.date}-${gap.department}-${gap.startTime}`}>
-                      {formatDayLabel(gap.date)} · {gap.department} · {formatTime(gap.startTime)} – {formatTime(gap.endTime)} · {gap.scheduled}/{gap.required} scheduled
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <p className="mt-4 text-sm text-muted">Every department meets its minimum coverage in this pay period.</p>
-            )}
-          </section>
+      {tab === "coverage" && data ? (
+        <section className="rounded-3xl border border-line bg-card p-5">
+          <h2 className="font-display text-2xl text-pine-deep">Pay period coverage</h2>
+          <p className="mt-1 text-sm text-muted">
+            {hoursLabel(data.totals.scheduledHours)} scheduled · {data.totals.gapCount} coverage gaps
+          </p>
+          <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            {data.coverage.map((day) => (
+              <article key={day.date} className="rounded-2xl bg-paper px-3 py-3">
+                <p className="font-medium text-pine-deep">{formatDayLabel(day.date)}</p>
+                <p className="text-sm text-muted">{day.headcount} people · {hoursLabel(day.scheduledHours)}</p>
+                <Badge tone={day.gapCount > 0 ? "warn" : "good"}>{day.gapCount > 0 ? `${day.gapCount} gaps` : "Covered"}</Badge>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
-          <section className="rounded-3xl border border-line bg-card p-5">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Timesheets</p>
-                <h2 className="mt-1 font-display text-2xl text-pine-deep">Edit punches</h2>
-              </div>
-              <p className="text-sm text-muted">{data.totals.pendingTimesheets} pending</p>
-            </div>
-            <div className="mt-4 overflow-x-auto">
-              <table className="min-w-[720px] w-full text-left text-sm">
-                <thead className="text-xs uppercase tracking-wide text-muted">
-                  <tr>
-                    <th className="py-2 pr-3 font-medium">Employee</th>
-                    <th className="py-2 pr-3 font-medium">Date</th>
-                    <th className="py-2 pr-3 font-medium">In</th>
-                    <th className="py-2 pr-3 font-medium">Out</th>
-                    <th className="py-2 pr-3 font-medium">Hours</th>
-                    <th className="py-2 pr-3 font-medium">Status</th>
-                    <th className="py-2 font-medium">Edit</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.timesheets.map((row) => (
-                    <tr key={row.id} className="border-t border-line">
-                      <td className="py-3 pr-3 font-medium">{row.employeeName}</td>
-                      <td className="py-3 pr-3">{formatDayLabel(row.workDate)}</td>
-                      <td className="py-3 pr-3">{formatTime(row.clockIn)}</td>
-                      <td className="py-3 pr-3">{row.clockOut ? formatTime(row.clockOut) : "Missing"}</td>
-                      <td className="py-3 pr-3">{hoursLabel(row.paidHours)}</td>
-                      <td className="py-3 pr-3">
-                        <Badge tone={row.status === "approved" ? "good" : row.status === "flagged" ? "bad" : "warn"}>{row.status}</Badge>
+      {tab === "summary" && data ? (
+        <section className="rounded-3xl border border-line bg-card p-4">
+          <div className="mb-3 flex flex-wrap gap-2">
+            <Button onClick={() => void authorize(selectedTimesheetIds, "authorize")} disabled={selectedTimesheetIds.length === 0}>
+              Authorize selected
+            </Button>
+            <Button variant="secondary" onClick={() => void authorize(data.team.flatMap((row) => row.timesheetIds), "authorize")}>
+              Mass authorize
+            </Button>
+            <Button variant="secondary" onClick={() => void authorize(selectedTimesheetIds, "unauthorize")} disabled={selectedTimesheetIds.length === 0}>
+              Unauthorize selected
+            </Button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-[1100px] w-full text-left text-sm">
+              <thead className="text-xs uppercase tracking-wide text-muted">
+                <tr>
+                  <th className="px-2 py-2"> </th>
+                  <th className="px-2 py-2">Employee</th>
+                  {days.map((date) => (
+                    <th key={date} className="px-2 py-2">{formatDayLabel(date)}</th>
+                  ))}
+                  <th className="px-2 py-2">REG</th>
+                  <th className="px-2 py-2">OT</th>
+                  <th className="px-2 py-2">MEAL</th>
+                  <th className="px-2 py-2">PTO</th>
+                  <th className="px-2 py-2">Exceptions</th>
+                  <th className="px-2 py-2">Status</th>
+                  <th className="px-2 py-2">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.team.map((row) => (
+                  <Fragment key={row.id}>
+                    <tr className="border-t border-line align-top">
+                      <td className="px-2 py-3">
+                        <input
+                          type="checkbox"
+                          checked={selected.includes(row.id)}
+                          onChange={(event) =>
+                            setSelected((current) => (event.target.checked ? [...current, row.id] : current.filter((id) => id !== row.id)))
+                          }
+                          aria-label={`Select ${row.name}`}
+                        />
                       </td>
-                      <td className="py-3">
-                        <Button
-                          variant="secondary"
-                          onClick={() => {
-                            setEditing(row);
-                            setClockIn(row.clockIn);
-                            setClockOut(row.clockOut || "17:00");
-                            setBreakMinutes(String(row.breakMinutes));
-                            setReason("");
-                            setNote(row.managerNote);
-                          }}
-                        >
-                          Edit
-                        </Button>
+                      <td className="px-2 py-3">
+                        <button type="button" className="text-left font-medium text-pine-deep" onClick={() => setExpanded(expanded === row.id ? null : row.id)}>
+                          {row.name}
+                        </button>
+                        <p className="text-xs text-muted">ID {row.id} · {row.role}</p>
+                      </td>
+                      {row.days.map((day) => (
+                        <td key={day.date} className="px-2 py-3">{day.hours ? hoursLabel(day.hours) : "—"}</td>
+                      ))}
+                      <td className="px-2 py-3">{hoursLabel(row.codes.reg)}</td>
+                      <td className="px-2 py-3">{hoursLabel(row.codes.ot)}</td>
+                      <td className="px-2 py-3">{hoursLabel(row.codes.meal)}</td>
+                      <td className="px-2 py-3">{hoursLabel(row.codes.pto)}</td>
+                      <td className="px-2 py-3">
+                        <div className="flex flex-wrap gap-1">
+                          {row.exceptions.length === 0 ? <span className="text-muted">None</span> : row.exceptions.map((item) => <Badge key={item} tone="warn">{item}</Badge>)}
+                        </div>
+                      </td>
+                      <td className="px-2 py-3">
+                        <Badge tone={row.authorization === "Authorized" ? "good" : row.authorization === "Rejected" ? "bad" : "warn"}>{row.authorization}</Badge>
+                      </td>
+                      <td className="px-2 py-3">
+                        <div className="flex flex-wrap gap-1">
+                          <Button variant="secondary" onClick={() => void authorize(row.timesheetIds, row.authorization === "Authorized" ? "unauthorize" : "authorize")}>
+                            {row.authorization === "Authorized" ? "Unauthorize" : "Authorize"}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-              {data.timesheets.length === 0 ? <p className="mt-3 text-sm text-muted">No timesheets in this pay period.</p> : null}
-            </div>
-          </section>
-        </>
+                    {expanded === row.id ? (
+                      <tr className="border-t border-line bg-paper">
+                        <td colSpan={days.length + 10} className="px-3 py-4">
+                          <div className="grid gap-4">
+                            <div>
+                              <p className="font-medium text-pine-deep">Clocks and punches</p>
+                              <ul className="mt-2 grid gap-1 text-sm">
+                                {row.punches.length === 0 ? <li className="text-muted">No clock punches in this period.</li> : null}
+                                {row.punches.map((punch) => (
+                                  <li key={`${punch.at}-${punch.type}`}>{formatDayLabel(punch.date)} · {punch.type.replaceAll("_", " ")} · {punch.at}</li>
+                                ))}
+                              </ul>
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                {data.timesheets.filter((sheet) => sheet.employeeId === row.id).map((sheet) => (
+                                  <Button
+                                    key={sheet.id}
+                                    variant="secondary"
+                                    onClick={() => {
+                                      setEditing(sheet);
+                                      setClockIn(sheet.clockIn);
+                                      setClockOut(sheet.clockOut || "17:00");
+                                      setBreakMinutes(String(sheet.breakMinutes));
+                                      setReason("");
+                                    }}
+                                  >
+                                    Edit punch {formatDayLabel(sheet.workDate)}
+                                  </Button>
+                                ))}
+                              </div>
+                            </div>
+                            <div>
+                              <p className="font-medium text-pine-deep">Work details</p>
+                              <table className="mt-2 w-full text-left text-sm">
+                                <thead className="text-xs uppercase tracking-wide text-muted">
+                                  <tr>
+                                    <th className="py-1">Date</th>
+                                    <th className="py-1">Start</th>
+                                    <th className="py-1">End</th>
+                                    <th className="py-1">Time code</th>
+                                    <th className="py-1">Hour type</th>
+                                    <th className="py-1">Job / department</th>
+                                    <th className="py-1">Duration</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {row.workDetails.map((detail, index) => (
+                                    <tr key={`${detail.timesheetId}-${detail.timeCode}-${index}`} className="border-t border-line">
+                                      <td className="py-1">{formatDayLabel(detail.date)}</td>
+                                      <td className="py-1">{detail.start ? formatTime(detail.start) : "—"}</td>
+                                      <td className="py-1">{detail.end ? formatTime(detail.end) : "—"}</td>
+                                      <td className="py-1">{detail.timeCode}</td>
+                                      <td className="py-1">{detail.hourType}</td>
+                                      <td className="py-1">{detail.department}</td>
+                                      <td className="py-1">{hoursLabel(detail.hours)}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                            <div className="flex flex-wrap gap-2">
+                              <Button variant="secondary" onClick={() => setShowEdits((open) => !open)}>
+                                {showEdits ? "Hide edits" : "Show edits"}
+                              </Button>
+                              <Button variant="secondary" onClick={() => void saveDayFlag(row.id, true)}>Mark absent</Button>
+                            </div>
+                            {showEdits ? (
+                              <ul className="grid gap-1 text-sm">
+                                {row.edits.length === 0 ? <li className="text-muted">No punch edits recorded for this period.</li> : null}
+                                {row.edits.map((edit) => (
+                                  <li key={edit.id}>
+                                    {edit.createdAt} · {edit.actorEmail} · {edit.reason}
+                                    {edit.viaProxy ? " · via proxy" : ""}
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : null}
+                            <div className="grid gap-2 sm:grid-cols-[160px_1fr_auto]">
+                              <input className={inputClass} type="date" value={commentDate || data.start} onChange={(event) => setCommentDate(event.target.value)} />
+                              <input className={inputClass} value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Manager comment" />
+                              <Button variant="secondary" onClick={() => void saveDayFlag(row.id, false)}>Save comment</Button>
+                            </div>
+                            {row.comments.map((item) => (
+                              <p key={`${item.date}-${item.comment}`} className="text-sm text-muted">
+                                {formatDayLabel(item.date)} · {item.absent ? "Absent · " : ""}{item.comment}
+                              </p>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       ) : null}
 
       {editing ? (
-        <Modal title={`Edit ${editing.employeeName}`} onClose={() => setEditing(null)}>
+        <Modal title={`Edit punch · ${editing.employeeName}`} onClose={() => setEditing(null)}>
           <form
             className="grid gap-3"
             onSubmit={(event) => {
               event.preventDefault();
-              void save();
+              void savePunch();
             }}
           >
             <div className="grid grid-cols-2 gap-3">
@@ -281,29 +402,15 @@ export default function MaintenancePage() {
               </Field>
             </div>
             <Field label="Break minutes">
-              <input className={inputClass} inputMode="numeric" value={breakMinutes} onChange={(event) => setBreakMinutes(event.target.value)} />
+              <input className={inputClass} value={breakMinutes} onChange={(event) => setBreakMinutes(event.target.value)} />
             </Field>
             <Field label="Correction reason">
               <input className={inputClass} required value={reason} onChange={(event) => setReason(event.target.value)} />
             </Field>
-            <Field label="Manager note">
-              <textarea className={`${inputClass} min-h-24 py-2`} value={note} onChange={(event) => setNote(event.target.value)} />
-            </Field>
-            <Button type="submit" disabled={saving}>
-              Save timesheet
-            </Button>
+            <Button type="submit" disabled={saving}>Save punch</Button>
           </form>
         </Modal>
       ) : null}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl bg-paper px-3.5 py-3">
-      <p className="text-xs uppercase tracking-wide text-muted">{label}</p>
-      <p className="mt-1 font-display text-2xl text-pine-deep">{value}</p>
     </div>
   );
 }

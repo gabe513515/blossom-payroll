@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Filter, Plus, RefreshCw } from "lucide-react";
-import { api, hoursLabel } from "@/lib/api";
+import { api } from "@/lib/api";
 import { formatWeekSpan, holidayLabel, segmentsForShift } from "@/lib/clock-format";
 import { addDays, businessToday, formatDayLabel, formatRange, formatTime, startOfWeek } from "@/lib/dates";
 import type { CoverageGap, Department, Employee, OvertimeRisk, Shift } from "@/lib/types";
 import { useAccess } from "@/components/AccessProvider";
 import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
+import { TeamScheduleMatrix } from "@/components/TeamScheduleMatrix";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
 type StaffRow = Employee & { scheduledHours: number; shifts: Shift[] };
@@ -21,6 +22,8 @@ type ScheduleResponse = {
   shifts: Shift[];
   gaps: CoverageGap[];
   overtimeRisks: OvertimeRisk[];
+  coverageRules?: Array<{ department: string; start: string; end: string; min: number }>;
+  timeOff?: Array<{ employeeId: number; startsOn: string; endsOn: string }>;
 };
 
 type Draft = {
@@ -60,6 +63,7 @@ export default function SchedulePage() {
   const [saving, setSaving] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [departmentId, setDepartmentId] = useState("all");
+  const [search, setSearch] = useState("");
   const [scheduledOnly, setScheduledOnly] = useState(false);
   const [mealRules, setMealRules] = useState<MealRules>({ mealBreakMinutes: 30, mealRequiredAfterHours: 6, mealPaid: false });
   const [board, setBoard] = useState<{
@@ -150,7 +154,7 @@ export default function SchedulePage() {
     : access.companyName || "Team schedule";
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className={tab === "team" ? "mx-auto max-w-[1400px]" : "mx-auto max-w-3xl"}>
       <PageHeader
         eyebrow="Scheduling"
         title={tab === "team" ? "Team schedule" : "My schedule"}
@@ -232,16 +236,21 @@ export default function SchedulePage() {
       {filterOpen ? (
         <section className="mb-4 grid gap-3 rounded-3xl border border-line bg-card p-4">
           {tab === "team" ? (
-            <Field label="Department">
-              <select className={inputClass} value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}>
-                <option value="all">All departments</option>
-                {(source?.departments ?? []).map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <>
+              <Field label="Search employees">
+                <input className={inputClass} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name or role" />
+              </Field>
+              <Field label="Department">
+                <select className={inputClass} value={departmentId} onChange={(event) => setDepartmentId(event.target.value)}>
+                  <option value="all">All departments</option>
+                  {(source?.departments ?? []).map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </>
           ) : (
             <label className="flex items-center gap-3 text-sm">
               <input type="checkbox" checked={scheduledOnly} onChange={(event) => setScheduledOnly(event.target.checked)} />
@@ -355,27 +364,26 @@ export default function SchedulePage() {
         </Modal>
       ) : null}
 
-      {source && tab === "team" && (manager || access.role === "manager") ? (
-        <div className="mb-4 grid gap-3">
-          <AlertCard
-            title="Coverage gaps"
-            empty="Every department meets its minimum coverage this week."
-            items={source.gaps.slice(0, 4).map(
-              (gap) =>
-                `${formatDayLabel(gap.date)} · ${gap.department} ${formatTime(gap.startTime)}–${formatTime(gap.endTime)} · ${gap.scheduled} of ${gap.required}`,
-            )}
-            tone="bad"
-          />
-          <AlertCard
-            title="Overtime risks"
-            empty="No one is scheduled over 40 hours this week."
-            items={source.overtimeRisks.map((risk) => `${risk.employeeName} · ${hoursLabel(risk.hours)} scheduled`)}
-            tone="warn"
-          />
-        </div>
+      {tab === "team" && source ? (
+        <TeamScheduleMatrix
+          days={source.days}
+          employees={source.employees.filter((employee) => {
+            const matchesDepartment = departmentId === "all" || String(employee.departmentId) === departmentId;
+            const haystack = `${employee.firstName} ${employee.lastName} ${employee.role}`.toLowerCase();
+            return matchesDepartment && haystack.includes(search.trim().toLowerCase());
+          })}
+          departments={source.departments.filter((department) => departmentId === "all" || String(department.id) === departmentId)}
+          gaps={source.gaps}
+          timeOff={source.timeOff ?? []}
+          coverageRules={source.coverageRules ?? []}
+          canEdit={manager}
+          today={today}
+          onOpenShift={setDetail}
+          onAddShift={(employeeId, date) => setDraft(emptyDraft(employeeId, date))}
+        />
       ) : null}
 
-      <section className="grid gap-3">
+      <section className={`grid gap-3 ${tab === "team" ? "hidden" : ""}`}>
         {(source?.days ?? []).map((date) => {
           const holiday = holidayLabel(date);
           const isToday = date === today;
@@ -598,35 +606,5 @@ export default function SchedulePage() {
         </Modal>
       ) : null}
     </div>
-  );
-}
-
-function AlertCard({
-  title,
-  items,
-  empty,
-  tone,
-}: {
-  title: string;
-  items: string[];
-  empty: string;
-  tone: "bad" | "warn";
-}) {
-  return (
-    <section className="rounded-3xl border border-line bg-card p-4">
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="font-medium">{title}</h2>
-        <Badge tone={items.length ? tone : "good"}>{items.length ? items.length : "Clear"}</Badge>
-      </div>
-      {items.length === 0 ? (
-        <p className="text-sm text-muted">{empty}</p>
-      ) : (
-        <ul className="grid gap-1.5 text-sm text-ink">
-          {items.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }
