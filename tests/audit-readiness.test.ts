@@ -9,7 +9,7 @@ import { splitOvertimeHours } from "../src/lib/payroll";
 import { encryptSecret, decryptSecret, encryptBytes, decryptBytes } from "../src/lib/crypto-secret";
 import { trustedClientAddress, rateLimit } from "../src/lib/rate-limit";
 import { assertSameOrigin } from "../src/lib/csrf";
-import { capElectiveDeferral, IRS_LIMITS_2026 } from "../src/lib/benefits-caps";
+import { capElectiveDeferral, IRS_LIMITS_2026, IRS_LIMITS_2027 } from "../src/lib/benefits-caps";
 import { buildSimplePdf } from "../src/lib/pdf";
 import { w2Pdf } from "../src/lib/tax-forms-pdf";
 import { sickLeaveRuleFor, accrueSickLeave } from "../src/lib/sick-leave";
@@ -128,7 +128,8 @@ describe("December 27 audit readiness", () => {
   });
 
   it("enforces 401(k) elective deferral caps and 22% supplemental withholding", () => {
-    assert.equal(capElectiveDeferral(30_000, 0), IRS_LIMITS_2026.elective401k);
+    assert.equal(capElectiveDeferral(30_000, 0), IRS_LIMITS_2027.elective401k);
+    assert.equal(capElectiveDeferral(30_000, 0, 40, 2026), IRS_LIMITS_2026.elective401k);
     assert.equal(supplementalFederalTax(1000, true, 80), 220);
   });
 

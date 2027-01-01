@@ -12,7 +12,12 @@ export type PayrollRegisterRow = {
   employeeId: number;
   employeeName: string;
   department: string;
+  costCenterCode?: string;
   location?: string;
+  locationCode?: string;
+  cashTips?: number;
+  chargedTips?: number;
+  tipMakeupPay?: number;
   workerType: string;
   regularHours: number;
   overtimeHours: number;
@@ -167,18 +172,33 @@ export type LaborCostBucket = {
   totalLaborCost: number;
 };
 
-export function buildDepartmentLocationLaborReport(rows: PayrollRegisterRow[]): LaborCostBucket[] {
-  const map = new Map<string, LaborCostBucket>();
+export type ExtendedLaborCostBucket = LaborCostBucket & {
+  costCenterCode: string;
+  locationCode: string;
+  cashTips: number;
+  chargedTips: number;
+  tipMakeupPay: number;
+};
+
+export function buildDepartmentLocationLaborReport(rows: PayrollRegisterRow[]): ExtendedLaborCostBucket[] {
+  const map = new Map<string, ExtendedLaborCostBucket>();
   for (const r of rows) {
     const dept = r.department || "General";
-    const loc = r.location || dept;
+    const loc = r.location || "Primary Location";
+    const costCenterCode = r.costCenterCode || "";
+    const locationCode = r.locationCode || "";
     const key = `${dept}::${loc}`;
     const bucket = map.get(key) ?? {
       department: dept,
+      costCenterCode,
       location: loc,
+      locationCode,
       headcount: 0,
       regularHours: 0,
       overtimeHours: 0,
+      cashTips: 0,
+      chargedTips: 0,
+      tipMakeupPay: 0,
       grossWages: 0,
       employerTaxes: 0,
       totalLaborCost: 0,
@@ -187,12 +207,96 @@ export function buildDepartmentLocationLaborReport(rows: PayrollRegisterRow[]): 
     bucket.headcount += 1;
     bucket.regularHours = roundMoney(bucket.regularHours + r.regularHours);
     bucket.overtimeHours = roundMoney(bucket.overtimeHours + r.overtimeHours);
+    bucket.cashTips = roundMoney(bucket.cashTips + (r.cashTips ?? 0));
+    bucket.chargedTips = roundMoney(bucket.chargedTips + (r.chargedTips ?? 0));
+    bucket.tipMakeupPay = roundMoney(bucket.tipMakeupPay + (r.tipMakeupPay ?? 0));
     bucket.grossWages = roundMoney(bucket.grossWages + r.grossPay);
     bucket.employerTaxes = roundMoney(bucket.employerTaxes + erTax);
     bucket.totalLaborCost = roundMoney(bucket.grossWages + bucket.employerTaxes);
     map.set(key, bucket);
   }
-  return Array.from(map.values()).sort((a, b) => a.department.localeCompare(b.department));
+  return Array.from(map.values()).sort((a, b) => a.location.localeCompare(b.location) || a.department.localeCompare(b.department));
+}
+
+export function buildLaborCostBreakdown(rows: PayrollRegisterRow[]) {
+  const byLocationAndDepartment = buildDepartmentLocationLaborReport(rows);
+  const locMap = new Map<string, { location: string; locationCode: string; headcount: number; grossWages: number; employerTaxes: number; cashTips: number; chargedTips: number; tipMakeupPay: number; totalLaborCost: number }>();
+  const deptMap = new Map<string, { department: string; costCenterCode: string; headcount: number; grossWages: number; employerTaxes: number; cashTips: number; chargedTips: number; tipMakeupPay: number; totalLaborCost: number }>();
+  for (const b of byLocationAndDepartment) {
+    const l = locMap.get(b.location) ?? { location: b.location, locationCode: b.locationCode, headcount: 0, grossWages: 0, employerTaxes: 0, cashTips: 0, chargedTips: 0, tipMakeupPay: 0, totalLaborCost: 0 };
+    l.headcount += b.headcount;
+    l.grossWages = roundMoney(l.grossWages + b.grossWages);
+    l.employerTaxes = roundMoney(l.employerTaxes + b.employerTaxes);
+    l.cashTips = roundMoney(l.cashTips + b.cashTips);
+    l.chargedTips = roundMoney(l.chargedTips + b.chargedTips);
+    l.tipMakeupPay = roundMoney(l.tipMakeupPay + b.tipMakeupPay);
+    l.totalLaborCost = roundMoney(l.totalLaborCost + b.totalLaborCost);
+    locMap.set(b.location, l);
+
+    const d = deptMap.get(b.department) ?? { department: b.department, costCenterCode: b.costCenterCode, headcount: 0, grossWages: 0, employerTaxes: 0, cashTips: 0, chargedTips: 0, tipMakeupPay: 0, totalLaborCost: 0 };
+    d.headcount += b.headcount;
+    d.grossWages = roundMoney(d.grossWages + b.grossWages);
+    d.employerTaxes = roundMoney(d.employerTaxes + b.employerTaxes);
+    d.cashTips = roundMoney(d.cashTips + b.cashTips);
+    d.chargedTips = roundMoney(d.chargedTips + b.chargedTips);
+    d.tipMakeupPay = roundMoney(d.tipMakeupPay + b.tipMakeupPay);
+    d.totalLaborCost = roundMoney(d.totalLaborCost + b.totalLaborCost);
+    deptMap.set(b.department, d);
+  }
+  const byLocation = Array.from(locMap.values()).sort((a, b) => a.location.localeCompare(b.location));
+  const byDepartment = Array.from(deptMap.values()).sort((a, b) => a.department.localeCompare(b.department));
+  const totals = {
+    headcount: byLocationAndDepartment.reduce((s, b) => s + b.headcount, 0),
+    grossWages: roundMoney(byLocationAndDepartment.reduce((s, b) => s + b.grossWages, 0)),
+    employerTaxes: roundMoney(byLocationAndDepartment.reduce((s, b) => s + b.employerTaxes, 0)),
+    cashTips: roundMoney(byLocationAndDepartment.reduce((s, b) => s + b.cashTips, 0)),
+    chargedTips: roundMoney(byLocationAndDepartment.reduce((s, b) => s + b.chargedTips, 0)),
+    tipMakeupPay: roundMoney(byLocationAndDepartment.reduce((s, b) => s + b.tipMakeupPay, 0)),
+    totalLaborCost: roundMoney(byLocationAndDepartment.reduce((s, b) => s + b.totalLaborCost, 0)),
+  };
+  return { byLocationAndDepartment, byLocation, byDepartment, totals };
+}
+
+export function buildLaborCostCsv(rows: PayrollRegisterRow[]): string {
+  const buckets = buildDepartmentLocationLaborReport(rows);
+  const header = [
+    "Location",
+    "Location Code",
+    "Department",
+    "Cost Center",
+    "Headcount",
+    "Regular Hours",
+    "Overtime Hours",
+    "Cash Tips",
+    "Charged Tips",
+    "Tip Makeup Pay",
+    "Gross Wages",
+    "Employer Taxes",
+    "Total Labor Cost",
+  ];
+  const lines = [
+    header.map((h) => csvCell(h)).join(","),
+    ...buckets.map((b) =>
+      [
+        b.location,
+        b.locationCode,
+        b.department,
+        b.costCenterCode,
+        b.headcount,
+        b.regularHours.toFixed(2),
+        b.overtimeHours.toFixed(2),
+        b.cashTips.toFixed(2),
+        b.chargedTips.toFixed(2),
+        b.tipMakeupPay.toFixed(2),
+        b.grossWages.toFixed(2),
+        b.employerTaxes.toFixed(2),
+        b.totalLaborCost.toFixed(2),
+      ]
+        .map((c) => csvCell(c))
+        .join(","),
+    ),
+  ];
+  return lines.join("\n") + "\n";
 }
 
 export type WorkersCompRow = {

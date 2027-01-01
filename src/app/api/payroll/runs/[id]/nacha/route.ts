@@ -11,7 +11,7 @@ import { HttpError, jsonError, requiredId } from "@/lib/validate";
 
 export const dynamic = "force-dynamic";
 
-type RunRow = { id: number; period_end: string; pay_frequency: string };
+type RunRow = { id: number; period_end: string; pay_date: string | null; pay_frequency: string };
 type CompanyRow = { name: string; ein: string; ach_bank_routing: string; ach_bank_name: string };
 type StubRow = {
   employee_id: number;
@@ -37,7 +37,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
 
     const run = (
       await sql<RunRow>(
-        `select id, period_end::text as period_end, pay_frequency
+        `select id, period_end::text as period_end, pay_date::text as pay_date, pay_frequency
          from pay_runs where id = $1 and company_id = $2`,
         [runId, manager.companyId],
       )
@@ -73,7 +73,9 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const effectiveParam = url.searchParams.get("effectiveDate") ?? "";
     const effectiveDate = /^\d{4}-\d{2}-\d{2}$/.test(effectiveParam)
       ? effectiveParam
-      : paydayFor(run.period_end.slice(0, 10), asPayFrequency(run.pay_frequency));
+      : run.pay_date && /^\d{4}-\d{2}-\d{2}/.test(run.pay_date)
+        ? run.pay_date.slice(0, 10)
+        : paydayFor(run.period_end.slice(0, 10), asPayFrequency(run.pay_frequency));
 
     const stubs = await sql<StubRow>(
       `select s.employee_id, e.first_name || ' ' || e.last_name as employee_name, s.net_pay,

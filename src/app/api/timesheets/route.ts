@@ -78,8 +78,13 @@ export async function POST(request: Request) {
       throw new HttpError(400, "Break must be a whole number of minutes from 0 to 240.");
     }
     const payroll = runsPayroll(manager.role);
-    const tips = !payroll || body.tips == null || body.tips === "" ? 0 : requiredNumber(body.tips, "Tips");
-    if (tips < 0 || tips > 2000) throw new HttpError(400, "Tips must be between 0 and 2000.");
+    const cashTips = !payroll || body.cashTips == null || body.cashTips === "" ? 0 : requiredNumber(body.cashTips, "Cash tips");
+    const chargedTips = !payroll || body.chargedTips == null || body.chargedTips === "" ? 0 : requiredNumber(body.chargedTips, "Charged tips");
+    if (cashTips < 0 || cashTips > 2000) throw new HttpError(400, "Cash tips must be between 0 and 2000.");
+    if (chargedTips < 0 || chargedTips > 2000) throw new HttpError(400, "Charged tips must be between 0 and 2000.");
+    const explicitTips = !payroll || body.tips == null || body.tips === "" ? 0 : requiredNumber(body.tips, "Tips");
+    const tips = cashTips + chargedTips > 0 ? Math.round((cashTips + chargedTips) * 100) / 100 : explicitTips;
+    if (tips < 0 || tips > 4000) throw new HttpError(400, "Tips must be between 0 and 4000.");
     const status = body.status == null ? "pending" : timesheetStatus(body.status);
     if (manager.employeeId != null && manager.employeeId === employeeId && status !== "pending") {
       throw new HttpError(403, "You cannot approve or flag your own timesheet.");
@@ -101,10 +106,10 @@ export async function POST(request: Request) {
     )[0];
 
     const inserted = await sql<{ id: number }>(
-      `insert into timesheets (employee_id, work_date, clock_in, clock_out, break_minutes, status, manager_note, shift_id, tips, overnight)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      `insert into timesheets (employee_id, work_date, clock_in, clock_out, break_minutes, status, manager_note, shift_id, tips, cash_tips, charged_tips, worksite_id, department_id, overnight)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        returning id`,
-      [employeeId, workDate, clockIn, clockOut, breakMinutes, status, managerNote, shift?.id ?? null, tips, overnight],
+      [employeeId, workDate, clockIn, clockOut, breakMinutes, status, managerNote, shift?.id ?? null, tips, cashTips, chargedTips, employee.worksiteId ?? null, employee.departmentId ?? null, overnight],
     );
     await appendPunchEditAudit({
       viewer: manager,

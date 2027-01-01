@@ -16,8 +16,8 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     const rawId = (await context.params).id;
     if (!/^\d{1,10}$/.test(rawId)) throw new HttpError(404, "Pay run was not found.");
     const runId = requiredId(rawId, "Pay run");
-    const runs = await sql<{ id: number; period_end: string; status: string; pay_frequency: string | null }>(
-      "select id, period_end::text as period_end, status, pay_frequency from pay_runs where id = $1 and company_id = $2",
+    const runs = await sql<{ id: number; period_end: string; pay_date: string | null; status: string; pay_frequency: string | null }>(
+      "select id, period_end::text as period_end, pay_date::text as pay_date, status, pay_frequency from pay_runs where id = $1 and company_id = $2",
       [runId, manager.companyId],
     );
     const run = runs[0];
@@ -28,11 +28,14 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     );
     const company = companies[0];
     const offset = Number(company?.payday_offset_days ?? 5);
-    const payDate = paydayFor(
-      String(run.period_end).slice(0, 10),
-      asPayFrequency(run.pay_frequency ?? "biweekly"),
-      Number.isFinite(offset) ? offset : 5,
-    );
+    const storedPayDate = run.pay_date ? String(run.pay_date) : "";
+    const payDate = /^\d{4}-\d{2}-\d{2}/.test(storedPayDate)
+      ? storedPayDate.slice(0, 10)
+      : paydayFor(
+          String(run.period_end).slice(0, 10),
+          asPayFrequency(run.pay_frequency ?? "biweekly"),
+          Number.isFinite(offset) ? offset : 5,
+        );
     const deposit = await federalDepositSummary(manager.companyId, runId);
     const guide = buildPayrollCompletionGuide({
       runId,

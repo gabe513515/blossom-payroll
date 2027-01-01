@@ -300,6 +300,15 @@ describe("self-service bank and tax guide", () => {
     assert.equal(body.guide.bankConfigured, false);
     assert.ok(body.guide.federalDepositAmount > 0);
 
+    await sql("update pay_runs set pay_date = '2027-01-04' where id = $1", [run.id]);
+    const customDate = await guideGet(new Request("http://127.0.0.1/api/payroll/runs/" + run.id + "/completion-guide", { headers: { cookie: owner.cookie } }), {
+      params: Promise.resolve({ id: String(run.id) }),
+    });
+    assert.equal(customDate.status, 200);
+    const customBody = (await customDate.json()) as { guide: { payDate: string; achCutoffDate: string } };
+    assert.equal(customBody.guide.payDate, "2027-01-04");
+    assert.equal(customBody.guide.achCutoffDate, achUploadCutoff("2027-01-04"));
+
     const foreign = await guideGet(new Request("http://127.0.0.1/api/payroll/runs/" + run.id + "/completion-guide", { headers: { cookie: other.cookie } }), {
       params: Promise.resolve({ id: String(run.id) }),
     });

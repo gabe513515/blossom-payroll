@@ -210,7 +210,7 @@ async function companyMailingAddress(companyId: number): Promise<string> {
   return rows[0]?.address?.trim() || "";
 }
 
-export async function employeeRecord(companyId: number, employeeId: number, companyName: string) {
+export async function employeeRecord(companyId: number, employeeId: number, companyName: string, taxYear?: number) {
   const employee = await getEmployee(companyId, employeeId);
   if (!employee) return null;
   const [benefits, tasks, stubs] = await Promise.all([
@@ -254,7 +254,7 @@ export async function employeeRecord(companyId: number, employeeId: number, comp
     ),
   ]);
 
-  const year = Number(businessToday().slice(0, 4));
+  const year = taxYear ?? Number(businessToday().slice(0, 4));
   const yearStubs = stubs.filter((stub) => stub.period_start.startsWith(String(year)) && (stub.status === "paid" || stub.status === "processed"));
   const hasPriorYtd = employee.priorYtdYear === year;
   const priorGross = hasPriorYtd ? (employee.priorYtdGross ?? 0) : 0;

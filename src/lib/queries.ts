@@ -11,6 +11,8 @@ type DepartmentRow = {
   name: string;
   color: string;
   sort_order: number;
+  cost_center_code?: string | null;
+  description?: string | null;
 };
 
 type EmployeeRow = {
@@ -51,7 +53,12 @@ type EmployeeRow = {
   tax_state: string;
   locality?: string | null;
   tip_credit?: boolean | number | null;
+  is_tipped?: boolean | number | null;
   tipped_wage?: string | number | null;
+  cost_center_code?: string | null;
+  worksite_name?: string | null;
+  worksite_state_code?: string | null;
+  worksite_minimum_wage?: string | number | null;
   federal_withholding_override: string | number | null;
   state_withholding_override: string | number | null;
   ss_withholding_override: string | number | null;
@@ -126,7 +133,14 @@ function clock(value: string): string {
 }
 
 export function mapDepartment(row: DepartmentRow): Department {
-  return { id: row.id, name: row.name, color: row.color, sortOrder: row.sort_order };
+  return {
+    id: row.id,
+    name: row.name,
+    color: row.color,
+    sortOrder: row.sort_order,
+    costCenterCode: row.cost_center_code ?? "",
+    description: row.description ?? "",
+  };
 }
 
 export function mapEmployee(row: EmployeeRow): Employee {
@@ -164,8 +178,13 @@ export function mapEmployee(row: EmployeeRow): Employee {
     bankAccountLast4: row.bank_last4 || last4(row.bank_account) || "",
     taxState: row.tax_state ?? "",
     locality: row.locality ?? "",
-    tipCredit: row.tip_credit === true || row.tip_credit === 1,
+    tipCredit: row.tip_credit === true || row.tip_credit === 1 || row.is_tipped === true || row.is_tipped === 1,
+    isTipped: row.is_tipped === true || row.is_tipped === 1 || row.tip_credit === true || row.tip_credit === 1,
     tippedWage: row.tipped_wage == null || row.tipped_wage === "" ? null : num(row.tipped_wage),
+    costCenterCode: row.cost_center_code ?? "",
+    worksiteName: row.worksite_name ?? "",
+    worksiteState: row.worksite_state_code ?? "",
+    worksiteMinWage: row.worksite_minimum_wage == null || row.worksite_minimum_wage === "" ? null : num(row.worksite_minimum_wage),
     federalWithholdingOverride: row.federal_withholding_override == null ? null : num(row.federal_withholding_override),
     stateWithholdingOverride: row.state_withholding_override == null ? null : num(row.state_withholding_override),
     ssWithholdingOverride: row.ss_withholding_override == null ? null : num(row.ss_withholding_override),
@@ -242,7 +261,11 @@ export function mapTimesheet(row: TimesheetRow): Timesheet {
     breakMinutes: Number(row.break_minutes),
     paidHours: roundHours(hours),
     laborCost: roundMoney(hours * payRate),
-    tips: num(row.tips ?? 0),
+    tips: num(row.tips ?? 0) || roundMoney(num((row as { cash_tips?: string | number }).cash_tips ?? 0) + num((row as { charged_tips?: string | number }).charged_tips ?? 0)),
+    cashTips: num((row as { cash_tips?: string | number }).cash_tips ?? 0),
+    chargedTips: num((row as { charged_tips?: string | number }).charged_tips ?? 0),
+    worksiteId: (row as { worksite_id?: number | null }).worksite_id ?? null,
+    departmentId: (row as { department_id?: number | null }).department_id ?? null,
     status: row.status,
     managerNote: row.manager_note,
     shiftId: row.shift_id,
@@ -264,13 +287,15 @@ const employeeSelect = `
   select e.id, e.first_name, e.last_name, e.role, e.role_id, e.department_id,
          d.name as department_name, d.color as department_color,
          e.pay_rate, e.withholding_rate, e.retirement_rate, e.pay_frequency, e.access_level, e.app_role, e.phone, e.email, e.hire_date::text as hire_date, e.status, e.terminated_at::text as terminated_at, e.termination_type, e.termination_reason, e.include_in_final_pay, e.rehired_at::text as rehired_at, e.worker_type, e.prior_ytd_year, e.prior_ytd_gross, e.prior_ytd_ss_wages, e.prior_ytd_futa_wages, e.prior_ytd_fed_withholding, e.prior_ytd_state_withholding,
-         e.bank_routing, e.bank_account, e.bank_account_type, e.bank_last4, e.tax_state, e.locality, e.tip_credit, e.tipped_wage,
+         e.bank_routing, e.bank_account, e.bank_account_type, e.bank_last4, e.tax_state, e.locality, e.tip_credit, e.is_tipped, e.tipped_wage, e.cost_center_code,
          e.federal_withholding_override, e.state_withholding_override, e.ss_withholding_override, e.medicare_withholding_override,
          e.permission_role_id, e.worksite_id, e.flat_withholding_override,
+         w.name as worksite_name, w.state_code as worksite_state_code, w.minimum_wage as worksite_minimum_wage,
          o.w4_filing_status, o.w4_extra_withholding, o.w4_multiple_jobs, o.w4_dependents_amount,
          o.w4_other_income, o.w4_deductions, o.w4_exempt, o.i9_status
   from employees e
   join departments d on d.id = e.department_id
+  left join company_worksites w on w.id = e.worksite_id
   left join employee_onboarding o on o.employee_id = e.id
 `;
 
@@ -290,7 +315,7 @@ const timesheetSelect = `
          e.role, d.name as department_name, e.pay_rate,
          t.work_date::text as work_date, t.clock_in::text as clock_in, t.clock_out::text as clock_out,
          t.overnight, t.missed_punch, t.correction_reason, t.geofence_flagged,
-         t.break_minutes, t.tips, t.status, t.manager_note, t.shift_id
+         t.break_minutes, t.tips, t.cash_tips, t.charged_tips, t.worksite_id, t.department_id, t.status, t.manager_note, t.shift_id
   from timesheets t
   join employees e on e.id = t.employee_id
   join departments d on d.id = e.department_id
@@ -298,7 +323,7 @@ const timesheetSelect = `
 
 export async function listDepartments(companyId: number): Promise<Department[]> {
   const rows = await sql<DepartmentRow>(
-    "select id, name, color, sort_order from departments where company_id = $1 order by sort_order",
+    "select id, name, color, sort_order, cost_center_code, description from departments where company_id = $1 order by sort_order",
     [companyId],
   );
   return rows.map(mapDepartment);

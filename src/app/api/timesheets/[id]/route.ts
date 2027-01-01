@@ -61,8 +61,17 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const status = body.status == null ? existing.status : timesheetStatus(body.status);
     const managerNote =
       body.managerNote == null ? existing.managerNote : optionalString(body.managerNote, "Manager note", 500);
-    const tips = !payroll || body.tips == null ? existing.tips : requiredNumber(body.tips, "Tips");
-    if (tips < 0 || tips > 2000) throw new HttpError(400, "Tips must be between 0 and 2000.");
+    const cashTips = !payroll || body.cashTips == null ? (existing.cashTips ?? 0) : requiredNumber(body.cashTips, "Cash tips");
+    const chargedTips = !payroll || body.chargedTips == null ? (existing.chargedTips ?? 0) : requiredNumber(body.chargedTips, "Charged tips");
+    if (cashTips < 0 || cashTips > 2000) throw new HttpError(400, "Cash tips must be between 0 and 2000.");
+    if (chargedTips < 0 || chargedTips > 2000) throw new HttpError(400, "Charged tips must be between 0 and 2000.");
+    const tips =
+      body.cashTips != null || body.chargedTips != null
+        ? Math.round((cashTips + chargedTips) * 100) / 100
+        : !payroll || body.tips == null
+          ? existing.tips
+          : requiredNumber(body.tips, "Tips");
+    if (tips < 0 || tips > 4000) throw new HttpError(400, "Tips must be between 0 and 4000.");
 
     const idemKey =
       extractIdempotencyKey(request) ??
@@ -75,10 +84,11 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         await sql(
           `update timesheets
            set clock_in = $1, clock_out = $2, break_minutes = $3, status = $4, manager_note = $5, tips = $6,
-               overnight = $7, correction_reason = $8, missed_punch = false, updated_at = now()
-           where id = $9
-             and employee_id in (select id from employees where company_id = $10)`,
-          [clockIn, clockOut, breakMinutes, status, managerNote, tips, overnight, correctionReason, id, manager.companyId],
+               cash_tips = $7, charged_tips = $8,
+               overnight = $9, correction_reason = $10, missed_punch = false, updated_at = now()
+           where id = $11
+             and employee_id in (select id from employees where company_id = $12)`,
+          [clockIn, clockOut, breakMinutes, status, managerNote, tips, cashTips, chargedTips, overnight, correctionReason, id, manager.companyId],
         );
         return { status: 200, body: { updated: true } };
       },
