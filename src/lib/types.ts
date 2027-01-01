@@ -22,6 +22,8 @@ export type Department = {
   name: string;
   color: string;
   sortOrder: number;
+  costCenterCode?: string;
+  description?: string;
 };
 
 export type JobRole = {
@@ -72,7 +74,12 @@ export type Employee = {
   taxState?: string;
   locality?: string;
   tipCredit?: boolean;
+  isTipped?: boolean;
   tippedWage?: number | null;
+  costCenterCode?: string;
+  worksiteName?: string;
+  worksiteState?: string;
+  worksiteMinWage?: number | null;
   federalWithholdingOverride?: number | null;
   stateWithholdingOverride?: number | null;
   ssWithholdingOverride?: number | null;
@@ -128,6 +135,10 @@ export type Timesheet = {
   paidHours: number;
   laborCost: number;
   tips: number;
+  cashTips?: number;
+  chargedTips?: number;
+  worksiteId?: number | null;
+  departmentId?: number | null;
   status: TimesheetStatus;
   managerNote: string;
   shiftId: number | null;
@@ -147,6 +158,10 @@ export type PayStub = {
   regularPay: number;
   overtimePay: number;
   tips: number;
+  cashTips?: number;
+  chargedTips?: number;
+  worksiteId?: number | null;
+  departmentId?: number | null;
   grossPay: number;
   withholdingRate: number;
   withholding: number;

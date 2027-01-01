@@ -57,7 +57,7 @@ export async function GET(request: Request) {
         withheld: string | number;
         net_pay: string | number;
       }>(
-        `select substr(r.period_end::text, 1, 4) as year,
+        `select coalesce(r.tax_year, cast(substr(coalesce(r.pay_date::text, r.period_end::text), 1, 4) as integer)) as year,
                 coalesce(sum(s.gross_pay), 0) as wages,
                 coalesce(sum(s.federal_withholding), 0) as federal_withholding,
                 coalesce(sum(s.social_security), 0) as social_security,
@@ -67,8 +67,8 @@ export async function GET(request: Request) {
                 coalesce(sum(s.net_pay), 0) as net_pay
          from pay_stubs s
          join pay_runs r on r.id = s.pay_run_id
-         where s.employee_id = $1 and r.company_id = $2
-         group by substr(r.period_end::text, 1, 4)
+         where s.employee_id = $1 and r.company_id = $2 and r.status <> 'voided'
+         group by coalesce(r.tax_year, cast(substr(coalesce(r.pay_date::text, r.period_end::text), 1, 4) as integer))
          order by year desc`,
         [viewer.employeeId, viewer.companyId],
       ),

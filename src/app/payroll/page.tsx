@@ -13,6 +13,9 @@ import type { PayFrequency, PayStub, PayrollException } from "@/lib/types";
 import { ManagerOnly, useAccess } from "@/components/AccessProvider";
 import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { CheckPayrollPanel } from "@/components/CheckPayrollPanel";
+import { OffCyclePayrollPanel } from "@/components/OffCyclePayrollPanel";
+import { TaxCalendarPanel } from "@/components/TaxCalendarPanel";
+import { LocationsTipCreditPanel } from "@/components/LocationsTipCreditPanel";
 import { PayScheduleSelect } from "@/components/PayScheduleSelect";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 import { EMPLOYER_RESPONSIBILITY_NOTICE, PAYROLL_CERTIFICATION_TEXT } from "@/lib/compliance-copy";
@@ -101,7 +104,14 @@ function PayrollRegister() {
   const [emailReportsMessage, setEmailReportsMessage] = useState("");
   const [emailReportsError, setEmailReportsError] = useState("");
   const [deposit, setDeposit] = useState<DepositSummary | null>(null);
+  const [staffOptions, setStaffOptions] = useState<Array<{ id: number; firstName: string; lastName: string; role: string; departmentName: string; workerType?: string }>>([]);
   const [taxYear, setTaxYear] = useState(() => businessToday().slice(0, 4));
+
+  useEffect(() => {
+    api<{ employees: Array<{ id: number; firstName: string; lastName: string; role: string; departmentName: string; workerType?: string }> }>("/api/employees")
+      .then((res) => setStaffOptions(res.employees ?? []))
+      .catch(() => undefined);
+  }, []);
   const [taxQuarter, setTaxQuarter] = useState<1 | 2 | 3 | 4>(() => {
     const month = Number(businessToday().slice(5, 7));
     if (month <= 3) return 1;
@@ -1080,6 +1090,12 @@ function PayrollRegister() {
           </div>
         </Modal>
       ) : null}
+
+      <div className="mt-6 space-y-6">
+        <OffCyclePayrollPanel employees={staffOptions} />
+        <TaxCalendarPanel />
+        <LocationsTipCreditPanel />
+      </div>
 
       {stub ? (
         <Modal title={stub.employeeName} onClose={() => setStub(null)}>

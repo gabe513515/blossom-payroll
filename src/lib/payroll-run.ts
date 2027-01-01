@@ -68,7 +68,7 @@ export async function runPayrollForCompany(input: {
   const runId = inserted[0].id;
   const values: unknown[] = [];
   const placeholders = stubs.map((stub, index) => {
-    const offset = index * 32;
+    const offset = index * 36;
     values.push(
       runId,
       stub.employeeId,
@@ -78,6 +78,10 @@ export async function runPayrollForCompany(input: {
       stub.regularPay,
       stub.overtimePay,
       stub.tips,
+      stub.cashTips ?? 0,
+      stub.chargedTips ?? 0,
+      stub.worksiteId ?? null,
+      stub.departmentId ?? null,
       stub.grossPay,
       stub.withholding,
       stub.netPay,
@@ -103,11 +107,11 @@ export async function runPayrollForCompany(input: {
       stub.mealPenaltyPay ?? 0,
       stub.tipMakeupPay ?? 0,
     );
-    return `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9}, $${offset + 10}, $${offset + 11}, $${offset + 12}, $${offset + 13}, $${offset + 14}, $${offset + 15}, $${offset + 16}, $${offset + 17}, $${offset + 18}, $${offset + 19}, $${offset + 20}, $${offset + 21}, $${offset + 22}, $${offset + 23}, $${offset + 24}, $${offset + 25}, $${offset + 26}, $${offset + 27}, $${offset + 28}, $${offset + 29}, $${offset + 30}, $${offset + 31}, $${offset + 32})`;
+    return `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}, $${offset + 7}, $${offset + 8}, $${offset + 9}, $${offset + 10}, $${offset + 11}, $${offset + 12}, $${offset + 13}, $${offset + 14}, $${offset + 15}, $${offset + 16}, $${offset + 17}, $${offset + 18}, $${offset + 19}, $${offset + 20}, $${offset + 21}, $${offset + 22}, $${offset + 23}, $${offset + 24}, $${offset + 25}, $${offset + 26}, $${offset + 27}, $${offset + 28}, $${offset + 29}, $${offset + 30}, $${offset + 31}, $${offset + 32}, $${offset + 33}, $${offset + 34}, $${offset + 35}, $${offset + 36})`;
   });
   await sql(
     `insert into pay_stubs
-      (pay_run_id, employee_id, regular_hours, overtime_hours, pay_rate, regular_pay, overtime_pay, tips, gross_pay, withholding, net_pay, eligible_wages, retirement_rate, retirement_employee, retirement_employer, federal_withholding, state_withholding, social_security, medicare, other_deductions, additional_medicare, local_withholding, sdi_withholding, pfml_withholding, double_time_hours, double_time_pay, bonus_pay, commission_pay, reimbursement_pay, garnishment_total, meal_penalty_pay, tip_makeup_pay)
+      (pay_run_id, employee_id, regular_hours, overtime_hours, pay_rate, regular_pay, overtime_pay, tips, cash_tips, charged_tips, worksite_id, department_id, gross_pay, withholding, net_pay, eligible_wages, retirement_rate, retirement_employee, retirement_employer, federal_withholding, state_withholding, social_security, medicare, other_deductions, additional_medicare, local_withholding, sdi_withholding, pfml_withholding, double_time_hours, double_time_pay, bonus_pay, commission_pay, reimbursement_pay, garnishment_total, meal_penalty_pay, tip_makeup_pay)
      values ${placeholders.join(", ")}`,
     values,
   );
