@@ -1,4 +1,5 @@
 import { ensureCareersSlug } from "./careers";
+import { markReferralConverted } from "./referrals";
 import { sql } from "./db";
 import { industryById, type IndustryId } from "./industries";
 import { asPayFrequency } from "./pay-schedule";
@@ -128,6 +129,12 @@ export async function createCompany(
       `${name} uses Blossom Payroll for scheduling, timesheets, payroll, pay stubs and year-end totals, benefits, and HR. Staff see their own records. The company admin controls pay, timesheets, payroll, and job roles.`,
     ],
   );
+
+  await markReferralConverted({
+    referredEmail: email,
+    referredSub: sub,
+    referredCompanyId: company.id,
+  }).catch(() => undefined);
 
   return { id: company.id, name: company.name, industry: setup.id, paySchedule: asPayFrequency(company.pay_schedule) };
 }

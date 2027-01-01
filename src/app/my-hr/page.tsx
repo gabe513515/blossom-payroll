@@ -5,6 +5,7 @@ import { ChevronRight, CreditCard, Eye, EyeOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAccess } from "@/components/AccessProvider";
 import { CorrectiveActionList, type CorrectiveActionView } from "@/components/CorrectiveActionList";
+import { HrDocumentsPanel } from "@/components/HrDocumentsPanel";
 import { MaskedMoney } from "@/components/MaskedMoney";
 import { PayRingChart } from "@/components/PayRingChart";
 import { Badge, Button, ErrorBanner } from "@/components/ui";
@@ -424,6 +425,7 @@ function Info({ label, value }: { label: string; value: React.ReactNode }) {
     <div className="rounded-2xl bg-paper px-3.5 py-3">
       <dt className="text-xs uppercase tracking-wide text-muted">{label}</dt>
       <dd className="mt-1 text-sm font-semibold text-pine-deep break-words">{value}</dd>
+      <HrDocumentsPanel mode="employee" />
     </div>
   );
 }

@@ -69,6 +69,18 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   useEffect(() => {
+    try {
+      const ref = new URLSearchParams(window.location.search).get("ref")?.trim();
+      if (ref) {
+        window.localStorage.setItem("blossom_ref", ref);
+        document.cookie = `blossom_ref=${encodeURIComponent(ref)}; path=/; max-age=2592000; samesite=lax`;
+      }
+    } catch {
+      /* ignore storage errors */
+    }
+  }, [pathname]);
+
+  useEffect(() => {
     if (!menuOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -96,6 +108,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         { href: "/timesheets", label: "Hours", icon: ClipboardCheck },
         { href: "/timesheet-analytics", label: "Timesheet Analytics", shortLabel: "Analytics", icon: BarChart3 },
         { href: "/pto", label: "PTO", icon: CalendarOff },
+        { href: "/expenses", label: "Expenses", icon: CreditCard },
         { href: "/payroll", label: "Payroll", icon: Banknote },
         { href: "/garnishments", label: "Garnishments", icon: Landmark },
         { href: "/pos", label: "POS & Inventory", icon: ShoppingBag },
@@ -111,6 +124,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         { href: "/maintenance/proxy", label: "Proxy & Delegates", shortLabel: "Proxy", icon: Users },
         { href: "/company", label: "Company", icon: Briefcase },
         { href: "/invites", label: "Invites", icon: Mail },
+        { href: "/referrals", label: "Referrals", icon: HeartHandshake },
         ...(access.firm ? [{ href: "/partner", label: "Partner Portal", shortLabel: "Partner", icon: Building2 }, { href: "/clients", label: "Clients", icon: Building2 }] : []),
         { href: "/benefits", label: "Benefits", icon: HeartHandshake },
         { href: "/policies", label: "HR", icon: BookOpen },
@@ -126,6 +140,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           { href: "/timesheets", label: "Hours", icon: ClipboardCheck },
           { href: "/timesheet-analytics", label: "Timesheet Analytics", shortLabel: "Analytics", icon: BarChart3 },
           { href: "/pto", label: "PTO", icon: CalendarOff },
+          { href: "/expenses", label: "Expenses", icon: CreditCard },
           { href: "/hiring", label: "Hiring", icon: UserPlus },
           { href: "/directory", label: "People", icon: Users },
           { href: "/corrective-actions", label: "Corrective Actions", shortLabel: "Actions", icon: ShieldAlert },
@@ -147,6 +162,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           { href: "/schedule", label: "My Schedule", shortLabel: "Schedule", icon: CalendarDays },
           { href: "/benefits", label: "Benefits", icon: HeartHandshake },
           { href: "/security", label: "My Security", shortLabel: "Security", icon: Users },
+          { href: "/expenses", label: "Expenses", icon: CreditCard },
         ];
   const publicPath = canRenderWithoutAccessCheck(pathname);
   if (pathname.startsWith("/onboarding/") || pathname.startsWith("/careers/") || pathname.startsWith("/apply/")) return children;

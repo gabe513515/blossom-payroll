@@ -7,6 +7,8 @@ const PRIVATE_APP_PREFIXES = [
   "/policies",
   "/security",
   "/directory",
+  "/expenses",
+  "/referrals",
   "/corrective-actions",
   "/payroll",
   "/garnishments",

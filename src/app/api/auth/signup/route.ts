@@ -1,4 +1,5 @@
 import { accountSub, createPasswordAccount } from "@/lib/accounts";
+import { normalizeReferralCode, recordReferralSignup } from "@/lib/referrals";
 import { mailConfigured } from "@/lib/mail";
 import { accountKey, clientKey, rateLimit } from "@/lib/rate-limit";
 import { createSessionCookie } from "@/lib/session";
@@ -18,6 +19,22 @@ export async function POST(request: Request) {
       throw new HttpError(429, "Too many accounts were created from this network. Try again later.");
     }
     const { account, verifyToken, verifyCode } = await createPasswordAccount(body);
+    const cookieHeader = request.headers.get("cookie") ?? "";
+    const cookieMatch = cookieHeader.match(/(?:^|;\s*)blossom_ref=([^;]+)/);
+    const refCode = normalizeReferralCode(
+      typeof body.referralCode === "string" && body.referralCode.trim()
+        ? body.referralCode
+        : cookieMatch
+          ? decodeURIComponent(cookieMatch[1])
+          : "",
+    );
+    if (refCode) {
+      await recordReferralSignup({
+        code: refCode,
+        referredEmail: account.email,
+        referredSub: accountSub(account),
+      }).catch(() => undefined);
+    }
     let previewUrl: string | null = null;
     let previewCode: string | null = null;
     let mailStatus: "sent" | "preview" | "failed" | null = null;

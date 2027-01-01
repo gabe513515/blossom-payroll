@@ -34,6 +34,7 @@ export default function TrustPage() {
           <Link href="/demo" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium text-pine-deep">
             Live Demo
           </Link>
+          <Link href="/status" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-medium text-pine-deep">System Status</Link>
           <Link href="/compare" className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm text-pine-deep">
             Compare
           </Link>

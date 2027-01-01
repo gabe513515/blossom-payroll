@@ -1,3 +1,4 @@
+import { approvedUnpaidReimbursementsByEmployee } from "./expenses";
 import { addDays, businessToday, startOfWeek } from "./dates";
 import { sql } from "./db";
 import { roundMoney } from "./labor";
@@ -244,6 +245,13 @@ export async function previewPayroll(
       if (row.kind === "reimbursement") current.reimbursement += amount;
       if (row.supplemental_flat_22 === true || row.supplemental_flat_22 === 1) current.flat22 = true;
       extras.set(row.employee_id, current);
+    }
+    // Approved unpaid expense & mileage reimbursements flow into the next payroll as non-taxable reimbursements.
+    const approvedExpenses = await approvedUnpaidReimbursementsByEmployee(companyId);
+    for (const [empId, reimbTotal] of approvedExpenses) {
+      const current = extras.get(empId) ?? { bonus: 0, commission: 0, reimbursement: 0, flat22: false };
+      current.reimbursement = roundMoney(current.reimbursement + reimbTotal);
+      extras.set(empId, current);
     }
     // Approved PTO / sick leave hours in [start, end] flow into hourly payroll at straight time (FLSA 29 CFR 778.218).
     const ptoByEmployee = await approvedPtoHoursForPeriod(companyId, start, end);
