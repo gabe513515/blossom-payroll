@@ -6,6 +6,8 @@ export const CSRF_EXEMPT_PATHS = new Set([
   "/api/billing/webhook",
   "/api/payroll/check/webhook",
   "/api/health",
+  "/api/cron/tax-reminders",
+  "/api/cron/workforce-reminders",
   "/api/payroll/auto-run",
   "/api/reminders/payroll",
   "/api/reminders/recovery",
