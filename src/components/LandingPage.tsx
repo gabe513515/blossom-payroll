@@ -7,6 +7,7 @@ import { formatPlanPrice, planEmployeeLimitLabel, PLANS } from "@/lib/plans";
 import { BusinessSizePricing } from "@/components/BusinessSizePricing";
 import { WorkspacePreview } from "@/components/WorkspacePreview";
 import { HomeSavingsSlider } from "@/components/HomeSavingsSlider";
+import { PricingSavingsCompare } from "@/components/PricingSavingsCompare";
 import { HowPaydayWorks, TrustStrip } from "@/components/HowPaydayWorks";
 import { HiddenFeeBreakdown } from "@/components/HiddenFeeBreakdown";
 import { MidlandFounderStory } from "@/components/MidlandFounderStory";
@@ -139,6 +140,7 @@ export function LandingPage() {
       <WorkspacePreview />
 
       <HomeSavingsSlider />
+      <PricingSavingsCompare id="home-pricing-savings-compare" />
 
       <HowPaydayWorks />
 

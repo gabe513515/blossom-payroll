@@ -4,7 +4,7 @@ import { listComplianceAlerts } from "./alerts";
 import { businessToday, payPeriodFor } from "./dates";
 import { sql } from "./db";
 import { readCompanyBilling } from "./billing";
-import { loadEmployerOnboardingChecklist } from "./employer-onboarding";
+import { loadEmployerOnboardingChecklist, loadFirstPayrollSetupChecklist } from "./employer-onboarding";
 import { asPayFrequency } from "./pay-schedule";
 import { paydayFor } from "./payroll";
 import { previewPayroll } from "./payroll-data";
@@ -28,7 +28,7 @@ export async function loadDashboard(viewer: CompanyViewer) {
     return loadEmployeeDashboard(viewer, company.name, frequency, period, payday, today);
   }
 
-  const [timesheets, pendingPto, onboarding, alerts, clockedIn, i9Pending, employerOnboarding] = await Promise.all([
+  const [timesheets, pendingPto, onboarding, alerts, clockedIn, i9Pending, employerOnboarding, firstPayrollSetup] = await Promise.all([
     listTimesheets(viewer.companyId, period.start, period.end),
     sql<{ count: number | string }>(
       "select count(*) as count from pto_requests where company_id = $1 and status = 'pending'",
@@ -45,6 +45,7 @@ export async function loadDashboard(viewer: CompanyViewer) {
       [viewer.companyId],
     ),
     isOwnerAdmin ? loadEmployerOnboardingChecklist(viewer.companyId).catch(() => null) : Promise.resolve(null),
+    isOwnerAdmin ? loadFirstPayrollSetupChecklist(viewer.companyId).catch(() => null) : Promise.resolve(null),
   ]);
   const hours = timesheets.reduce((sum, row) => sum + row.paidHours, 0);
   let gross: number | null = null;
@@ -95,6 +96,7 @@ export async function loadDashboard(viewer: CompanyViewer) {
     alerts: [...i9Alerts, ...alerts],
     showPay: payroll,
     employerOnboarding,
+    firstPayrollSetup,
     payrollReminders,
     annualSwitchPrompt,
   };

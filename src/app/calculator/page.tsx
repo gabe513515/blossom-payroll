@@ -8,6 +8,7 @@ import { CapabilitiesDisclosure } from "@/components/CapabilitiesDisclosure";
 import { PublicFooter } from "@/components/PublicFooter";
 import { PaycheckPreviewCalculator } from "@/components/PaycheckPreviewCalculator";
 import { SavingsCalculator } from "@/components/SavingsCalculator";
+import { PricingSavingsCompare } from "@/components/PricingSavingsCompare";
 import { CALCULATOR_FAQS } from "@/lib/landing-content";
 import { calculatorJsonLd, pageMetadata } from "@/lib/seo";
 
@@ -66,6 +67,8 @@ export default function CalculatorPage() {
             <a href="tel:4329945563" className="whitespace-nowrap font-medium text-pine-deep underline">432-994-5563</a>.
           </p>
         </section>
+
+        <PricingSavingsCompare id="calculator-pricing-savings-compare" />
 
         <section id="paycheck-preview" className="mx-auto max-w-6xl scroll-mt-6 px-4 pb-12 sm:px-6" aria-labelledby="paycheck-preview-title">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">No sign-up needed</p>

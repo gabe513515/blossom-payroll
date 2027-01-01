@@ -143,3 +143,116 @@ export async function loadEmployerOnboardingChecklist(companyId: number): Promis
     hasPayoutExport: paidRunCount > 0 || exportCount > 0,
   });
 }
+
+export type FirstPayrollSetupKey = "company_ein" | "bank_setup" | "first_employee" | "first_schedule" | "first_payroll";
+
+export type FirstPayrollSetupStep = {
+  key: FirstPayrollSetupKey;
+  title: string;
+  description: string;
+  href: string;
+  cta: string;
+  done: boolean;
+};
+
+export type FirstPayrollSetupChecklist = {
+  steps: FirstPayrollSetupStep[];
+  completed: number;
+  total: number;
+  percent: number;
+  allComplete: boolean;
+  nextStep: FirstPayrollSetupStep | null;
+};
+
+export type FirstPayrollSetupState = {
+  hasCompanyEin: boolean;
+  hasBankSetup: boolean;
+  employeeCount: number;
+  shiftCount: number;
+  payRunCount: number;
+};
+
+/** Guided first-payroll setup: Company Info & EIN, Bank, First Employee, First Schedule, First Payroll. */
+export function buildFirstPayrollSetupChecklist(state: FirstPayrollSetupState): FirstPayrollSetupChecklist {
+  const steps: FirstPayrollSetupStep[] = [
+    {
+      key: "company_ein",
+      title: "1. Company info & EIN",
+      description: "Add your legal company name and federal EIN so payroll reports and tax filings are correct.",
+      href: "/company",
+      cta: "Add company info",
+      done: Boolean(state.hasCompanyEin),
+    },
+    {
+      key: "bank_setup",
+      title: "2. Bank / direct deposit setup",
+      description: "Save your company bank name and routing number so Blossom can build your NACHA .ach file.",
+      href: "/payroll",
+      cta: "Set up bank",
+      done: Boolean(state.hasBankSetup),
+    },
+    {
+      key: "first_employee",
+      title: "3. Add your first employee",
+      description: "Add employees yourself, bulk import a CSV, or send a self-onboarding link so they fill in their own details.",
+      href: "/directory",
+      cta: "Add employee",
+      done: Number(state.employeeCount) > 0,
+    },
+    {
+      key: "first_schedule",
+      title: "4. Build your first schedule",
+      description: "Schedule shifts for your team so hours and coverage flow into timesheets.",
+      href: "/schedule",
+      cta: "Build schedule",
+      done: Number(state.shiftCount) > 0,
+    },
+    {
+      key: "first_payroll",
+      title: "5. Run your first payroll",
+      description: "Review hours, finalize the run, then download the .ach file and your payroll reports.",
+      href: "/payroll",
+      cta: "Run payroll",
+      done: Number(state.payRunCount) > 0,
+    },
+  ];
+  const completed = steps.filter((step) => step.done).length;
+  return {
+    steps,
+    completed,
+    total: steps.length,
+    percent: Math.round((completed / steps.length) * 100),
+    allComplete: completed === steps.length,
+    nextStep: steps.find((step) => !step.done) ?? null,
+  };
+}
+
+export async function loadFirstPayrollSetupChecklist(companyId: number): Promise<FirstPayrollSetupChecklist> {
+  const [companyRows, empRows, shiftRows, runRows] = await Promise.all([
+    sql<{ name: string | null; ein: string | null; ach_bank_routing: string | null }>(
+      "select name, ein, ach_bank_routing from companies where id = $1",
+      [companyId],
+    ),
+    sql<{ count: number | string }>(
+      "select count(*) as count from employees where company_id = $1 and status not in ('inactive', 'terminated')",
+      [companyId],
+    ),
+    sql<{ count: number | string }>(
+      "select count(*) as count from shifts s join employees e on e.id = s.employee_id where e.company_id = $1",
+      [companyId],
+    ).catch(() => [{ count: 0 }]),
+    sql<{ count: number | string }>(
+      "select count(*) as count from pay_runs where company_id = $1 and status <> 'voided'",
+      [companyId],
+    ).catch(() => [{ count: 0 }]),
+  ]);
+  const company = companyRows[0];
+  const ein = decryptSecret(company?.ein ?? "").trim();
+  return buildFirstPayrollSetupChecklist({
+    hasCompanyEin: Boolean(company?.name?.trim()) && ein.length > 0,
+    hasBankSetup: Boolean(decryptSecret(company?.ach_bank_routing ?? "").trim()),
+    employeeCount: Number(empRows[0]?.count ?? 0),
+    shiftCount: Number(shiftRows[0]?.count ?? 0),
+    payRunCount: Number(runRows[0]?.count ?? 0),
+  });
+}

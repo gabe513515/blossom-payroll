@@ -64,6 +64,7 @@ const PUBLIC_PREFIXES = [
   "/templates",
   "/api/auth/",
   "/api/hire-onboarding/",
+  "/api/self-onboarding/",
   "/api/careers",
   "/api/apply",
   "/api/payroll/auto-run",
