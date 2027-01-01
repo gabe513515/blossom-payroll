@@ -70,10 +70,10 @@ export default function CalculatorPage() {
         <section id="paycheck-preview" className="mx-auto max-w-6xl scroll-mt-6 px-4 pb-12 sm:px-6" aria-labelledby="paycheck-preview-title">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">No sign-up needed</p>
           <h2 id="paycheck-preview-title" className="mt-2 font-display text-3xl text-pine-deep">
-            Live 2026 Texas paycheck and pay stub preview
+            Live 2027 Texas paycheck and pay stub preview
           </h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
-            Enter an hourly rate or salary and see gross pay, federal income tax, Social Security, Medicare, take-home pay, and the employer&apos;s tax cost for one paycheck. The preview uses the same 2026 calculations Blossom Payroll runs on real payroll, and updates as you type.
+            Enter an hourly rate or salary and see gross pay, federal income tax, Social Security, Medicare, take-home pay, and the employer&apos;s tax cost for one paycheck. The preview uses the same 2027 calculations Blossom Payroll runs on real payroll, and updates as you type.
           </p>
           <div className="mt-5">
             <PaycheckPreviewCalculator />

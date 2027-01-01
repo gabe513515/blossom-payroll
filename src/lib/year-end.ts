@@ -11,7 +11,7 @@ import {
   FUTA_WAGE_BASE,
   MEDICARE_RATE,
   SOCIAL_SECURITY_RATE,
-  SOCIAL_SECURITY_WAGE_BASE,
+  socialSecurityWageBaseForYear,
 } from "./tax";
 
 export const CONTRACTOR_1099_THRESHOLD = 600;
@@ -399,7 +399,7 @@ export async function calculateForm941(companyId: number, year: number, quarter:
     const prevSs = cumSs.get(stub.employee_id) ?? 0;
     const prevMed = cumMed.get(stub.employee_id) ?? 0;
 
-    const remainingSs = Math.max(0, SOCIAL_SECURITY_WAGE_BASE - prevSs);
+    const remainingSs = Math.max(0, socialSecurityWageBaseForYear(year) - prevSs);
     const ssSlice = Math.min(taxableFed, remainingSs);
     const nextMed = prevMed + taxableFed;
     const addlMedSlice = Math.max(0, nextMed - Math.max(prevMed, ADDITIONAL_MEDICARE_THRESHOLD));
@@ -435,7 +435,7 @@ export async function calculateForm941(companyId: number, year: number, quarter:
     quarter,
     periodStart: bounds.start,
     periodEnd: bounds.endInclusive,
-    socialSecurityWageBase: SOCIAL_SECURITY_WAGE_BASE,
+    socialSecurityWageBase: socialSecurityWageBaseForYear(year),
     employeeCount: paidInQuarter.size,
     wagesTipsOtherComp,
     federalIncomeTaxWithheld,

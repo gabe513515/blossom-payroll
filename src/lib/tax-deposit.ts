@@ -152,6 +152,7 @@ export async function federalDepositSummary(companyId: number, runId: number): P
     sutaInputs,
     rateRows[0]?.suta_rate == null ? null : normalizeSutaRate(rateRows[0]?.suta_rate),
     sutaState,
+    Number(year),
   );
 
   // Employer matches the employee's 6.2% Social Security and 1.45% Medicare (not Additional Medicare).

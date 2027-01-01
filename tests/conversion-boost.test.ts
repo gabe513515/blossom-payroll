@@ -61,14 +61,14 @@ describe("Live 2026 Texas paycheck preview", () => {
       annualSalary: 240000,
       payFrequency: "monthly",
       filingStatus: "single",
-      priorYtdWages: 185000,
+      priorYtdWages: 192500,
     });
     assert.equal(r.grossPay, 20000);
     assert.equal(r.socialSecurity, 0);
     assert.equal(r.employerSocialSecurity, 0);
     assert.equal(r.suta, 0);
     assert.equal(r.futa, 0);
-    assert.equal(r.ytdGross, 205000);
+    assert.equal(r.ytdGross, 212500);
   });
 
   it("withholds 0.9% Additional Medicare only on wages above $200,000 YTD", () => {

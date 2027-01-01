@@ -4,7 +4,7 @@ import { capElectiveDeferral } from "./benefits-caps";
 import { calculateGarnishments, disposableIncome, type GarnishmentOrder } from "./garnishments";
 import { supplementalFederalTax } from "./payroll-extras";
 import { mealPenaltyHours, tipMakeupPay } from "./state-labor";
-import { calculatePayrollTax, MEDICARE_RATE, SOCIAL_SECURITY_RATE } from "./tax";
+import { calculatePayrollTax, MEDICARE_RATE, resolveTaxYear, SOCIAL_SECURITY_RATE } from "./tax";
 import type { Employee, PayFrequency, PayStub, PayrollException, Timesheet } from "./types";
 import { HttpError } from "./validate";
 
@@ -153,6 +153,8 @@ export function buildPayStubs(
     ytdRetirement?: Map<number, number>;
     ytdSupplemental?: Map<number, number>;
     companyLocality?: string;
+    payDate?: string;
+    taxYear?: number;
   },
 ): PayStub[] {
   const approved = payable.filter(
@@ -162,6 +164,7 @@ export function buildPayStubs(
   const overtime = options?.overtime ?? {};
   const multiplier = overtime.multiplier ?? 1.5;
   const deductions = options?.deductions ?? [];
+  const taxYear = resolveTaxYear({ taxYear: options?.taxYear, payDate: options?.payDate ?? periodEnd });
 
   for (const employee of employees) {
     const rows = approved.filter((row) => row.employeeId === employee.id);
@@ -235,13 +238,15 @@ export function buildPayStubs(
     const eligibleWages = isContractor ? 0 : roundMoney(regularPay + overtimePay + doubleTimePay + bonusPay + commissionPay + mealPenaltyPay);
     const retirementEmployee = isContractor
       ? 0
-      : capElectiveDeferral(roundMoney(eligibleWages * employee.retirementRate), options?.ytdRetirement?.get(employee.id) ?? 0);
+      : capElectiveDeferral(roundMoney(eligibleWages * employee.retirementRate), options?.ytdRetirement?.get(employee.id) ?? 0, 40, taxYear);
     const retirementEmployer = isContractor ? 0 : employee.retirementRate > 0 ? roundMoney(Math.min(eligibleWages * 0.03, retirementEmployee)) : 0;
     const deducted = isContractor ? { pretax: 0, posttax: 0, total: 0 } : deductionAmount(grossPay, deductions);
     const taxable = isContractor ? 0 : roundMoney(Math.max(0, grossPay - reimbursementPay - retirementEmployee - deducted.pretax));
     const filingStatus = employee.w4FilingStatus === "married_higher" ? "single" : employee.w4FilingStatus || "single";
     const tax = calculatePayrollTax({
       taxableWages: taxable,
+      taxYear,
+      payDate: options?.payDate,
       payFrequency: employee.payFrequency,
       workerType: isContractor ? "1099" : "w2",
       filingStatus,
