@@ -118,6 +118,7 @@ export function SignInScreen({
   const [radiusMeters, setRadiusMeters] = useState("150");
   const [timezone, setTimezone] = useState("America/Chicago");
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [referralCode, setReferralCode] = useState("");
   const fieldNodes = useRef<Record<string, HTMLElement | null>>({});
   const bannerRef = useRef<HTMLDivElement | null>(null);
 
@@ -125,6 +126,19 @@ export function SignInScreen({
     const params = new URLSearchParams(window.location.search);
     const urlError = ERRORS[params.get("error") ?? ""] ?? "";
     setError(urlError);
+    const refParam = (params.get("ref") ?? "").trim();
+    try {
+      if (refParam) {
+        window.localStorage.setItem("blossom_ref", refParam);
+        document.cookie = `blossom_ref=${encodeURIComponent(refParam)}; path=/; max-age=2592000; samesite=lax`;
+        setReferralCode(refParam);
+      } else {
+        const savedRef = window.localStorage.getItem("blossom_ref") ?? "";
+        if (savedRef) setReferralCode(savedRef);
+      }
+    } catch {
+      if (refParam) setReferralCode(refParam);
+    }
     const fromUrl = (params.get("plan") ?? "").toLowerCase();
     let stored: string | null = null;
     try {
@@ -185,7 +199,7 @@ export function SignInScreen({
       const response = await fetch(mode === "signup" ? "/api/auth/signup" : "/api/auth/signin", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(mode === "signup" ? { name, email, password, termsAccepted } : { email, password }),
+        body: JSON.stringify(mode === "signup" ? { name, email, password, termsAccepted, referralCode: referralCode || undefined } : { email, password }),
       });
       const data = (await response.json().catch(() => ({}))) as {
         error?: string;

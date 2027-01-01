@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import type { Policy } from "@/lib/types";
 import { useAccess } from "@/components/AccessProvider";
 import { DocumentDesk } from "@/components/DocumentDesk";
+import { HrDocumentsPanel } from "@/components/HrDocumentsPanel";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 
 const CATEGORIES = ["Handbook", "Attendance", "PTO", "Safety", "Conduct", "Payroll", "Onboarding", "Forms"];
@@ -173,6 +174,8 @@ export default function PoliciesPage() {
           ) : null}
         </Modal>
       ) : null}
+
+      {manager ? <HrDocumentsPanel mode="manager" /> : null}
 
       {draft ? (
         <Modal title={draft.id ? "Edit document" : "Add document"} onClose={() => setDraft(null)}>

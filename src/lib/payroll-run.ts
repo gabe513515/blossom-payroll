@@ -1,4 +1,5 @@
 import { writeAudit } from "./audit";
+import { markApprovedReimbursementsPaid } from "./expenses";
 import { assertBillingAllowsPayroll } from "./billing-guard";
 import { businessToday, isIsoDate } from "./dates";
 import { sql } from "./db";
@@ -120,6 +121,8 @@ export async function runPayrollForCompany(input: {
     (stub.garnishmentLines ?? []).map((line) => ({ garnishmentId: line.id, amount: line.amount, agency: line.payee })),
   );
   await recordGarnishmentRemittances(input.companyId, runId, remittances).catch(() => undefined);
+  // Mark approved expense & mileage reimbursements paid on this run.
+  await markApprovedReimbursementsPaid(input.companyId, runId, stubs.map((stub) => stub.employeeId)).catch(() => undefined);
   // Clear include_in_final_pay for any terminated employees who just received their final pay stub.
   const paidEmployeeIds = stubs.map((stub) => stub.employeeId);
   for (const empId of paidEmployeeIds) {
