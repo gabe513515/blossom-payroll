@@ -64,6 +64,7 @@ describe("W-4 payroll withholding", () => {
       payFrequency: "weekly",
       filingStatus: "single",
       state: "TX",
+      taxYear: 2026,
     });
     assert.equal(singleStub.federalWithholding, expectedSingle.federal);
     assert.notEqual(singleStub.federalWithholding, Math.round(singleStub.grossPay * 0.18 * 100) / 100);
@@ -77,6 +78,7 @@ describe("W-4 payroll withholding", () => {
       payFrequency: "weekly",
       filingStatus: "married",
       state: "TX",
+      taxYear: 2026,
     });
     assert.equal(marriedStub.federalWithholding, expectedMarried.federal);
     assert.notEqual(marriedStub.federalWithholding, singleStub.federalWithholding);

@@ -229,6 +229,7 @@ describe("Wave 4 compliance safeguards", () => {
       dependentsAmount: 2000,
       extraWithholding: extraWithholdingForPeriod(25),
       state: "TX",
+      taxYear: 2026,
     });
     assert.equal(stub.federalWithholding, expected.federal);
     assert.equal(extraWithholdingForPeriod(25), 25);

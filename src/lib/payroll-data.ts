@@ -118,9 +118,16 @@ export async function listPaidDates(companyId: number): Promise<Set<string>> {
   return paid;
 }
 
-export async function previewPayroll(companyId: number, start: string, end: string, frequency: PayFrequency) {
+export async function previewPayroll(
+  companyId: number,
+  start: string,
+  end: string,
+  frequency: PayFrequency,
+  payDate?: string,
+) {
   assertPayWindow(start, end, frequency);
-  const year = end.slice(0, 4);
+  const effectivePayDate = payDate ?? paydayFor(end, frequency);
+  const year = effectivePayDate.slice(0, 4);
   const [employees, timesheets, weekTimesheets, alreadyPaid, company, ytdRows, priorYearRows, timekeeping, deductions] = await Promise.all([
     listEmployees(companyId),
     listTimesheets(companyId, start, end),
@@ -268,6 +275,7 @@ export async function previewPayroll(companyId: number, start: string, end: stri
     extras,
     ytdRetirement,
     companyLocality: (company as { locality?: string }).locality ?? "",
+    payDate: effectivePayDate,
   });
   return { employees: included, exceptions, stubs, alreadyPaid, timesheets: unpaidRows };
 }
@@ -355,8 +363,8 @@ async function payrollWarnings(
   return warnings;
 }
 
-async function sutaEstimateForPeriod(companyId: number, start: string, stubs: PayStub[]) {
-  const year = start.slice(0, 4);
+async function sutaEstimateForPeriod(companyId: number, start: string, stubs: PayStub[], payDate?: string) {
+  const year = (payDate ?? start).slice(0, 4);
   const [companyRows, employees, priorRows] = await Promise.all([
     sql<{ suta_rate: string | number | null; tax_state: string; suta_state: string }>(
       "select suta_rate, tax_state, suta_state from companies where id = $1",
@@ -387,6 +395,7 @@ async function sutaEstimateForPeriod(companyId: number, start: string, stubs: Pa
     })),
     companyRows[0]?.suta_rate == null ? null : normalizeSutaRate(companyRows[0]?.suta_rate),
     state,
+    Number(year),
   );
 }
 
@@ -478,7 +487,7 @@ export async function loadPayroll(companyId: number, start: string, end: string,
   }
 
   const employerTaxes = employerTaxTotals(stubs);
-  const suta = await sutaEstimateForPeriod(companyId, start, stubs);
+  const suta = await sutaEstimateForPeriod(companyId, start, stubs, paydayFor(end, activeFrequency));
   const warnings = await payrollWarnings(companyId, stubs, periodTimesheets, company.tax_state ?? "");
   const priorRows = await sql<{ gross_total: string | number }>(
     `select gross_total from pay_runs

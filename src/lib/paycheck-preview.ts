@@ -5,13 +5,15 @@ import {
   calculateEmployerFuta,
   calculatePayrollTax,
   SOCIAL_SECURITY_RATE,
-  SOCIAL_SECURITY_WAGE_BASE,
+  resolveTaxYear,
+  socialSecurityWageBaseForYear,
+  type SupportedTaxYear,
   MEDICARE_RATE,
 } from "./tax";
 import type { PayFrequency } from "./types";
 
 /**
- * Public paycheck preview for /calculator. Uses the same 2026 tax functions as live payroll
+ * Public paycheck preview for /calculator. Defaults to 2027 and uses the same tax functions as live payroll
  * (calculatePayrollTax, calculateEmployerFuta, estimateTexasSuta), with a standard W-4 and no
  * pre-tax deductions, so the numbers match what Blossom Payroll would put on a pay stub.
  */
@@ -34,9 +36,15 @@ export type PaycheckPreviewInput = {
   priorYtdWages?: number;
   /** Texas unemployment (SUTA) rate as a percent. Defaults to the new-employer rate. */
   sutaRatePercent?: number;
+  /** Tax year (2026 or 2027; defaults to 2027). */
+  taxYear?: number;
+  /** Optional pay date (YYYY-MM-DD); takes precedence over taxYear when set. */
+  payDate?: string;
 };
 
 export type PaycheckPreview = {
+  taxYear: SupportedTaxYear;
+  socialSecurityWageBase: number;
   periodsPerYear: number;
   regularHours: number;
   overtimeHours: number;
@@ -104,6 +112,9 @@ export function previewPaycheck(input: PaycheckPreviewInput): PaycheckPreview {
     grossPay = roundMoney(regularPay + overtimePay);
   }
 
+  const taxYear = resolveTaxYear({ taxYear: input.taxYear, payDate: input.payDate });
+  const ssWageBase = socialSecurityWageBaseForYear(taxYear);
+
   const tax = calculatePayrollTax({
     taxableWages: grossPay,
     payFrequency: input.payFrequency,
@@ -111,21 +122,24 @@ export function previewPaycheck(input: PaycheckPreviewInput): PaycheckPreview {
     state: "TX",
     ytdSocialSecurityWages: prior,
     ytdMedicareWages: prior,
+    taxYear,
   });
 
   const employeeTaxes = tax.total;
   const netPay = roundMoney(grossPay - employeeTaxes);
 
-  const remainingSs = Math.max(0, SOCIAL_SECURITY_WAGE_BASE - prior);
+  const remainingSs = Math.max(0, ssWageBase - prior);
   const employerSocialSecurity = roundMoney(Math.min(grossPay, remainingSs) * SOCIAL_SECURITY_RATE);
   const employerMedicare = roundMoney(grossPay * MEDICARE_RATE);
-  const futa = calculateEmployerFuta(grossPay, prior).futaTax;
+  const futa = calculateEmployerFuta(grossPay, prior, "w2", "TX", null, taxYear).futaTax;
   const sutaRate = input.sutaRatePercent ?? TEXAS_NEW_EMPLOYER_SUTA_RATE;
-  const suta = estimateTexasSuta([{ employeeId: 1, grossPay, ytdGrossBefore: prior }], sutaRate);
+  const suta = estimateTexasSuta([{ employeeId: 1, grossPay, ytdGrossBefore: prior }], sutaRate, taxYear);
 
   const employerTaxes = roundMoney(employerSocialSecurity + employerMedicare + futa + suta.estimatedTax);
 
   return {
+    taxYear,
+    socialSecurityWageBase: ssWageBase,
     periodsPerYear: periods,
     regularHours: Math.round(regularHours * 100) / 100,
     overtimeHours: Math.round(overtimeHours * 100) / 100,

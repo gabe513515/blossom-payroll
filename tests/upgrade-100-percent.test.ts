@@ -272,7 +272,7 @@ describe("2. Local Taxes, Reciprocity, EFTPS, E-File, NACHA, GL, Reports & Benef
     assert.ok(irisCsv.includes("4250.00"));
 
     const irisJson = build1099NecIrisJson([]);
-    assert.equal(irisJson.schema, "IRS-IRIS-1099-NEC-2026");
+    assert.equal(irisJson.schema, "IRS-IRIS-1099-NEC-2027");
 
     const f941 = buildForm941EfilePayload({
       ein: "12-3456789",
@@ -433,6 +433,7 @@ describe("2. Local Taxes, Reciprocity, EFTPS, E-File, NACHA, GL, Reports & Benef
       employerHealthContribution: 400,
       hsaEmployee: 300,
       hsaEmployer: 100,
+      taxYear: 2026,
       ytdHsa: 4200, // 2026 self cap is 4400 -> employee capped at 200, employer at 0
       fsaEmployee: 100,
       pretax401k: 500,

@@ -766,7 +766,7 @@ function PayrollRegister() {
               <div>
                 <h2 className="font-medium">Tax filing &amp; year-end worksheets</h2>
                 <p className="text-xs text-muted">
-                  Ready-to-file CSV worksheets for your CPA or EFTPS / state tax portals (2026 SS cap $184,500 · FUTA cap $7,000).
+                  Ready-to-file CSV worksheets for your CPA or EFTPS / state tax portals ({taxYear === "2026" ? "2026 SS cap $184,500" : "2027 SS cap $192,300"} · FUTA cap $7,000).
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-sm">

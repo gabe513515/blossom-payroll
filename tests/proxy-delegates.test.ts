@@ -113,7 +113,7 @@ describe("proxy delegates", () => {
     assert.equal(meBody.proxy?.targetEmployeeId, 2);
     assert.match(meBody.proxy?.targetName ?? "", /Marcus/);
 
-    const maintenance = await getMaintenance(new Request("http://127.0.0.1/api/maintenance", { headers: { cookie: proxyCookie } }));
+    const maintenance = await getMaintenance(new Request("http://127.0.0.1/api/maintenance?start=2026-12-14&end=2026-12-27", { headers: { cookie: proxyCookie } }));
     assert.equal(maintenance.status, 200);
     const desk = (await maintenance.json()) as { totals: { shiftCount: number }; timesheets: unknown[] };
     assert.equal(desk.totals.shiftCount > 0, true);

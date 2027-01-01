@@ -1,4 +1,5 @@
 import { roundMoney } from "./labor";
+import { resolveTaxYear, type SupportedTaxYear } from "./tax-year";
 
 export type FilingKey = "single" | "married" | "head_of_household";
 export type TaxBracket = { upTo: number; rate: number };
@@ -25,8 +26,8 @@ function prog(rows: Array<[number, number]>): TaxBracket[] {
 
 const NONE = { single: 0, married: 0, head_of_household: 0 };
 
-/** 2026 withholding estimates: progressive brackets and standard deductions by state. */
-export const STATE_TAX_RULES: Record<string, StateTaxRule> = {
+/** 2026 withholding estimates: progressive brackets and standard deductions by state (preserved unchanged for 2026 runs). */
+export const STATE_TAX_RULES_2026: Record<string, StateTaxRule> = {
   AL: { code: "AL", standardDeduction: ded(3000, 8500, 5200), brackets: { single: prog([[500, 0.02], [3000, 0.04], [Infinity, 0.05]]), married: prog([[1000, 0.02], [6000, 0.04], [Infinity, 0.05]]), head_of_household: prog([[500, 0.02], [3000, 0.04], [Infinity, 0.05]]) } },
   AK: { code: "AK", noWageTax: true, standardDeduction: NONE, brackets: flat(0) },
   AZ: { code: "AZ", standardDeduction: ded(14600, 29200, 21900), brackets: flat(0.025) },
@@ -80,6 +81,43 @@ export const STATE_TAX_RULES: Record<string, StateTaxRule> = {
   WY: { code: "WY", noWageTax: true, standardDeduction: NONE, brackets: flat(0) },
 };
 
+/**
+ * 2027 state income tax withholding rules.
+ * Official 2027 updates verified from state revenue departments:
+ * - NC: 3.99% flat rate (down from 4.25% in 2026 table). Source: https://www.ncdor.gov/taxes-forms/individual-income-tax/tax-rate-schedules
+ * - OH: 2.75% flat rate on taxable income over $26,050 (0% up to $26,050). Source: https://tax.ohio.gov/individual/who-must-file/whats-new
+ * Other states carry forward 2026 tables where 2027 official tables are unchanged or pending verification.
+ */
+export const STATE_TAX_RULES_2027: Record<string, StateTaxRule> = {
+  ...STATE_TAX_RULES_2026,
+  // Source: https://www.ncdor.gov/taxes-forms/individual-income-tax/tax-rate-schedules
+  NC: { code: "NC", standardDeduction: ded(12750, 25500, 19125), brackets: flat(0.0399) },
+  // Source: https://tax.ohio.gov/individual/who-must-file/whats-new
+  OH: {
+    code: "OH",
+    standardDeduction: NONE,
+    brackets: {
+      single: prog([[26050, 0], [Infinity, 0.0275]]),
+      married: prog([[26050, 0], [Infinity, 0.0275]]),
+      head_of_household: prog([[26050, 0], [Infinity, 0.0275]]),
+    },
+  },
+};
+
+export const STATE_TAX_RULES_BY_YEAR: Record<SupportedTaxYear, Record<string, StateTaxRule>> = {
+  2026: STATE_TAX_RULES_2026,
+  2027: STATE_TAX_RULES_2027,
+};
+
+/** Default (current tax year: 2027) state withholding rules. */
+export const STATE_TAX_RULES: Record<string, StateTaxRule> = STATE_TAX_RULES_2027;
+
+export function stateTaxRulesForYear(
+  taxYear?: number | string | { taxYear?: number; payDate?: string },
+): Record<string, StateTaxRule> {
+  return STATE_TAX_RULES_BY_YEAR[resolveTaxYear(taxYear)];
+}
+
 export function filingKey(status: string | undefined): FilingKey {
   if (status === "married" || status === "married_higher") return "married";
   if (status === "head_of_household") return "head_of_household";
@@ -103,9 +141,12 @@ export function calculateStateIncomeTax(input: {
   annualWages: number;
   filingStatus?: string;
   periods: number;
+  taxYear?: number;
+  payDate?: string;
 }): number {
   const code = input.state.trim().toUpperCase();
-  const rule = STATE_TAX_RULES[code];
+  const year = resolveTaxYear({ taxYear: input.taxYear, payDate: input.payDate });
+  const rule = STATE_TAX_RULES_BY_YEAR[year][code];
   if (!rule || rule.noWageTax) return 0;
   const filing = filingKey(input.filingStatus);
   const deduction = rule.standardDeduction[filing] ?? 0;

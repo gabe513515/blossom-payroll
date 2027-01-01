@@ -339,7 +339,7 @@ export function build1099NecIrisCsv(rows: Iris1099NecRow[]): string {
 
 export function build1099NecIrisJson(rows: Iris1099NecRow[]) {
   return {
-    schema: "IRS-IRIS-1099-NEC-2026",
+    schema: `IRS-IRIS-1099-NEC-${rows[0]?.taxYear ?? 2027}`,
     generatedAt: new Date().toISOString(),
     formCount: rows.length,
     totalCompensation: roundMoney(rows.reduce((sum, r) => sum + r.nonemployeeCompensation, 0)),
@@ -394,7 +394,7 @@ export function buildForm941EfilePayload(input: {
   const overpayment = roundMoney(Math.max(0, input.totalDepositsForQuarter - line6));
 
   return {
-    schema: "IRS-MeF-941-2026",
+    schema: `IRS-MeF-941-${input.year}`,
     generatedAt: new Date().toISOString(),
     employer: { ein: input.ein.replace(/\D/g, ""), name: input.companyName },
     taxPeriod: { year: input.year, quarter: input.quarter },
@@ -434,7 +434,7 @@ export function buildForm940EfilePayload(input: {
   const overpayment = roundMoney(Math.max(0, input.futaTaxDepositedForYear - futaTaxBeforeAdjustments));
 
   return {
-    schema: "IRS-MeF-940-2026",
+    schema: `IRS-MeF-940-${input.year}`,
     generatedAt: new Date().toISOString(),
     employer: { ein: input.ein.replace(/\D/g, ""), name: input.companyName, state: input.state.toUpperCase() },
     taxYear: input.year,

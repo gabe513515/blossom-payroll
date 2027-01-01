@@ -35,10 +35,10 @@ async function createPayrollCompany(label: string) {
   return { companyId: company.id, departmentId: dept.id, stamp };
 }
 
-describe("2026 IRS & SSA tax constants", () => {
-  it("uses official 2026 $184,500 Social Security wage base and 2026 standard deductions", () => {
-    assert.equal(TAX_YEAR, 2026);
-    assert.equal(SOCIAL_SECURITY_WAGE_BASE, 184_500);
+describe("2026 & 2027 IRS & SSA tax constants", () => {
+  it("uses official 2027 $192,300 default Social Security wage base while preserving 2026 $184,500 and 2026 standard deductions", () => {
+    assert.equal(TAX_YEAR, 2027);
+    assert.equal(SOCIAL_SECURITY_WAGE_BASE, 192_300);
     assert.equal(FUTA_WAGE_BASE, 7_000);
     assert.equal(FUTA_NET_RATE, 0.006);
     assert.equal(ADDITIONAL_MEDICARE_THRESHOLD, 200_000);
@@ -49,6 +49,7 @@ describe("2026 IRS & SSA tax constants", () => {
       payFrequency: "biweekly",
       filingStatus: "single",
       state: "TX",
+      taxYear: 2026,
     });
     assert.equal(singleAtDeduction.federal, 0);
 
@@ -57,6 +58,7 @@ describe("2026 IRS & SSA tax constants", () => {
       payFrequency: "biweekly",
       filingStatus: "married",
       state: "TX",
+      taxYear: 2026,
     });
     assert.equal(marriedAtDeduction.federal, 0);
 
@@ -65,6 +67,7 @@ describe("2026 IRS & SSA tax constants", () => {
       payFrequency: "biweekly",
       filingStatus: "head_of_household",
       state: "TX",
+      taxYear: 2026,
     });
     assert.equal(hohAtDeduction.federal, 0);
 
@@ -75,6 +78,7 @@ describe("2026 IRS & SSA tax constants", () => {
       filingStatus: "single",
       state: "TX",
       ytdSocialSecurityWages: 184_000,
+      taxYear: 2026,
     });
     assert.equal(partialSs.socialSecurity, 31); // 500 * 0.062
 
@@ -84,6 +88,7 @@ describe("2026 IRS & SSA tax constants", () => {
       filingStatus: "single",
       state: "TX",
       ytdSocialSecurityWages: 184_500,
+      taxYear: 2026,
     });
     assert.equal(cappedSs.socialSecurity, 0);
   });
@@ -214,7 +219,7 @@ describe("Mid-year Prior YTD, 1099-NEC, Form 941, and Form 940", () => {
     assert.equal(checklist.some((r) => r.employeeId === c2Id), false);
 
     // Check employeeRecord W-2 summary includes prior YTD
-    const record = await employeeRecord(companyId, w2Id, "Test Co");
+    const record = await employeeRecord(companyId, w2Id, "Test Co", 2026);
     assert.ok(record);
     assert.equal(record.w2.wages, 202_500);
 

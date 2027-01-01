@@ -29,7 +29,7 @@ async function cookieFor(email: string, name: string) {
 describe("timesheet manager authorization", () => {
   it("returns team summary rows and persists authorization", async () => {
     const cookie = await cookieFor("dev@example.com", "Dev Viewer");
-    const response = await getMaintenance(new Request("http://127.0.0.1/api/maintenance", { headers: { cookie } }));
+    const response = await getMaintenance(new Request("http://127.0.0.1/api/maintenance?start=2026-12-14&end=2026-12-27", { headers: { cookie } }));
     assert.equal(response.status, 200);
     const body = (await response.json()) as {
       team: Array<{ id: number; timesheetIds: number[]; codes: { reg: number }; authorization: string }>;

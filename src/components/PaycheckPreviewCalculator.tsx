@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { defaultHoursForFrequency, previewPaycheck, type PreviewFilingStatus, type PreviewPayType } from "@/lib/paycheck-preview";
+import { SUPPORTED_TAX_YEARS, TAX_YEAR, type SupportedTaxYear } from "@/lib/tax-year";
 import { payFrequencyLabel } from "@/lib/pay-schedule";
 import type { PayFrequency } from "@/lib/types";
 
@@ -35,6 +36,7 @@ export function PaycheckPreviewCalculator() {
   const [salary, setSalary] = useState("52000");
   const [filing, setFiling] = useState<PreviewFilingStatus>("single");
   const [priorYtd, setPriorYtd] = useState("");
+  const [taxYear, setTaxYear] = useState<SupportedTaxYear>(TAX_YEAR);
 
   const result = useMemo(
     () =>
@@ -46,8 +48,9 @@ export function PaycheckPreviewCalculator() {
         payFrequency: frequency,
         filingStatus: filing,
         priorYtdWages: num(priorYtd),
+        taxYear,
       }),
-    [payType, rate, hours, salary, frequency, filing, priorYtd],
+    [payType, rate, hours, salary, frequency, filing, priorYtd, taxYear],
   );
 
   function changeFrequency(next: PayFrequency) {
@@ -61,6 +64,26 @@ export function PaycheckPreviewCalculator() {
   return (
     <div className="grid min-w-0 gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:items-start [&>*]:min-w-0">
       <form className="grid gap-4 rounded-3xl border border-line bg-white p-5 sm:p-6" onSubmit={(e) => e.preventDefault()} aria-label="Paycheck preview inputs">
+        <fieldset>
+          <legend className="text-sm font-medium text-pine-deep">Tax year</legend>
+          <div className="mt-2 grid grid-cols-2 gap-2" role="group">
+            {[...SUPPORTED_TAX_YEARS].reverse().map((yr) => (
+              <button
+                key={yr}
+                type="button"
+                aria-pressed={taxYear === yr}
+                onClick={() => setTaxYear(yr)}
+                className={
+                  "min-h-11 rounded-full border px-4 text-sm font-medium " +
+                  (taxYear === yr ? "border-pine bg-pine text-white" : "border-line bg-white text-pine-deep")
+                }
+              >
+                {yr}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
         <fieldset>
           <legend className="text-sm font-medium text-pine-deep">Pay type</legend>
           <div className="mt-2 grid grid-cols-2 gap-2" role="group">
@@ -155,7 +178,7 @@ export function PaycheckPreviewCalculator() {
             </div>
             <div className="text-left text-xs text-muted sm:text-right">
               <p className="font-semibold text-pine-deep">{payFrequencyLabel(frequency)} pay</p>
-              <p>Tax year 2026 · Texas</p>
+              <p>Tax year {result.taxYear} · Texas</p>
             </div>
           </div>
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line px-5 py-3.5">
@@ -221,7 +244,7 @@ export function PaycheckPreviewCalculator() {
             </div>
           </dl>
           <p className="mt-3 text-xs leading-5 text-muted">
-            Estimate for a W-2 employee with a standard 2026 W-4 and no pre-tax deductions or extra withholding. Your assigned Texas unemployment rate may differ. Blossom Payroll uses these same 2026 calculations on real pay runs.
+            Estimate for a W-2 employee with a standard {result.taxYear} W-4 and no pre-tax deductions or extra withholding. Your assigned Texas unemployment rate may differ. Blossom Payroll uses these same {result.taxYear} calculations on real pay runs.
           </p>
         </div>
 
