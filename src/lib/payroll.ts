@@ -172,12 +172,18 @@ export function buildPayStubs(
 
     const weeks = new Map<string, Timesheet[]>();
     let tips = 0;
+    let cashTips = 0;
+    let chargedTips = 0;
     for (const row of rows) {
       const week = startOfWeek(row.workDate);
       const list = weeks.get(week) ?? [];
       list.push(row);
       weeks.set(week, list);
-      tips += row.tips;
+      const rowCash = Number(row.cashTips ?? 0);
+      const rowCharged = Number(row.chargedTips ?? 0);
+      cashTips += rowCash;
+      chargedTips += rowCharged;
+      tips += rowCash + rowCharged > 0 ? rowCash + rowCharged : row.tips;
     }
 
     const payingDays = new Map<string, number>();
@@ -205,6 +211,8 @@ export function buildPayStubs(
     const bonusPay = roundMoney(extra?.bonus ?? 0);
     const commissionPay = roundMoney(extra?.commission ?? 0);
     const reimbursementPay = roundMoney(extra?.reimbursement ?? 0);
+    const cashTipsTotal = roundMoney(cashTips);
+    const chargedTipsTotal = roundMoney(chargedTips);
     const tipTotal = roundMoney(tips);
     const straightEarnings = rows.reduce((sum, row) => sum + row.paidHours * (row.payRate || employee.payRate), 0);
     const paidHoursTotal = regularHours + overtimeHours + doubleTimeHours;
@@ -215,7 +223,7 @@ export function buildPayStubs(
     const regularPay = roundMoney(regularHours * blendedRate);
     const overtimePay = roundMoney(overtimeHours * blendedRate * multiplier);
     const doubleTimePay = roundMoney(doubleTimeHours * blendedRate * 2);
-    const workState = employee.taxState || options?.companyTaxState || "";
+    const workState = employee.worksiteState || employee.taxState || options?.companyTaxState || "";
     const missedMealHours = employee.workerType === "1099"
       ? 0
       : rows.reduce(
@@ -223,12 +231,15 @@ export function buildPayStubs(
           0,
         );
     const mealPenaltyPay = roundMoney(missedMealHours * blendedRate);
-    const tipMakeup = employee.tipCredit
+    const tipMakeup = employee.tipCredit || employee.isTipped
       ? tipMakeupPay({
           hours: paidHoursTotal,
           cashWage: employee.tippedWage ?? employee.payRate,
           tips: tipTotal,
+          cashTips: cashTipsTotal,
+          chargedTips: chargedTipsTotal,
           state: workState,
+          minimumWage: employee.worksiteMinWage ?? undefined,
         })
       : 0;
     const grossPay = roundMoney(
@@ -295,6 +306,10 @@ export function buildPayStubs(
       regularPay,
       overtimePay,
       tips: tipTotal,
+      cashTips: cashTipsTotal,
+      chargedTips: chargedTipsTotal,
+      worksiteId: employee.worksiteId ?? null,
+      departmentId: employee.departmentId ?? null,
       bonusPay,
       commissionPay,
       reimbursementPay,

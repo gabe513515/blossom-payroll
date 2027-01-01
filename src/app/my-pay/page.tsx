@@ -50,6 +50,27 @@ export default function MyPayPage() {
   const access = useAccess();
   const linkedToEmployee = access.employeeId != null;
   const [data, setData] = useState<MyPay | null>(null);
+  const [taxVault, setTaxVault] = useState<{
+    workerType: "w2" | "1099";
+    formType: "W-2" | "1099-NEC";
+    maskedSsn: string;
+    years: Array<{
+      year: number;
+      formType: "W-2" | "1099-NEC";
+      maskedSsn: string;
+      employerName: string;
+      stateCode: string;
+      wages: number;
+      federalWithholding: number;
+      socialSecurityTax: number;
+      medicareTax: number;
+      reportedTips: number;
+      stateWithholding: number;
+      netPay: number;
+      meets1099Threshold: boolean;
+      pdfUrl: string;
+    }>;
+  } | null>(null);
   const [error, setError] = useState("");
   const [section, setSection] = useState<"job" | "stubs" | "tax" | "documents" | "attestation">("job");
   const [payVisible, setPayVisible] = useState(false);
@@ -63,6 +84,9 @@ export default function MyPayPage() {
     api<MyPay>("/api/my-pay")
       .then(setData)
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load My Pay."));
+    api<typeof taxVault>("/api/my-pay/tax-forms")
+      .then((v) => setTaxVault(v))
+      .catch(() => undefined);
   }, [linkedToEmployee]);
 
   const isContractor = data?.employee.workerType === "1099";
@@ -244,8 +268,12 @@ export default function MyPayPage() {
           <section id="w2" className={`scroll-mt-24 rounded-3xl border border-line bg-white p-3.5 lg:p-6 ${section === "tax" ? "" : "hidden"}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">Tax documents</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-copper">W-2 / 1099-NEC Vault</p>
                 <h2 className="mt-1 font-display text-2xl text-pine-deep">{taxFormLabel} &amp; Year-End Tax Summary</h2>
+                <p className="mt-1 text-xs text-muted">
+                  Protected self-service vault · SSN/TIN on file:{" "}
+                  <span className="font-mono font-semibold text-pine-deep">{taxVault?.maskedSsn ?? "***-**-****"}</span>
+                </p>
               </div>
               <button
                 type="button"
@@ -266,12 +294,17 @@ export default function MyPayPage() {
                   <div key={row.year} className="rounded-2xl border border-line/80 bg-paper p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-semibold text-pine-deep">Tax Year {row.year} ({taxFormLabel} Summary)</p>
-                      <a
-                        href={`/api/payroll/w2-pdf?year=${row.year}`}
-                        className="text-xs font-semibold text-pine underline"
-                      >
-                        Download {taxFormLabel} PDF
-                      </a>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[11px] font-semibold text-pine-deep">
+                          SSN/TIN: {taxVault?.maskedSsn ?? "***-**-****"}
+                        </span>
+                        <a
+                          href={`/api/my-pay/tax-forms/${row.year}/pdf`}
+                          className="rounded-full bg-pine px-3 py-1 text-xs font-semibold text-white hover:opacity-90"
+                        >
+                          Download Printable {taxFormLabel} PDF
+                        </a>
+                      </div>
                     </div>
                     <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-3">
                       <div className="rounded-xl bg-white p-3">
