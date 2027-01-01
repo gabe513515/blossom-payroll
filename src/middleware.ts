@@ -67,6 +67,8 @@ const PUBLIC_PREFIXES = [
   "/api/self-onboarding/",
   "/api/careers",
   "/api/apply",
+  "/api/cron/tax-reminders",
+  "/api/cron/workforce-reminders",
   "/api/payroll/auto-run",
   "/api/reminders/payroll",
   "/api/reminders/recovery",

@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { dispatchWorkforceReminders } from "@/lib/workforce-reminders";
 import { jsonError } from "@/lib/validate";
+import { withReminderDispatchLock } from "@/lib/reminder-dispatch-lock";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
     const parsedNow = nowParam ? new Date(nowParam) : new Date();
     const now = Number.isNaN(parsedNow.getTime()) ? new Date() : parsedNow;
 
-    const result = await dispatchWorkforceReminders({ now, dryRun });
+    const result = await withReminderDispatchLock("workforce", () => dispatchWorkforceReminders({ now, dryRun }));
     return Response.json(result, {
       headers: { "cache-control": "private, no-store" },
     });

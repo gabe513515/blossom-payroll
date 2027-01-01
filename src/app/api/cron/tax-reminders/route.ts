@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { businessToday, isIsoDate } from "@/lib/dates";
 import { dispatchTaxReminders } from "@/lib/tax-reminders";
 import { jsonError } from "@/lib/validate";
+import { withReminderDispatchLock } from "@/lib/reminder-dispatch-lock";
 
 export const dynamic = "force-dynamic";
 
@@ -35,11 +36,13 @@ export async function POST(request: Request) {
     const leadDaysParam = url.searchParams.get("leadDays");
     const leadDays = leadDaysParam != null && /^\d{1,2}$/.test(leadDaysParam) ? Number(leadDaysParam) : 3;
 
-    const result = await dispatchTaxReminders({
-      today,
-      leadDays,
-      dryRun,
-    });
+    const result = await withReminderDispatchLock("tax", () =>
+      dispatchTaxReminders({
+        today,
+        leadDays,
+        dryRun,
+      }),
+    );
     return Response.json(result, {
       headers: { "cache-control": "private, no-store" },
     });

@@ -60,6 +60,8 @@ export function normalizeHost(rawHost: string | null | undefined): string {
 }
 
 export function isCanonicalRedirectExempt(pathname: string): boolean {
+  // Secret-protected server-to-server reminders must keep POST and Authorization.
+  if (pathname === "/api/cron/tax-reminders" || pathname === "/api/cron/workforce-reminders") return true;
   return CANONICAL_REDIRECT_EXEMPT_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
