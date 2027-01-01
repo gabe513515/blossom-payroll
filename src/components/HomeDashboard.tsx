@@ -12,7 +12,10 @@ import { PosUpsellCard } from "@/components/PosUpsellCard";
 import { ReferralShareCard } from "@/components/ReferralShareCard";
 import { api, hoursLabel, money } from "@/lib/api";
 import { formatDayLabel, formatTime } from "@/lib/dates";
-import type { EmployerOnboardingChecklist as ChecklistData } from "@/lib/employer-onboarding";
+import type {
+  EmployerOnboardingChecklist as ChecklistData,
+  FirstPayrollSetupChecklist,
+} from "@/lib/employer-onboarding";
 import type { ReminderBannerData } from "@/lib/payroll-reminders";
 
 type AlertRow = { id: string; title: string; detail: string; href: string };
@@ -28,6 +31,7 @@ type TeamDashboard = {
   alerts: AlertRow[];
   showPay: boolean;
   employerOnboarding?: ChecklistData | null;
+  firstPayrollSetup?: FirstPayrollSetupChecklist | null;
   payrollReminders?: ReminderBannerData | null;
   annualSwitchPrompt?: { show: boolean; finalizedPayRuns: number; planTier: string | null } | null;
 };
@@ -201,7 +205,7 @@ export function HomeDashboard() {
           </div>
         </section>
       ) : null}
-      {access.role === "admin" ? <EmployerOnboardingChecklist checklist={teamData?.employerOnboarding} /> : null}
+      {access.role === "admin" ? <EmployerOnboardingChecklist checklist={teamData?.employerOnboarding} setup={teamData?.firstPayrollSetup} /> : null}
       {access.role === "admin" ? <PosUpsellCard /> : null}
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <Kpi label="Next payday" value={teamData ? formatDayLabel(teamData.payday) : "—"} hint="Company payday" />

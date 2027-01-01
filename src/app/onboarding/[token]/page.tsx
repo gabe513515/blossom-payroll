@@ -8,6 +8,7 @@ import { AuthErrorAlert, Button, ErrorBanner, Field, FieldError, controlClass, i
 import { I9LegalNotice } from "@/components/I9LegalNotice";
 import { I9OfficialUpload } from "@/components/I9OfficialUpload";
 import { PublicFooter } from "@/components/PublicFooter";
+import { SelfOnboardingForm, type SelfOnboardingPublicState } from "@/components/SelfOnboardingForm";
 import { firstFieldErrorKey, firstFieldErrorMessage, passwordLengthHint, validateNewPasswordForm } from "@/lib/auth-form";
 
 type OnboardingState = {
@@ -59,6 +60,7 @@ export default function OnboardingPage() {
   const params = useParams<{ token: string }>();
   const token = params.token;
   const [state, setState] = useState<OnboardingState | null>(null);
+  const [selfState, setSelfState] = useState<SelfOnboardingPublicState | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [signature, setSignature] = useState("");
@@ -110,7 +112,19 @@ export default function OnboardingPage() {
 
   async function load() {
     try {
-      const result = await publicApi<OnboardingState>(`/api/hire-onboarding/${encodeURIComponent(token)}`);
+      let result: OnboardingState;
+      try {
+        result = await publicApi<OnboardingState>(`/api/hire-onboarding/${encodeURIComponent(token)}`);
+      } catch (offerErr) {
+        // Not an offer-letter link: check whether it is a manager-issued self-onboarding invite.
+        const selfResponse = await fetch(`/api/self-onboarding/${encodeURIComponent(token)}`);
+        if (selfResponse.ok) {
+          setSelfState((await selfResponse.json()) as SelfOnboardingPublicState);
+          setError("");
+          return;
+        }
+        throw offerErr;
+      }
       setState(result);
       const address = result.record?.addressLine1
         ? `${result.record.addressLine1}${result.record.addressLine2 ? `, ${result.record.addressLine2}` : ""}, ${result.record.city}, ${result.record.state} ${result.record.postalCode}`
@@ -188,6 +202,8 @@ export default function OnboardingPage() {
     }
     void submit("/account", { password, termsAccepted });
   }
+
+  if (selfState) return <SelfOnboardingForm token={token} initial={selfState} />;
 
   return (
     <main className="mx-auto min-h-screen max-w-2xl px-4 py-8">

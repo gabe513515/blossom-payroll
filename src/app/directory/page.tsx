@@ -11,6 +11,7 @@ import { finalPayDeadline } from "@/lib/termination";
 import { asPayFrequency, payFrequencyLabel } from "@/lib/pay-schedule";
 import type { AccessLevel, Department, Employee, EmployeeStatus, JobRole, PayFrequency, TerminationType, WorkerType } from "@/lib/types";
 import { canManageHiring, canRunPayroll, useAccess } from "@/components/AccessProvider";
+import { SelfOnboardingInvitePanel } from "@/components/SelfOnboardingInvitePanel";
 import { MaskedMoney, PayRevealToggle } from "@/components/MaskedMoney";
 import {
   emptyOfferDraft,
@@ -104,6 +105,7 @@ function ManagerRoster() {
         description="Managers can see names, roles, and schedules. Pay rates and bank details stay with the company admin."
       />
       <ErrorBanner message={error} />
+      <SelfOnboardingInvitePanel />
       <div className="grid gap-3 md:grid-cols-2">
         {employees.map((employee) => (
           <article key={employee.id} className="rounded-3xl border border-line bg-card p-4">
@@ -378,6 +380,7 @@ function DirectoryDesk() {
         }
       />
       <ErrorBanner message={error} />
+      <SelfOnboardingInvitePanel />
       {statusNotice ? (
         <div className="mb-4 flex items-start justify-between gap-3 rounded-3xl border border-line bg-card p-4 text-sm">
           <p className="text-ink">{statusNotice}</p>

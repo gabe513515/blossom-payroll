@@ -13,6 +13,7 @@ import type { PayFrequency, PayStub, PayrollException } from "@/lib/types";
 import { ManagerOnly, useAccess } from "@/components/AccessProvider";
 import { EmployeeNameButton } from "@/components/PayBreakdownDrawer";
 import { CheckPayrollPanel } from "@/components/CheckPayrollPanel";
+import { PayrollCompletionGuide } from "@/components/PayrollCompletionGuide";
 import { PayScheduleSelect } from "@/components/PayScheduleSelect";
 import { Badge, Button, ErrorBanner, Field, inputClass, Modal, PageHeader } from "@/components/ui";
 import { EMPLOYER_RESPONSIBILITY_NOTICE, PAYROLL_CERTIFICATION_TEXT } from "@/lib/compliance-copy";
@@ -657,6 +658,15 @@ function PayrollRegister() {
             <p role="alert" className="mb-4 text-sm text-red-700">
               {emailReportsError}
             </p>
+          ) : null}
+
+          {currentRun ? (
+            <PayrollCompletionGuide
+              runId={currentRun.id}
+              achBusy={achBusy}
+              onDownloadAch={() => void downloadAch()}
+              onOpenBankSetup={() => setAchSettingsOpen(true)}
+            />
           ) : null}
 
           {currentRun && deposit ? (
